@@ -11,6 +11,7 @@ from intelli_gateway.auth.service import AuthService
 from intelli_gateway.config import Settings
 from intelli_gateway.interfaces.site_data import SiteDataConnector
 from intelli_gateway.knowledge.service import SiteKnowledgeService
+from intelli_gateway.load_forecast.service import LoadForecastService
 from intelli_gateway.schemas.context import RequestContext
 from intelli_gateway.schemas.users import User
 from intelli_gateway.site_profile.service import SiteProfileService
@@ -129,6 +130,11 @@ def get_service(request: Request) -> GatewayService:
 
 def get_forecast_service(request: Request) -> ForecastService:
     service: ForecastService = request.app.state.services.forecast
+    return service
+
+
+def get_load_forecast_service(request: Request) -> LoadForecastService:
+    service: LoadForecastService = request.app.state.services.load_forecast
     return service
 
 

@@ -12,6 +12,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import type { SiteRecord, SiteCreateRequest, SiteProfileInfo } from "@/api/types/sites";
 import { BROWSER_TIME_ZONE } from "@/shared/hooks/useDisplayTimeZone";
 import { FieldLabel, FieldMarkerLegend } from "./components/FieldLabel";
+import { LoadForecastSourceSection } from "./components/LoadForecastSourceSection";
 import { TimeZoneCombobox } from "./components/TimeZoneCombobox";
 import { isTimeZone } from "./lib/timeZones";
 
@@ -113,13 +114,15 @@ function toRequest(values: FormValues): SiteCreateRequest {
   };
 }
 
-export function SiteFormDialog({ open, onOpenChange, site, profiles, onSubmit }: {
+export function SiteFormDialog({ open, onOpenChange, site, profiles, onSubmit, canChooseLoadSource = false }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   site?: SiteRecord;
   /** The registered profiles; one held by another site is shown but can't be chosen. */
   profiles: SiteProfileInfo[];
   onSubmit: (payload: SiteCreateRequest) => Promise<void>;
+  /** Admins: show the load forecast source picker (existing sites; saved to intelli-gateway on its own). */
+  canChooseLoadSource?: boolean;
 }) {
   // The site's own profile stays listed even before the profiles have loaded.
   const profileOptions = site?.profile && !profiles.some(profile => profile.key === site.profile)
@@ -251,6 +254,8 @@ export function SiteFormDialog({ open, onOpenChange, site, profiles, onSubmit }:
             </div>
             <p className="text-xs text-muted-foreground sm:col-span-3">The PV forecast needs the site's location (and uses its elevation).</p>
           </div>
+
+          {site && canChooseLoadSource && <LoadForecastSourceSection siteId={String(site.site_id)} />}
 
           <DialogFooter>
             <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>Cancel</Button>

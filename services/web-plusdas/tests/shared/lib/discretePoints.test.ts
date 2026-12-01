@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   bitSelectionId, decodeBit, decodeEnum, forecastSelectionId, functionSelectionId, isBitfieldPoint, isEnumPoint,
+  isForecastSelection, loadForecastSelectionId, parseLoadForecastSelectionId,
   parseForecastSelectionId, parseFunctionSelectionId, parseSelectionId, sortedBits,
 } from '@/shared/lib/discretePoints';
 
@@ -77,5 +78,27 @@ describe('forecast selections', () => {
     }
     expect(parseFunctionSelectionId('fc:site:pv_ac_kw')).toBeNull();
     expect(parseSelectionId('fc:4:pv_ac_kw').bit).toBeUndefined();
+  });
+});
+
+describe('load forecast selections', () => {
+  it('round-trips the site load id', () => {
+    expect(loadForecastSelectionId('load_kw')).toBe('lf:site:load_kw');
+    expect(parseLoadForecastSelectionId('lf:site:load_kw')).toEqual({ variable: 'load_kw' });
+  });
+
+  it('never collides with points, functions or PV forecasts', () => {
+    for (const id of ['12', '12:bit3', 'fn:energy', 'fc:site:pv_ac_kw', 'lf:4:load_kw', 'lf:site:']) {
+      expect(parseLoadForecastSelectionId(id)).toBeNull();
+    }
+    expect(parseForecastSelectionId('lf:site:load_kw')).toBeNull();
+    expect(parseFunctionSelectionId('lf:site:load_kw')).toBeNull();
+  });
+
+  it('counts PV and load forecasts as forecasts, nothing else', () => {
+    expect(isForecastSelection('lf:site:load_kw')).toBe(true);
+    expect(isForecastSelection('fc:4:pv_ac_kw')).toBe(true);
+    expect(isForecastSelection('7')).toBe(false);
+    expect(isForecastSelection('fn:energy')).toBe(false);
   });
 });

@@ -14,6 +14,10 @@ describe('resolveSeriesStyles', () => {
     expect(resolveSeriesStyles(['fc:site:pv_power']).get('fc:site:pv_power')?.dash).toBe('dashed');
   });
 
+  it('draws the load forecast dashed by default', () => {
+    expect(resolveSeriesStyles(['lf:site:load_kw']).get('lf:site:load_kw')?.dash).toBe('dashed');
+  });
+
   it('uses the fields the user changed and the defaults for the rest', () => {
     const styles = resolveSeriesStyles(['7', '9'], { '9': { color: '#ff0000', dash: 'dotted' } });
     expect(styles.get('9')).toEqual({ color: '#ff0000', dash: 'dotted', width: 2 });

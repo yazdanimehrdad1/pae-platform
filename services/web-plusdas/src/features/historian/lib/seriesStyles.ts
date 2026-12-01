@@ -1,4 +1,4 @@
-import { parseForecastSelectionId } from "@/shared/lib/discretePoints";
+import { isForecastSelection } from "@/shared/lib/discretePoints";
 
 // How each signal of a trend is drawn: colour, line style and width. A trend stores only what the
 // user changed (`SeriesStyle`, every field optional); the rest comes from the defaults below.
@@ -123,7 +123,7 @@ export function resolveSeriesStyles(keys: string[], overrides: Record<string, Se
   const autoColorOf = new Map(autoKeys.map((key, index) => [key, autoColors[index]]));
   return new Map(keys.map(key => {
     const override = overrides[key] ?? {};
-    const defaultDash: LineDash = parseForecastSelectionId(key) ? "dashed" : "solid";
+    const defaultDash: LineDash = isForecastSelection(key) ? "dashed" : "solid";
     return [key, {
       color: override.color ?? autoColorOf.get(key),
       dash: override.dash ?? defaultDash,

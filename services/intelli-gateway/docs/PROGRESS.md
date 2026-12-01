@@ -417,6 +417,16 @@ computes nothing; backend-ot runs its site functions and the gateway decides whi
   shared contract checks. web-plusdas: rename in place and delete (after a confirm) in the
   AI Assistant's conversation list (`features/assistant/components/ConversationItem.tsx`).
 
+### 20. Site load forecast (additive contract change, uncommitted, 2026-11-16)
+- `load_forecast/` (see its README.md): similar-day profile of one admin-chosen point (native
+  or virtual, W/kW/MW), site total only, 15-minute intervals, 72 h ahead. No backend-ot change.
+- Migration `009_load_forecasts` (sources, runs, intervals); `services/backend_ot/load_history.py`;
+  routes `/api/v1/sites/{id}/load-forecast/{source,series}` and `/api/v1/load-forecast/refresh`;
+  tool `get_load_forecast`; `LOAD_FORECAST_*` config. The refresh job is the PV one, now typed
+  against `interfaces/refreshable.py`.
+- Temperature correction is not built; `Option 3:` comments mark where it goes.
+- web-plusdas: source picker in the site dialog, "Forecast · Site load" in the Historian.
+
 ## Decisions made with the user (don't change without asking)
 - **intelli-gateway owns PlusDAS users** (login, sessions, per-user data) in its own Postgres;
   backend-ot stays data-only. Individual accounts, roles engineer | admin | monitor, no

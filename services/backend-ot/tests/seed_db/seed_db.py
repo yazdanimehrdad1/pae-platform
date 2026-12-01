@@ -40,6 +40,8 @@ from helpers.device_points.standardized_point_links import apply_point_link  # n
 from helpers.device_points.virtual_points import new_virtual_point  # noqa: E402
 from helpers.profile_points.sync import sync_site_profile_points  # noqa: E402
 from logger import get_logger  # noqa: E402
+from reports.backend_ot_source import BackendOtReportSource  # noqa: E402
+from reports.validation import definition_errors  # noqa: E402
 from schemas.api_models.responses import DevicePointResponse  # noqa: E402
 from schemas.db_models.orm_models import (  # noqa: E402
     AlarmDefinition,
@@ -47,6 +49,7 @@ from schemas.db_models.orm_models import (  # noqa: E402
     Device,
     DevicePoint,
     PvArrayConfigRecord,
+    ReportTemplate,
     Site,
     SiteSldRecord,
 )
@@ -81,6 +84,10 @@ logger = get_logger(__name__)
 
 class NotAPowerflowSiteError(Exception):
     """--replace was asked for a site this seeder didn't create."""
+
+
+class InvalidSeedReportTemplateError(Exception):
+    """A seeded report template can't be generated on its site (e.g. a point or function it names is missing)."""
 
 
 async def seed(data: SeedData | None = None, replace: bool = False) -> None:
@@ -315,7 +322,55 @@ async def seed(data: SeedData | None = None, replace: bool = False) -> None:
     for site_id in seeded_site_ids:
         await sync_site_profile_alarms(site_id)
         await sync_site_profile_points(site_id)
+
+    # 10. Report templates: after the profile sync, so they can use profile virtual points; only
+    # where the site has no template of that name, so edits saved through the API survive a re-seed.
+    await _seed_report_templates(data, seeded_site_ids)
     logger.info("Seeding complete.")
+
+
+async def _seed_report_templates(data: SeedData, site_ids: list[int]) -> None:
+    async with get_session() as session:
+        devices = (await session.execute(select(Device).where(Device.site_id.in_(site_ids)))).scalars().all()
+        device_ids = {device.name: device.device_id for device in devices}
+        device_names = {device.device_id: device.name for device in devices}
+        points = (
+            await session.execute(
+                select(DevicePoint).where(DevicePoint.site_id.in_(site_ids), DevicePoint.deleted_at.is_(None))
+            )
+        ).scalars().all()
+        point_ids = {(device_names[point.device_id], point.name): point.id for point in points}
+        site_ids_by_name = dict(
+            (await session.execute(select(Site.name, Site.id).where(Site.id.in_(site_ids)))).tuples().all()
+        )
+
+        report_source = BackendOtReportSource()
+        for seed_template in data.report_templates(
+            lambda device_name, point_name: point_ids[(device_name, point_name)],
+            lambda device_name: device_ids[device_name],
+        ):
+            site_id = site_ids_by_name[seed_template.site_name]
+            template = seed_template.template
+            existing = await session.execute(
+                select(ReportTemplate.id).where(
+                    ReportTemplate.site_id == site_id, func.lower(ReportTemplate.name) == template.name.lower()
+                )
+            )
+            if existing.first() is not None:
+                logger.info("Report template already exists '%s.%s'", seed_template.site_name, template.name)
+                continue
+            context = await report_source.get_site_context(site_id)
+            assert context is not None
+            errors = definition_errors(template.definition, context)
+            if errors:
+                raise InvalidSeedReportTemplateError(
+                    f"report template '{template.name}' on '{seed_template.site_name}': {'; '.join(errors)}"
+                )
+            session.add(ReportTemplate(
+                site_id=site_id, name=template.name, description=template.description, definition=template.definition
+            ))
+            logger.info("Created report template '%s.%s'", seed_template.site_name, template.name)
+        await session.commit()
 
 
 def site_cascade_tables() -> list[str]:

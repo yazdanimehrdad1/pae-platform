@@ -30,7 +30,7 @@ import { AxisGroupedLegend } from "./components/AxisGroupedLegend";
 import { AxisScaleToggle } from "./components/AxisScaleToggle";
 import { assignAxes, axisWidth, DEFAULT_AXIS_SCALE, UNIT_AXIS_COLORS, valueRange, type AxisScale } from "./lib/axes";
 import { useTheme } from "@/shared/components/theme-provider";
-import { parseForecastSelectionId, parseFunctionSelectionId, parseSelectionId } from "@/shared/lib/discretePoints";
+import { isForecastSelection, parseFunctionSelectionId, parseSelectionId } from "@/shared/lib/discretePoints";
 import { FORECAST_AHEAD_HOURS, PRESET_MS, type ForecastAheadHours } from "./lib/timeWindows";
 import { RefreshReadingsButton } from "./components/RefreshReadingsButton";
 import { StateLanes } from "./components/discrete/StateLanes";
@@ -189,7 +189,7 @@ function TrendChart({ selectedPoints, timeWindow, timeZone, autoRefresh, forecas
   // Each analog line's axis: per unit by default, so a 1-10 signal isn't flattened by a 1000-5000 one.
   const unitOf = (key: string): string | null => {
     if (parseFunctionSelectionId(key)) return functionSeries.get(key)?.unit ?? null;
-    if (parseForecastSelectionId(key)) return forecastSeries.get(key)?.unit ?? null;
+    if (isForecastSelection(key)) return forecastSeries.get(key)?.unit ?? null;
     return pointsById.get(parseSelectionId(key).pointId)?.point.unit ?? null;
   };
   const { theme } = useTheme();
@@ -340,7 +340,7 @@ function TrendChart({ selectedPoints, timeWindow, timeZone, autoRefresh, forecas
                   // breaking only at its own gap markers. Linear and unanimated: up to ~8.6k points a line.
                   // A PV forecast value is the mean of its 15-minute interval: drawn as a step (dashed
                   // by default), so it never blends into (or resamples) the seconds-level points next to it.
-                  const isForecast = parseForecastSelectionId(point) !== null;
+                  const isForecast = isForecastSelection(point);
                   const style = styleByKey.get(point);
                   return (
                     <Line key={point} yAxisId={axisOf.get(point)} data={lines[point]} type={isForecast ? "stepAfter" : "linear"} isAnimationActive={false} dataKey={point} stroke={style.color} strokeWidth={style.width} strokeDasharray={DASH_ARRAY[style.dash]} dot={false} name={pointLabels[point] ?? point} />

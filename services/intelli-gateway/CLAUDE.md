@@ -45,6 +45,9 @@ MCP-ready.
 - the **PV forecast** (`solar_forecast/`, see its README.md): per-site PV power forecasts with a
   replaceable source (Open-Meteo now), refreshed by a lifespan task, stored in this service's
   own Postgres (`services/postgres/`, numbered SQL migrations applied at startup)
+- the **load forecast** (`load_forecast/`, see its README.md, migration `009_load_forecasts`):
+  a similar-day profile of the site's total load, built from one point per site that its admin
+  chooses (stored here, not in backend-ot). Temperature correction is marked `Option 3:`, not built.
 
 **Does NOT own** (it reads them over the network, next step):
 - site, device, point, reading and alarm data, which belong to backend-ot. Every backend-ot call
@@ -86,7 +89,7 @@ Recipes run in Git for Windows' sh. `make help` lists every target.
 - **Layout (same as backend-ot):** Pydantic models only in `schemas/`, Protocols only in
   `interfaces/`, external clients only in `services/<system>/`, routers only in `api/routers/`,
   logging and exceptions in `utils/`, every test double in `tests/doubles/` (never in `src/`). Feature folders (`agent/`,
-  `tools/`, `knowledge/`, `prompts/`, `solar_forecast/`, `site_profile/`) hold functions only.
+  `tools/`, `knowledge/`, `prompts/`, `solar_forecast/`, `load_forecast/`, `site_profile/`) hold functions only.
 - **PV forecast:** routers and tools call only `ForecastService`. Only `services/<provider>/` (and
   its wire-format models in `schemas/<provider>/`) knows a provider's format. Every source returns
   the normalized `PVForecast`; a new one is a file + a `registry.py` entry + config, and must pass

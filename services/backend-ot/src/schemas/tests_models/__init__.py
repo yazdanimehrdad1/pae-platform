@@ -41,6 +41,7 @@ from schemas.tests_models.seed_models import (
     SeedData,
     SeedDevice,
     SeedPointLink,
+    SeedReportTemplate,
     SeedVirtualPoint,
 )
 
@@ -75,5 +76,6 @@ __all__ = [
     "SeedData",
     "SeedDevice",
     "SeedPointLink",
+    "SeedReportTemplate",
     "SeedVirtualPoint",
 ]

@@ -68,6 +68,7 @@ class TestReadEndpoints:
             "get_alarm_history",
             "get_device_script",
             "get_device_status",
+            "get_load_forecast",
             "get_point_history",
             "get_point_values",
             "get_pv_forecast",

@@ -86,6 +86,31 @@ export function parseForecastSelectionId(selectionId: string): ForecastSelection
   return { variable: match[2], deviceId: match[1] === 'site' ? undefined : match[1] };
 }
 
+// A selection can also be the site load forecast (intelli-gateway): "lf:site:<variable>". Site
+// total only. It never matches a point, a function or a PV forecast id.
+const LOAD_FORECAST_SELECTION = /^lf:site:([a-z][a-z0-9_]*)$/;
+
+export interface LoadForecastSelection {
+  variable: string;
+}
+
+export function loadForecastSelectionId(variable: string): string {
+  return `lf:site:${variable}`;
+}
+
+export function parseLoadForecastSelectionId(selectionId: string): LoadForecastSelection | null {
+  const match = LOAD_FORECAST_SELECTION.exec(selectionId);
+  return match ? { variable: match[1] } : null;
+}
+
+/** Any forecast series (PV or load): drawn as a dashed step line and never a "latest" reading. */
+export function isForecastSelection(selectionId: string): boolean {
+  return (
+    parseForecastSelectionId(selectionId) !== null ||
+    parseLoadForecastSelectionId(selectionId) !== null
+  );
+}
+
 export function decodeBit(rawValue: number, bit: number): 0 | 1 {
   // BigInt keeps bits above 31 correct, where JS bitwise operators would wrap.
   return Number((BigInt(Math.round(rawValue)) >> BigInt(bit)) & 1n) as 0 | 1;
