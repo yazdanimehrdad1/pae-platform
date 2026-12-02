@@ -19,6 +19,7 @@ from schemas.api_models.requests import (
     VirtualPointCreateRequest,
 )
 from schemas.api_models.single_line_diagram import SiteSld
+from schemas.reports.api import ReportTemplateCreateRequest
 
 # Resolve a seeded point / device to its id once the rows exist: (device_name, point_name) -> id,
 # device_name -> id. The hand-written parts of a seed are functions of these.
@@ -55,6 +56,13 @@ class SeedAlarm(BaseModel):
     alarm: AlarmDefinitionCreateRequest
 
 
+class SeedReportTemplate(BaseModel):
+    """A report template to seed on a site (by name); its point/device ids are resolved first."""
+
+    site_name: str = Field(..., min_length=1)
+    template: ReportTemplateCreateRequest
+
+
 def _no_virtual_points(_point_id: PointIdResolver) -> list[SeedVirtualPoint]:
     return []
 
@@ -71,10 +79,16 @@ def _no_slds(_point_id: PointIdResolver, _device_id: DeviceIdResolver) -> dict[s
     return {}
 
 
+def _no_report_templates(
+    _point_id: PointIdResolver, _device_id: DeviceIdResolver
+) -> list[SeedReportTemplate]:
+    return []
+
+
 class SeedData(BaseModel):
     """One seed: its sites, devices (with their NATIVE points, keyed by device name), and the
     parts that reference ids, built once those exist (virtual points, standardized point links,
-    user alarms, SLDs)."""
+    user alarms, SLDs, report templates)."""
 
     model_config = ConfigDict(arbitrary_types_allowed=True)
 
@@ -85,5 +99,8 @@ class SeedData(BaseModel):
     point_links: Callable[[PointIdResolver], list[SeedPointLink]] = _no_point_links
     user_alarms: Callable[[PointIdResolver, DeviceIdResolver], list[SeedAlarm]] = _no_alarms
     site_slds: Callable[[PointIdResolver, DeviceIdResolver], dict[str, SiteSld]] = _no_slds
+    report_templates: Callable[[PointIdResolver, DeviceIdResolver], list[SeedReportTemplate]] = (
+        _no_report_templates
+    )
     # PV array configs, keyed by device name (PV or INVERTER devices only).
     pv_arrays: dict[str, PvArrayConfigUpsertRequest] = Field(default_factory=dict)

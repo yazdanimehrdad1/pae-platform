@@ -1260,6 +1260,170 @@
         "title": "LimitGuide",
         "type": "object"
       },
+      "LoadForecastIntervalResponse": {
+        "properties": {
+          "days_used": {
+            "description": "How many past days were averaged",
+            "title": "Days Used",
+            "type": "integer"
+          },
+          "interval_end": {
+            "format": "date-time",
+            "title": "Interval End",
+            "type": "string"
+          },
+          "interval_start": {
+            "format": "date-time",
+            "title": "Interval Start",
+            "type": "string"
+          },
+          "load_kw": {
+            "description": "Mean site load over the interval",
+            "title": "Load Kw",
+            "type": "number"
+          }
+        },
+        "required": [
+          "interval_start",
+          "interval_end",
+          "load_kw",
+          "days_used"
+        ],
+        "title": "LoadForecastIntervalResponse",
+        "type": "object"
+      },
+      "LoadForecastResponse": {
+        "properties": {
+          "interval_convention": {
+            "default": "mean over [interval_start, interval_end); times UTC",
+            "title": "Interval Convention",
+            "type": "string"
+          },
+          "intervals": {
+            "items": {
+              "$ref": "#/components/schemas/LoadForecastIntervalResponse"
+            },
+            "title": "Intervals",
+            "type": "array"
+          },
+          "issued_at": {
+            "format": "date-time",
+            "title": "Issued At",
+            "type": "string"
+          },
+          "method": {
+            "description": "similar_day: mean of the same slot on recent like days",
+            "title": "Method",
+            "type": "string"
+          },
+          "resolution_minutes": {
+            "title": "Resolution Minutes",
+            "type": "integer"
+          },
+          "site_id": {
+            "title": "Site Id",
+            "type": "integer"
+          },
+          "units": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Units",
+            "type": "object"
+          }
+        },
+        "required": [
+          "site_id",
+          "method",
+          "issued_at",
+          "resolution_minutes",
+          "intervals"
+        ],
+        "title": "LoadForecastResponse",
+        "type": "object"
+      },
+      "LoadRefreshResponse": {
+        "properties": {
+          "finished_at": {
+            "format": "date-time",
+            "title": "Finished At",
+            "type": "string"
+          },
+          "sites": {
+            "items": {
+              "$ref": "#/components/schemas/SiteLoadRefreshResponse"
+            },
+            "title": "Sites",
+            "type": "array"
+          },
+          "started_at": {
+            "format": "date-time",
+            "title": "Started At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "started_at",
+          "finished_at",
+          "sites"
+        ],
+        "title": "LoadRefreshResponse",
+        "type": "object"
+      },
+      "LoadSourceRequest": {
+        "properties": {
+          "device_id": {
+            "description": "backend-ot device id",
+            "title": "Device Id",
+            "type": "integer"
+          },
+          "point_id": {
+            "description": "A native or virtual power point (W, kW or MW) of it",
+            "title": "Point Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "device_id",
+          "point_id"
+        ],
+        "title": "LoadSourceRequest",
+        "type": "object"
+      },
+      "LoadSourceResponse": {
+        "properties": {
+          "device_id": {
+            "title": "Device Id",
+            "type": "integer"
+          },
+          "point_id": {
+            "title": "Point Id",
+            "type": "integer"
+          },
+          "site_id": {
+            "title": "Site Id",
+            "type": "integer"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          },
+          "updated_by": {
+            "title": "Updated By",
+            "type": "string"
+          }
+        },
+        "required": [
+          "site_id",
+          "device_id",
+          "point_id",
+          "updated_by",
+          "updated_at"
+        ],
+        "title": "LoadSourceResponse",
+        "type": "object"
+      },
       "LoginRequest": {
         "additionalProperties": false,
         "properties": {
@@ -2818,6 +2982,41 @@
           }
         },
         "title": "SiteKnowledge",
+        "type": "object"
+      },
+      "SiteLoadRefreshResponse": {
+        "properties": {
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "intervals": {
+            "title": "Intervals",
+            "type": "integer"
+          },
+          "ok": {
+            "title": "Ok",
+            "type": "boolean"
+          },
+          "site_id": {
+            "title": "Site Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "site_id",
+          "ok",
+          "intervals",
+          "error"
+        ],
+        "title": "SiteLoadRefreshResponse",
         "type": "object"
       },
       "SiteProfileStatus": {
@@ -4800,6 +4999,141 @@
         "summary": "Fetch new PV forecasts now (admin)",
         "tags": [
           "forecast"
+        ]
+      }
+    },
+    "/api/v1/load-forecast/refresh": {
+      "post": {
+        "operationId": "refresh_load_forecast_api_v1_load_forecast_refresh_post",
+        "parameters": [
+          {
+            "description": "One site; omit for every site with a source",
+            "in": "query",
+            "name": "site_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "One site; omit for every site with a source",
+              "title": "Site Id"
+            }
+          },
+          {
+            "description": "Dev auth only: user id.",
+            "in": "header",
+            "name": "x-user-id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Dev auth only: user id.",
+              "title": "X-User-Id"
+            }
+          },
+          {
+            "description": "Dev auth only: comma-separated roles.",
+            "in": "header",
+            "name": "x-roles",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Dev auth only: comma-separated roles.",
+              "title": "X-Roles"
+            }
+          },
+          {
+            "description": "Dev auth only: comma-separated site ids the user may access.",
+            "in": "header",
+            "name": "x-site-ids",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Dev auth only: comma-separated site ids the user may access.",
+              "title": "X-Site-Ids"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LoadRefreshResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Rebuild load forecasts now (admin)",
+        "tags": [
+          "load-forecast"
         ]
       }
     },
@@ -7925,6 +8259,494 @@
         "summary": "Publish an earlier version's content again, as a new version",
         "tags": [
           "knowledge"
+        ]
+      }
+    },
+    "/api/v1/sites/{site_id}/load-forecast/series": {
+      "get": {
+        "description": "15-minute intervals, each from the newest forecast issued at or before its start: past\nintervals show what was predicted then (compare with the measured load).",
+        "operationId": "get_load_forecast_series_api_v1_sites__site_id__load_forecast_series_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "site_id",
+            "required": true,
+            "schema": {
+              "title": "Site Id",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "ISO 8601 with offset",
+            "in": "query",
+            "name": "start",
+            "required": true,
+            "schema": {
+              "description": "ISO 8601 with offset",
+              "format": "date-time",
+              "title": "Start",
+              "type": "string"
+            }
+          },
+          {
+            "description": "ISO 8601 with offset; may be in the future",
+            "in": "query",
+            "name": "end",
+            "required": true,
+            "schema": {
+              "description": "ISO 8601 with offset; may be in the future",
+              "format": "date-time",
+              "title": "End",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Dev auth only: user id.",
+            "in": "header",
+            "name": "x-user-id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Dev auth only: user id.",
+              "title": "X-User-Id"
+            }
+          },
+          {
+            "description": "Dev auth only: comma-separated roles.",
+            "in": "header",
+            "name": "x-roles",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Dev auth only: comma-separated roles.",
+              "title": "X-Roles"
+            }
+          },
+          {
+            "description": "Dev auth only: comma-separated site ids the user may access.",
+            "in": "header",
+            "name": "x-site-ids",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Dev auth only: comma-separated site ids the user may access.",
+              "title": "X-Site-Ids"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LoadForecastResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "No load forecast stored for the window"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        },
+        "summary": "The site load forecast over a window (past: as forecast then)",
+        "tags": [
+          "load-forecast"
+        ]
+      }
+    },
+    "/api/v1/sites/{site_id}/load-forecast/source": {
+      "delete": {
+        "operationId": "delete_load_source_api_v1_sites__site_id__load_forecast_source_delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "site_id",
+            "required": true,
+            "schema": {
+              "title": "Site Id",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Dev auth only: user id.",
+            "in": "header",
+            "name": "x-user-id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Dev auth only: user id.",
+              "title": "X-User-Id"
+            }
+          },
+          {
+            "description": "Dev auth only: comma-separated roles.",
+            "in": "header",
+            "name": "x-roles",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Dev auth only: comma-separated roles.",
+              "title": "X-Roles"
+            }
+          },
+          {
+            "description": "Dev auth only: comma-separated site ids the user may access.",
+            "in": "header",
+            "name": "x-site-ids",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Dev auth only: comma-separated site ids the user may access.",
+              "title": "X-Site-Ids"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Stop forecasting the site's load (admin); its stored forecasts go too",
+        "tags": [
+          "load-forecast"
+        ]
+      },
+      "get": {
+        "operationId": "get_load_source_api_v1_sites__site_id__load_forecast_source_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "site_id",
+            "required": true,
+            "schema": {
+              "title": "Site Id",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Dev auth only: user id.",
+            "in": "header",
+            "name": "x-user-id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Dev auth only: user id.",
+              "title": "X-User-Id"
+            }
+          },
+          {
+            "description": "Dev auth only: comma-separated roles.",
+            "in": "header",
+            "name": "x-roles",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Dev auth only: comma-separated roles.",
+              "title": "X-Roles"
+            }
+          },
+          {
+            "description": "Dev auth only: comma-separated site ids the user may access.",
+            "in": "header",
+            "name": "x-site-ids",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Dev auth only: comma-separated site ids the user may access.",
+              "title": "X-Site-Ids"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LoadSourceResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "No source chosen"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "The point the site's load forecast is built from",
+        "tags": [
+          "load-forecast"
+        ]
+      },
+      "put": {
+        "operationId": "put_load_source_api_v1_sites__site_id__load_forecast_source_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "site_id",
+            "required": true,
+            "schema": {
+              "title": "Site Id",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Dev auth only: user id.",
+            "in": "header",
+            "name": "x-user-id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Dev auth only: user id.",
+              "title": "X-User-Id"
+            }
+          },
+          {
+            "description": "Dev auth only: comma-separated roles.",
+            "in": "header",
+            "name": "x-roles",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Dev auth only: comma-separated roles.",
+              "title": "X-Roles"
+            }
+          },
+          {
+            "description": "Dev auth only: comma-separated site ids the user may access.",
+            "in": "header",
+            "name": "x-site-ids",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Dev auth only: comma-separated site ids the user may access.",
+              "title": "X-Site-Ids"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LoadSourceRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LoadSourceResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "No such point on that device"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not a power point (W, kW or MW)"
+          }
+        },
+        "summary": "Choose the point the site's load is read from (admin); forecasts it right away",
+        "tags": [
+          "load-forecast"
         ]
       }
     },

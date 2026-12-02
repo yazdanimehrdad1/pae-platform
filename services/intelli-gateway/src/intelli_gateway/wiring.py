@@ -1,5 +1,5 @@
 """Build the object graph from settings: connectors, tools, LLM client, agent loop, service,
-the site profiles (the AI's gate to site data) and the PV forecast.
+the site profiles (the AI's gate to site data), the PV forecast and the load forecast.
 
 Runtime always uses real systems: site data from backend-ot, storage in this service's
 Postgres (DATABASE_URL is required). Tests pass their doubles (tests/doubles/) as arguments."""
@@ -19,6 +19,8 @@ from intelli_gateway.interfaces.forecast_repository import ForecastRepository
 from intelli_gateway.interfaces.knowledge_authoring_store import KnowledgeAuthoringStore
 from intelli_gateway.interfaces.knowledge_store import KnowledgeStore
 from intelli_gateway.interfaces.llm_client import LLMClient
+from intelli_gateway.interfaces.load_forecast_repository import LoadForecastRepository
+from intelli_gateway.interfaces.load_history_source import LoadHistorySource
 from intelli_gateway.interfaces.pv_forecast_source import PvForecastSource
 from intelli_gateway.interfaces.site_config_source import SiteConfigSource
 from intelli_gateway.interfaces.site_data import SiteDataConnector
@@ -28,7 +30,9 @@ from intelli_gateway.interfaces.user_store import UserStore
 from intelli_gateway.knowledge.loader import KnowledgeLoader
 from intelli_gateway.knowledge.published_store import PublishedKnowledgeStore
 from intelli_gateway.knowledge.service import SiteKnowledgeService
+from intelli_gateway.load_forecast.service import LoadForecastService, LoadForecastSettings
 from intelli_gateway.services.backend_ot.client import BackendOtClient
+from intelli_gateway.services.backend_ot.load_history import BackendOtLoadHistorySource
 from intelli_gateway.services.backend_ot.site_config import BackendOtSiteConfigSource
 from intelli_gateway.services.backend_ot.site_data import BackendOtSiteDataConnector
 from intelli_gateway.services.claude.client import AnthropicLLMClient
@@ -37,6 +41,9 @@ from intelli_gateway.services.postgres.database import create_database_engine
 from intelli_gateway.services.postgres.forecast_repository import PostgresForecastRepository
 from intelli_gateway.services.postgres.knowledge_authoring_store import (
     PostgresKnowledgeAuthoringStore,
+)
+from intelli_gateway.services.postgres.load_forecast_repository import (
+    PostgresLoadForecastRepository,
 )
 from intelli_gateway.services.postgres.site_profile_store import PostgresSiteProfileStore
 from intelli_gateway.services.postgres.user_data_store import PostgresUserDataStore
@@ -51,6 +58,7 @@ from intelli_gateway.tools.base import ToolDefinition
 from intelli_gateway.tools.catalog import build_local_tools
 from intelli_gateway.tools.common import SiteToolLimits
 from intelli_gateway.tools.forecast_tools import build_forecast_tools
+from intelli_gateway.tools.load_forecast_tools import build_load_forecast_tools
 from intelli_gateway.tools.local_provider import LocalToolProvider
 from intelli_gateway.user_data.service import UserDataService
 from intelli_gateway.utils.exceptions import ConfigurationError
@@ -63,6 +71,8 @@ class Services:
     llm: LLMClient
     forecast: ForecastService
     forecast_job: ForecastRefreshJob
+    load_forecast: LoadForecastService
+    load_forecast_job: ForecastRefreshJob
     auth: AuthService
     user_data: UserDataService
     site_profiles: SiteProfileService
@@ -74,10 +84,12 @@ class Services:
 
     async def aclose(self) -> None:
         await self.forecast_job.stop()
+        await self.load_forecast_job.stop()
         await self.site_profile_job.stop()
         await self.llm.aclose()
         await self.site_data.aclose()
         await self.forecast.aclose()
+        await self.load_forecast.aclose()
         if self.database is not None:
             await self.database.dispose()  # safe after the forecast repository disposed it
         if self.backend_ot_client is not None:
@@ -110,6 +122,8 @@ def build_services(
     site_configs: SiteConfigSource | None = None,
     forecast_sources: Sequence[PvForecastSource] | None = None,
     forecast_repository: ForecastRepository | None = None,
+    load_history: LoadHistorySource | None = None,
+    load_forecast_repository: LoadForecastRepository | None = None,
     user_store: UserStore | None = None,
     user_data_store: UserDataStore | None = None,
     site_profile_store: SiteProfileStore | None = None,
@@ -118,7 +132,7 @@ def build_services(
 ) -> Services:
     # One backend-ot client for every backend-ot reader (none when tests passed both readers).
     backend_ot = None
-    if site_data is None or site_configs is None:
+    if site_data is None or site_configs is None or load_history is None:
         backend_ot = _backend_ot_client(settings)
     # The ungated connector: only the site profile service reads it directly.
     source_data = site_data
@@ -133,11 +147,15 @@ def build_services(
     if site_configs is None:
         assert backend_ot is not None
         site_configs = BackendOtSiteConfigSource(backend_ot)
+    if load_history is None:
+        assert backend_ot is not None
+        load_history = BackendOtLoadHistorySource(backend_ot)
     llm = llm or AnthropicLLMClient(settings)
 
     database: AsyncEngine | None = None
     if (
         forecast_repository is None
+        or load_forecast_repository is None
         or user_store is None
         or user_data_store is None
         or site_profile_store is None
@@ -146,6 +164,9 @@ def build_services(
     ):
         database = _database(settings)
         forecast_repository = forecast_repository or PostgresForecastRepository(database)
+        load_forecast_repository = load_forecast_repository or PostgresLoadForecastRepository(
+            database
+        )
         user_store = user_store or PostgresUserStore(database)
         user_data_store = user_data_store or PostgresUserDataStore(database)
         site_profile_store = site_profile_store or PostgresSiteProfileStore(database)
@@ -194,6 +215,25 @@ def build_services(
         settings.forecast_fetch_interval_minutes if settings.forecast_enabled else 0,
     )
 
+    load_forecast = LoadForecastService(
+        history=load_history,
+        repository=load_forecast_repository,
+        settings=LoadForecastSettings(
+            enabled=settings.load_forecast_enabled,
+            horizon_hours=settings.load_forecast_horizon_hours,
+            lookback_days=settings.load_forecast_lookback_days,
+            weekday_days=settings.load_forecast_weekday_days,
+            weekend_days=settings.load_forecast_weekend_days,
+            retention_days=settings.load_forecast_retention_days,
+        ),
+        clock=clock,
+    )
+    load_forecast_job = ForecastRefreshJob(
+        load_forecast,
+        settings.load_forecast_refresh_interval_minutes if settings.load_forecast_enabled else 0,
+        name="load-forecast",
+    )
+
     tools: list[ToolDefinition] = build_local_tools(
         site_data,
         knowledge_store,
@@ -208,6 +248,8 @@ def build_services(
     )
     if settings.forecast_enabled:
         tools += build_forecast_tools(forecast, clock)
+    if settings.load_forecast_enabled:
+        tools += build_load_forecast_tools(load_forecast, clock)
     provider = LocalToolProvider(tools, max_output_chars=settings.tool_max_output_chars)
 
     gateway = GatewayService(
@@ -229,6 +271,8 @@ def build_services(
         llm=llm,
         forecast=forecast,
         forecast_job=forecast_job,
+        load_forecast=load_forecast,
+        load_forecast_job=load_forecast_job,
         auth=auth,
         user_data=user_data,
         site_profiles=site_profiles,

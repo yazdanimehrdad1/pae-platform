@@ -125,6 +125,23 @@ class Settings(BaseSettings):
     )
     forecast_retention_days: int = Field(default=7, ge=1, alias="FORECAST_RETENTION_DAYS")
 
+    # --- load forecast (load_forecast/; similar-day profile of the admin-chosen point) ---
+    load_forecast_enabled: bool = Field(default=True, alias="LOAD_FORECAST_ENABLED")
+    load_forecast_horizon_hours: int = Field(
+        default=72, ge=1, le=240, alias="LOAD_FORECAST_HORIZON_HOURS"
+    )
+    # The refresh job runs at startup, then every this many minutes; 0 disables the job.
+    load_forecast_refresh_interval_minutes: int = Field(
+        default=60, ge=0, alias="LOAD_FORECAST_REFRESH_INTERVAL_MINUTES"
+    )
+    # History read per refresh; it must hold the weekdays and weekend days averaged below.
+    load_forecast_lookback_days: int = Field(
+        default=28, ge=1, le=90, alias="LOAD_FORECAST_LOOKBACK_DAYS"
+    )
+    load_forecast_weekday_days: int = Field(default=10, ge=1, alias="LOAD_FORECAST_WEEKDAY_DAYS")
+    load_forecast_weekend_days: int = Field(default=4, ge=1, alias="LOAD_FORECAST_WEEKEND_DAYS")
+    load_forecast_retention_days: int = Field(default=7, ge=1, alias="LOAD_FORECAST_RETENTION_DAYS")
+
     # Open-Meteo (services/open_meteo/). Hosted free API: non-commercial use only. Point the URL
     # at https://customer-api.open-meteo.com (with a key) or a self-hosted server for production.
     open_meteo_base_url: str = Field(

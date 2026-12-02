@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { devicesApi } from '@/api/devices';
+import { loadForecastApi } from '@/api/loadForecast';
 import { siteFunctionsApi } from '@/api/siteFunctions';
 import type { SiteEndpointInfo } from '@/api/types/siteFunctions';
 import type { DevicePointsEntry } from '@/api/types/devices';
@@ -260,5 +261,43 @@ describe('DeviceAssetTree PV forecast (site_level)', () => {
       { wrapper },
     );
     expect(await screen.findByText('pv1 · AC power')).toBeTruthy();
+  });
+});
+
+describe('DeviceAssetTree load forecast (site_level)', () => {
+  const SOURCE = { site_id: 1001, device_id: 1, point_id: 2, updated_by: '7', updated_at: '2026-10-21T11:00:00Z' };
+
+  function renderLoadTree(source: typeof SOURCE | null, selectedPoints: string[] = [], reveal = false) {
+    vi.spyOn(devicesApi, 'getBySiteWithPoints').mockResolvedValue([entry]);
+    vi.spyOn(devicesApi, 'getSitePvArrays').mockResolvedValue([]);
+    vi.spyOn(loadForecastApi, 'getSource').mockImplementation(() => source ? Promise.resolve(source) : Promise.reject({ detail: 'no source' }));
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const wrapper = ({ children }: { children: ReactNode }) => <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>;
+    const onSelect = vi.fn();
+    render(
+      <DeviceAssetTree siteId="1001" siteName="Site" selectedPoints={selectedPoints} onSelect={onSelect} includeForecast
+        revealRequest={reveal ? { selectionId: 'lf:site:load_kw', requestId: 1 } : null} />,
+      { wrapper },
+    );
+    return { onSelect };
+  }
+
+  it('lists the site load forecast once the site has a source', async () => {
+    const { onSelect } = renderLoadTree(SOURCE);
+    fireEvent.click(await screen.findByText('site_level'));
+    fireEvent.click(screen.getByText('Load forecast'));
+    fireEvent.click(screen.getByText('Site load'));
+    expect(onSelect).toHaveBeenLastCalledWith(['lf:site:load_kw'], { 'lf:site:load_kw': 'Forecast · Site load' });
+  });
+
+  it('has no load forecast without a source', async () => {
+    renderLoadTree(null);
+    expect(await screen.findByText('bess-1')).toBeTruthy();
+    expect(screen.queryByText('site_level')).toBeNull();
+  });
+
+  it('reveals a selected load forecast', async () => {
+    renderLoadTree(SOURCE, ['lf:site:load_kw'], true);
+    expect(await screen.findByText('Site load')).toBeTruthy();
   });
 });

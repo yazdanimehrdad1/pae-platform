@@ -163,6 +163,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/load-forecast/refresh": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Rebuild load forecasts now (admin) */
+        post: operations["refresh_load_forecast_api_v1_load_forecast_refresh_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/me": {
         parameters: {
             query?: never;
@@ -667,6 +684,46 @@ export interface paths {
         /** Publish an earlier version's content again, as a new version */
         post: operations["restore_version_api_v1_sites__site_id__knowledge_versions__version__restore_post"];
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sites/{site_id}/load-forecast/series": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The site load forecast over a window (past: as forecast then)
+         * @description 15-minute intervals, each from the newest forecast issued at or before its start: past
+         *     intervals show what was predicted then (compare with the measured load).
+         */
+        get: operations["get_load_forecast_series_api_v1_sites__site_id__load_forecast_series_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sites/{site_id}/load-forecast/source": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The point the site's load forecast is built from */
+        get: operations["get_load_source_api_v1_sites__site_id__load_forecast_source_get"];
+        /** Choose the point the site's load is read from (admin); forecasts it right away */
+        put: operations["put_load_source_api_v1_sites__site_id__load_forecast_source_put"];
+        post?: never;
+        /** Stop forecasting the site's load (admin); its stored forecasts go too */
+        delete: operations["delete_load_source_api_v1_sites__site_id__load_forecast_source_delete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -1332,6 +1389,101 @@ export interface components {
             severity: components["schemas"]["GuideSeverity"];
             /** Value */
             value: number;
+        };
+        /** LoadForecastIntervalResponse */
+        LoadForecastIntervalResponse: {
+            /**
+             * Days Used
+             * @description How many past days were averaged
+             */
+            days_used: number;
+            /**
+             * Interval End
+             * Format: date-time
+             */
+            interval_end: string;
+            /**
+             * Interval Start
+             * Format: date-time
+             */
+            interval_start: string;
+            /**
+             * Load Kw
+             * @description Mean site load over the interval
+             */
+            load_kw: number;
+        };
+        /** LoadForecastResponse */
+        LoadForecastResponse: {
+            /**
+             * Interval Convention
+             * @default mean over [interval_start, interval_end); times UTC
+             */
+            interval_convention: string;
+            /** Intervals */
+            intervals: components["schemas"]["LoadForecastIntervalResponse"][];
+            /**
+             * Issued At
+             * Format: date-time
+             */
+            issued_at: string;
+            /**
+             * Method
+             * @description similar_day: mean of the same slot on recent like days
+             */
+            method: string;
+            /** Resolution Minutes */
+            resolution_minutes: number;
+            /** Site Id */
+            site_id: number;
+            /** Units */
+            units?: {
+                [key: string]: string;
+            };
+        };
+        /** LoadRefreshResponse */
+        LoadRefreshResponse: {
+            /**
+             * Finished At
+             * Format: date-time
+             */
+            finished_at: string;
+            /** Sites */
+            sites: components["schemas"]["SiteLoadRefreshResponse"][];
+            /**
+             * Started At
+             * Format: date-time
+             */
+            started_at: string;
+        };
+        /** LoadSourceRequest */
+        LoadSourceRequest: {
+            /**
+             * Device Id
+             * @description backend-ot device id
+             */
+            device_id: number;
+            /**
+             * Point Id
+             * @description A native or virtual power point (W, kW or MW) of it
+             */
+            point_id: number;
+        };
+        /** LoadSourceResponse */
+        LoadSourceResponse: {
+            /** Device Id */
+            device_id: number;
+            /** Point Id */
+            point_id: number;
+            /** Site Id */
+            site_id: number;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+            /** Updated By */
+            updated_by: string;
         };
         /** LoginRequest */
         LoginRequest: {
@@ -2000,6 +2152,17 @@ export interface components {
              * @default []
              */
             site_prompts: components["schemas"]["SitePrompt"][];
+        };
+        /** SiteLoadRefreshResponse */
+        SiteLoadRefreshResponse: {
+            /** Error */
+            error: string | null;
+            /** Intervals */
+            intervals: number;
+            /** Ok */
+            ok: boolean;
+            /** Site Id */
+            site_id: number;
         };
         /**
          * SiteProfileStatus
@@ -2878,6 +3041,72 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RefreshResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    refresh_load_forecast_api_v1_load_forecast_refresh_post: {
+        parameters: {
+            query?: {
+                /** @description One site; omit for every site with a source */
+                site_id?: number | null;
+            };
+            header?: {
+                /** @description Dev auth only: user id. */
+                "x-user-id"?: string | null;
+                /** @description Dev auth only: comma-separated roles. */
+                "x-roles"?: string | null;
+                /** @description Dev auth only: comma-separated site ids the user may access. */
+                "x-site-ids"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LoadRefreshResponse"];
                 };
             };
             /** @description Forbidden */
@@ -5155,6 +5384,237 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    get_load_forecast_series_api_v1_sites__site_id__load_forecast_series_get: {
+        parameters: {
+            query: {
+                /** @description ISO 8601 with offset */
+                start: string;
+                /** @description ISO 8601 with offset; may be in the future */
+                end: string;
+            };
+            header?: {
+                /** @description Dev auth only: user id. */
+                "x-user-id"?: string | null;
+                /** @description Dev auth only: comma-separated roles. */
+                "x-roles"?: string | null;
+                /** @description Dev auth only: comma-separated site ids the user may access. */
+                "x-site-ids"?: string | null;
+            };
+            path: {
+                site_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LoadForecastResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description No load forecast stored for the window */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    get_load_source_api_v1_sites__site_id__load_forecast_source_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Dev auth only: user id. */
+                "x-user-id"?: string | null;
+                /** @description Dev auth only: comma-separated roles. */
+                "x-roles"?: string | null;
+                /** @description Dev auth only: comma-separated site ids the user may access. */
+                "x-site-ids"?: string | null;
+            };
+            path: {
+                site_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LoadSourceResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description No source chosen */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    put_load_source_api_v1_sites__site_id__load_forecast_source_put: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Dev auth only: user id. */
+                "x-user-id"?: string | null;
+                /** @description Dev auth only: comma-separated roles. */
+                "x-roles"?: string | null;
+                /** @description Dev auth only: comma-separated site ids the user may access. */
+                "x-site-ids"?: string | null;
+            };
+            path: {
+                site_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LoadSourceRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LoadSourceResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description No such point on that device */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not a power point (W, kW or MW) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    delete_load_source_api_v1_sites__site_id__load_forecast_source_delete: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Dev auth only: user id. */
+                "x-user-id"?: string | null;
+                /** @description Dev auth only: comma-separated roles. */
+                "x-roles"?: string | null;
+                /** @description Dev auth only: comma-separated site ids the user may access. */
+                "x-site-ids"?: string | null;
+            };
+            path: {
+                site_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

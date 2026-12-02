@@ -13,6 +13,7 @@ from doubles.conversation_store import InMemoryConversationStore
 from doubles.forecast import FakeSiteConfigSource, InMemoryForecastRepository
 from doubles.knowledge_authoring_store import InMemoryKnowledgeAuthoringStore
 from doubles.knowledge_store import InMemoryKnowledgeStore
+from doubles.load_forecast import FakeLoadHistorySource, InMemoryLoadForecastRepository
 from doubles.models import FakeSite
 from doubles.site_data import FakeSiteDataConnector
 from doubles.site_profile_store import InMemorySiteProfileStore
@@ -34,6 +35,8 @@ def build_test_services(
         "knowledge_store": InMemoryKnowledgeStore.from_fake_sites(sites),
         "site_configs": FakeSiteConfigSource(),
         "forecast_repository": InMemoryForecastRepository(),
+        "load_history": FakeLoadHistorySource(),
+        "load_forecast_repository": InMemoryLoadForecastRepository(),
         "user_store": InMemoryUserStore(),
         "user_data_store": InMemoryUserDataStore(),
         "site_profile_store": InMemorySiteProfileStore.onboarded(sites, clock()),

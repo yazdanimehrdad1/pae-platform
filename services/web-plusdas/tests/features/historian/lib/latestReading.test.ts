@@ -18,6 +18,7 @@ describe('latestReadingTime', () => {
     const lines = {
       '7': [{ timestamp: 1000, '7': 1 }],
       'fc:site:pv_power': [{ timestamp: 9000, 'fc:site:pv_power': 3 }],
+      'lf:site:load_kw': [{ timestamp: 9500, 'lf:site:load_kw': 2 }],
       'fn:load-profile': [{ timestamp: 8000, 'fn:load-profile': 4 }],
     };
     expect(latestReadingTime(lines, Object.keys(lines))).toBe(1000);

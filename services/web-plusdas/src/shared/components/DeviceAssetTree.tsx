@@ -4,15 +4,17 @@ import { ChevronRight, ChevronDown, Folder, FolderOpen, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { devicesApi } from "@/api/devices";
+import { loadForecastApi } from "@/api/loadForecast";
 import { siteFunctionsApi } from "@/api/siteFunctions";
 import { POINT_GROUP_ORDER, type DevicePointsEntry, type PointGroup } from "@/api/types/devices";
 import type { DevicePoint } from "@/api/types/devicePoints";
 import type { SiteEndpointInfo } from "@/api/types/siteFunctions";
 import { DEVICE_FORECAST_VARIABLES, SITE_FORECAST_VARIABLES } from "@/api/types/forecast";
+import { LOAD_FORECAST_VARIABLES } from "@/api/types/loadForecast";
 import { toast } from "@/shared/hooks/use-toast";
 import {
-  bitSelectionId, forecastSelectionId, functionSelectionId, isBitfieldPoint, isEnumPoint, parseForecastSelectionId,
-  parseFunctionSelectionId, parseSelectionId, sortedBits,
+  bitSelectionId, forecastSelectionId, functionSelectionId, isBitfieldPoint, isEnumPoint, loadForecastSelectionId,
+  parseForecastSelectionId, parseFunctionSelectionId, parseLoadForecastSelectionId, parseSelectionId, sortedBits,
 } from "@/shared/lib/discretePoints";
 
 const POINT_GROUP_LABELS: Record<PointGroup, string> = {
@@ -23,9 +25,15 @@ const POINT_GROUP_LABELS: Record<PointGroup, string> = {
 
 const SITE_FUNCTIONS_NODE = "site-functions";
 const deviceFunctionsNode = (deviceId: number) => `${deviceId}:functions`;
-// Site-level data (the same folder on every site): the PV forecast, site total and per PV device.
+// Site-level data (the same folder on every site): the PV forecast, site total and per PV device,
+// and the site load forecast.
 const SITE_LEVEL_NODE = "site_level";
 const PV_FORECAST_NODE = "site_level:pv-forecast";
+const LOAD_FORECAST_NODE = "site_level:load-forecast";
+
+function loadForecastLabel(variable: string): string {
+  return `Forecast · ${LOAD_FORECAST_VARIABLES[variable as keyof typeof LOAD_FORECAST_VARIABLES] ?? variable}`;
+}
 
 function forecastLabel(variable: string, deviceName?: string): string {
   if (deviceName === undefined) {
@@ -52,6 +60,8 @@ function resolveSelectionLabels(devices: DevicePointsEntry[], selectionIds: stri
   devices.forEach(device => device.points.forEach(point => pointsById.set(String(point.id), { point, deviceName: device.deviceName })));
   const resolved: Record<string, string> = {};
   selectionIds.forEach(selectionId => {
+    const loadForecast = parseLoadForecastSelectionId(selectionId);
+    if (loadForecast) { resolved[selectionId] = loadForecastLabel(loadForecast.variable); return; }
     const forecast = parseForecastSelectionId(selectionId);
     if (forecast) {
       if (forecast.deviceId === undefined) { resolved[selectionId] = forecastLabel(forecast.variable); return; }
@@ -85,6 +95,7 @@ function TypeBadge({ label }: { label: string }) {
 // The tree nodes to expand so a selection's row is visible: device, category folder, and for a
 // bit, its bitfield point. Null when the point isn't on this site.
 function nodePathTo(devices: DevicePointsEntry[], selectionId: string): string[] | null {
+  if (parseLoadForecastSelectionId(selectionId)) return [SITE_LEVEL_NODE, LOAD_FORECAST_NODE];
   const forecast = parseForecastSelectionId(selectionId);
   if (forecast) {
     return [SITE_LEVEL_NODE, PV_FORECAST_NODE];
@@ -156,6 +167,14 @@ export function DeviceAssetTree({ siteId, siteName, selectedPoints, onSelect, on
     queryFn: () => devicesApi.getSitePvArrays(siteId!),
     enabled: !!siteId && includeForecast,
   });
+
+  // The site has a load forecast once an admin chose its source point (404 = none).
+  const { data: loadSource = null } = useQuery({
+    queryKey: ['load-forecast-source', siteId],
+    queryFn: () => loadForecastApi.getSource(siteId!).catch(() => null),
+    enabled: !!siteId && includeForecast,
+  });
+  const siteLevelFolders = (pvArrays.length > 0 ? 1 : 0) + (loadSource ? 1 : 0);
 
   useEffect(() => {
     if (!revealRequest || devices.length === 0) return;
@@ -347,19 +366,31 @@ export function DeviceAssetTree({ siteId, siteName, selectedPoints, onSelect, on
             false,
           )}
 
-          {siteExpanded && includeForecast && pvArrays.length > 0 && renderFolder(
-            SITE_LEVEL_NODE, "site_level", 1, 24, "site-level",
-            () => renderFolder(
-              PV_FORECAST_NODE, "PV forecast", 1 + pvArrays.length + siteWeather.length, 44, "pv-forecast",
-              () => (
-                <>
-                  {renderForecast(siteAcPower[0], siteAcPower[1], 64)}
-                  {pvArrays.map(array =>
-                    renderForecast(deviceAcVariable, `${array.device_name} · ${deviceAcLabel}`, 64, array.device_id),
-                  )}
-                  {siteWeather.map(([variable, label]) => renderForecast(variable, label, 64))}
-                </>
-              ),
+          {siteExpanded && includeForecast && siteLevelFolders > 0 && renderFolder(
+            SITE_LEVEL_NODE, "site_level", siteLevelFolders, 24, "site-level",
+            () => (
+              <>
+                {pvArrays.length > 0 && renderFolder(
+                  PV_FORECAST_NODE, "PV forecast", 1 + pvArrays.length + siteWeather.length, 44, "pv-forecast",
+                  () => (
+                    <>
+                      {renderForecast(siteAcPower[0], siteAcPower[1], 64)}
+                      {pvArrays.map(array =>
+                        renderForecast(deviceAcVariable, `${array.device_name} · ${deviceAcLabel}`, 64, array.device_id),
+                      )}
+                      {siteWeather.map(([variable, label]) => renderForecast(variable, label, 64))}
+                    </>
+                  ),
+                )}
+                {loadSource && renderFolder(
+                  LOAD_FORECAST_NODE, "Load forecast", Object.keys(LOAD_FORECAST_VARIABLES).length, 44, "load-forecast",
+                  () => Object.entries(LOAD_FORECAST_VARIABLES).map(([variable, label]) =>
+                    renderSelectableRow(loadForecastSelectionId(variable), label, 64, {
+                      badge: "forecast", title: "Load forecast (intelli-gateway): similar-day profile, 15-minute intervals",
+                    }),
+                  ),
+                )}
+              </>
             ),
           )}
 

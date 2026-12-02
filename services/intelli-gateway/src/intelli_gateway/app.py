@@ -13,6 +13,7 @@ from intelli_gateway.api.routers import (
     forecast,
     health,
     knowledge,
+    load_forecast,
     me,
     site_profiles,
     sites,
@@ -68,6 +69,7 @@ def create_app(settings: Settings | None = None, services: Services | None = Non
             await migrate(services.database)
         await ensure_configured_accounts(services.auth, settings)
         services.forecast_job.start()
+        services.load_forecast_job.start()
         services.site_profile_job.start()
         try:
             yield
@@ -98,6 +100,7 @@ def create_app(settings: Settings | None = None, services: Services | None = Non
     app.include_router(knowledge.router, prefix="/api")
     app.include_router(tools.router, prefix="/api")
     app.include_router(forecast.router, prefix="/api")
+    app.include_router(load_forecast.router, prefix="/api")
     return app
 
 

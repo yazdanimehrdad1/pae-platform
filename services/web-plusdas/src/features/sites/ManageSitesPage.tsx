@@ -13,6 +13,7 @@ import {
   AlertDialog, AlertDialogContent, AlertDialogHeader, AlertDialogTitle, AlertDialogDescription,
   AlertDialogFooter, AlertDialogCancel, AlertDialogAction,
 } from "@/components/ui/alert-dialog";
+import { useAuth } from "@/shared/contexts/auth";
 import { toast } from "@/shared/hooks/use-toast";
 import { sitesApi } from "@/api";
 import { getErrorMessage } from "@/api/client";
@@ -23,6 +24,7 @@ import { SiteFormDialog } from "./SiteFormDialog";
 export default function ManageSitesPage() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
+  const isAdmin = useAuth().user?.role === "admin";
 
   const { data: sites = [], isLoading, isError } = useQuery({
     queryKey: ["sites", "manage"],
@@ -251,7 +253,8 @@ export default function ManageSitesPage() {
         </Tabs>
       </div>
 
-      <SiteFormDialog open={formOpen} onOpenChange={setFormOpen} site={editingSite} profiles={profiles} onSubmit={handleFormSubmit} />
+      <SiteFormDialog open={formOpen} onOpenChange={setFormOpen} site={editingSite} profiles={profiles} onSubmit={handleFormSubmit}
+        canChooseLoadSource={isAdmin} />
 
       <AlertDialog open={deletingSite !== null} onOpenChange={closeDeleteDialog}>
         <AlertDialogContent>

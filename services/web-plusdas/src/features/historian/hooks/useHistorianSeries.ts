@@ -2,10 +2,12 @@ import { useMemo, useRef } from 'react';
 import { keepPreviousData, useQueries, useQuery } from '@tanstack/react-query';
 import { forecastApi, toForecastSeries } from '@/api/forecast';
 import { historianApi } from '@/api/historian';
+import { loadForecastApi, toLoadForecastSeries } from '@/api/loadForecast';
 import { siteFunctionsApi } from '@/api/siteFunctions';
 import type { BackendPointReadings, PointTimeseries } from '@/api/types/historian';
 import {
-  parseForecastSelectionId, parseFunctionSelectionId, parseSelectionId, type FunctionSelection,
+  parseForecastSelectionId, parseFunctionSelectionId, parseLoadForecastSelectionId, parseSelectionId,
+  type FunctionSelection,
 } from '@/shared/lib/discretePoints';
 import type { ChartRow, TimeWindow } from '../types';
 import { buildChartRows, buildLineSeries, type LinePoint, type SeriesByKey } from '../sampling/chartRows';
@@ -20,19 +22,20 @@ export const AUTO_REFRESH_MS = 60_000;
 const SERIES_KEY = 'historian-series';
 const FUNCTION_KEY = 'historian-fn';
 const FORECAST_KEY = 'historian-forecast';
-const HISTORIAN_KEYS: readonly unknown[] = [SERIES_KEY, FUNCTION_KEY, FORECAST_KEY];
+const LOAD_FORECAST_KEY = 'historian-load-forecast';
+const HISTORIAN_KEYS: readonly unknown[] = [SERIES_KEY, FUNCTION_KEY, FORECAST_KEY, LOAD_FORECAST_KEY];
 
-/** Every readings query of the site's charts (points, site functions, the PV forecast): what
- * Refresh refetches. */
+/** Every readings query of the site's charts (points, site functions, the PV and load
+ * forecasts): what Refresh refetches. */
 export function isHistorianQueryOf(siteId: string | null) {
   return (query: { queryKey: readonly unknown[] }) =>
     HISTORIAN_KEYS.includes(query.queryKey[0]) && query.queryKey[1] === siteId;
 }
 
-// "Not found" from intelli-gateway: no forecast stored for that window yet, i.e. no data.
+// "Not found" from intelli-gateway: no (load) forecast stored for that window yet, i.e. no data.
 function isNotFound(error: unknown): boolean {
   const detail = (error as { detail?: unknown } | null)?.detail;
-  return typeof detail === 'string' && detail.startsWith('no forecast');
+  return typeof detail === 'string' && (detail.startsWith('no forecast') || detail.startsWith('no load forecast'));
 }
 
 const fetchOnRequestOnly = (autoRefresh: boolean) => ({
@@ -56,6 +59,7 @@ type BuiltSeries = {
   data: ChartRow[];
   lines: Record<string, LinePoint[]>;
   functionSeries: Map<string, PointTimeseries>;
+  // PV and load forecast series, by selection id.
   forecastSeries: Map<string, PointTimeseries>;
 };
 
@@ -141,7 +145,33 @@ export function useHistorianSeries(
     placeholderData: keepPreviousData,
   });
 
-  const results = [...pointResults, ...functionResults, ...(forecastSelections.length > 0 ? [forecastResult] : [])];
+  // The site load forecast: one fetch, the same window rules as the PV forecast.
+  const loadForecastSelections = useMemo(
+    () => selectedPoints.filter(selectionId => parseLoadForecastSelectionId(selectionId) !== null),
+    [selectedPoints],
+  );
+  const loadForecastResult = useQuery({
+    queryKey: [LOAD_FORECAST_KEY, siteId, ...windowKey(timeWindow), forecastAheadHours],
+    queryFn: async () => {
+      const { start, end } = forecastRange(timeWindow, forecastAheadHours);
+      try {
+        return await loadForecastApi.getSeries(siteId!, start, end);
+      } catch (error) {
+        if (isNotFound(error)) return null;
+        throw error;
+      }
+    },
+    enabled: !!siteId && loadForecastSelections.length > 0,
+    ...fetchOnRequestOnly(autoRefresh),
+    placeholderData: keepPreviousData,
+  });
+
+  const results = [
+    ...pointResults,
+    ...functionResults,
+    ...(forecastSelections.length > 0 ? [forecastResult] : []),
+    ...(loadForecastSelections.length > 0 ? [loadForecastResult] : []),
+  ];
   const isPending = devicesLoading || results.some(r => r.isLoading);
   const isFetching = isPending || results.some(r => r.isFetching);
   const isError = results.some(r => r.isError);
@@ -155,9 +185,14 @@ export function useHistorianSeries(
       const series = functionResults[index]?.data?.[selection.seriesIndex];
       if (series) seriesByFunction.set(selectionId, series);
     });
-    const seriesByForecast = forecastResult.data && forecastSelections.length > 0
-      ? toForecastSeries(forecastResult.data, forecastSelections)
-      : {};
+    const seriesByForecast = {
+      ...(forecastResult.data && forecastSelections.length > 0
+        ? toForecastSeries(forecastResult.data, forecastSelections)
+        : {}),
+      ...(loadForecastResult.data && loadForecastSelections.length > 0
+        ? toLoadForecastSeries(loadForecastResult.data, loadForecastSelections)
+        : {}),
+    };
     const seriesMaps: SeriesByKey[] = [
       ...pointResults.map(result => (result.data as BackendPointReadings | undefined)?.readings).filter(Boolean),
       Object.fromEntries(seriesByFunction),
@@ -171,7 +206,7 @@ export function useHistorianSeries(
     };
     // Keyed on dataVersion: the query result arrays are new objects on every render.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [dataVersion, selectedPoints, functionSelections, forecastSelections]);
+  }, [dataVersion, selectedPoints, functionSelections, forecastSelections, loadForecastSelections]);
 
   // The last complete chart of this site, kept while the next one loads (only one with data: an
   // empty one would read as "no data" in the meantime).

@@ -6,6 +6,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { devicesApi } from '@/api/devices';
 import { historianApi } from '@/api/historian';
 import { forecastApi } from '@/api/forecast';
+import { loadForecastApi } from '@/api/loadForecast';
 import type { DevicePointsEntry } from '@/api/types/devices';
 import { AUTO_REFRESH_MS, isHistorianQueryOf, useHistorianSeries } from '@/features/historian/hooks/useHistorianSeries';
 
@@ -171,5 +172,44 @@ describe('useHistorianSeries PV forecast', () => {
     renderForecast(['7']);
     await waitFor(() => expect(fetches()).toBe(1));
     expect(getSeries).not.toHaveBeenCalled();
+  });
+});
+
+describe('useHistorianSeries load forecast', () => {
+  const LOAD = {
+    site_id: 1001, method: 'similar_day', issued_at: '2026-10-21T11:00:00Z', resolution_minutes: 15,
+    interval_convention: '', units: { load_kw: 'kW' },
+    intervals: [{ interval_start: '2026-10-21T12:00:00Z', interval_end: '2026-10-21T12:15:00Z', load_kw: 300, days_used: 10 }],
+  };
+
+  function renderLoad(selections: string[]) {
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const wrapper = ({ children }: { children: ReactNode }) => <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>;
+    const rendered = renderHook(() => useHistorianSeries('1001', selections, { preset: '1D' }, { forecastAheadHours: 24 }), { wrapper });
+    return { ...rendered, queryClient };
+  }
+
+  it('fetches the load forecast for the window plus the look-ahead, apart from the PV one', async () => {
+    const getLoad = vi.spyOn(loadForecastApi, 'getSeries').mockResolvedValue(LOAD as never);
+    const getPv = vi.spyOn(forecastApi, 'getSeries');
+    const { result } = renderLoad(['lf:site:load_kw']);
+
+    await waitFor(() => expect(result.current.lines['lf:site:load_kw']?.length).toBe(2));
+    expect(getLoad).toHaveBeenCalledTimes(1);
+    const [, start, end] = getLoad.mock.calls[0];
+    expect(Date.parse(end) - Date.parse(start)).toBe(48 * 3_600_000);
+    expect(getPv).not.toHaveBeenCalled();
+    expect(result.current.forecastSeries.get('lf:site:load_kw')?.unit).toBe('kW');
+  });
+
+  it('treats "no load forecast stored" as no data, and refetches on Refresh', async () => {
+    const getLoad = vi.spyOn(loadForecastApi, 'getSeries').mockRejectedValue({ detail: 'no load forecast stored for site 1001 in that window' });
+    const { result, queryClient } = renderLoad(['lf:site:load_kw']);
+
+    await waitFor(() => expect(getLoad).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(result.current.isLoading).toBe(false));
+    expect(result.current.isError).toBe(false);
+    await act(() => queryClient.invalidateQueries({ predicate: isHistorianQueryOf('1001') }));
+    await waitFor(() => expect(getLoad).toHaveBeenCalledTimes(2));
   });
 });

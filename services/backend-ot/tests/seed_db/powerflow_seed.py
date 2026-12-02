@@ -18,6 +18,8 @@ Mapping (one backend-ot device per point-standard device of the site):
                                work); a demo historian polls only these. Checked before seeding:
                                see validate_device_registers.
     topology                -> the site (its profile from PROFILE_BY_SITE) and its single line diagram
+    report templates        -> prebuilt technical reports, for the sites in REPORT_TEMPLATE_SITES
+                               (they use that site profile's functions)
     standardized points     -> linked to the device's served register: active power to W (the
                                load's IED_ACTIVE_POWER too), a BESS's state of charge to SoC,
                                the POI meter's reactive power to VAR
@@ -48,6 +50,22 @@ from schemas.api_models.requests import (
 )
 from schemas.api_models.single_line_diagram import SldRole
 from schemas.api_models.types import DeviceType, PointClass, register_size
+from schemas.reports import (
+    AlarmEventsTableBlock,
+    CalendarWindow,
+    ChartBlock,
+    ChartSeriesSource,
+    KpiBlock,
+    PointSeries,
+    PointStat,
+    PointStatKpi,
+    PointStatsTableBlock,
+    ReportDefinition,
+    SiteFunctionKpi,
+    SiteFunctionSeries,
+    TextBlock,
+)
+from schemas.reports.api import ReportTemplateCreateRequest
 from schemas.tests_models import (
     DeviceIdResolver,
     PointIdResolver,
@@ -58,6 +76,7 @@ from schemas.tests_models import (
     SeedData,
     SeedDevice,
     SeedPointLink,
+    SeedReportTemplate,
 )
 from schemas.tests_models.powerflow_contract import (
     PowerflowBess,
@@ -145,6 +164,9 @@ POINT_LINKS: dict[PowerflowDeviceKind, dict[str, tuple[str, str]]] = {
 
 # The site profile (site_profiles/profile_registry.py) a seeded site gets; a site not listed has none.
 PROFILE_BY_SITE: dict[str, str] = {"2bess_1pv": "powerflow_2bess_1pv"}
+# The sites that get prebuilt report templates (build_report_templates): their templates use the
+# site profile's functions, so a site needs that profile.
+REPORT_TEMPLATE_SITES: frozenset[str] = frozenset({"2bess_1pv"})
 
 
 def default_contract_path(parts: tuple[str, str]) -> Path:
@@ -449,6 +471,183 @@ def build_sld(site_key: str, site: PowerflowSite, point_id: PointIdResolver,
     return SiteSld(schema_version=1, nodes=tuple(nodes), buses=tuple(buses), connections=tuple(connections))
 
 
+def build_report_templates(site_key: str, site_name: str, point_id: PointIdResolver,
+                           device_id: DeviceIdResolver) -> list[SeedReportTemplate]:
+    """Prebuilt technical report templates, for the sites whose profile offers the functions they
+    use (REPORT_TEMPLATE_SITES); none for the others."""
+    if site_key not in REPORT_TEMPLATE_SITES:
+        return []
+
+    def device(name: str) -> str:
+        return f"{site_key}-{name}"
+
+    def template(name: str, description: str, definition: ReportDefinition) -> SeedReportTemplate:
+        return SeedReportTemplate(
+            site_name=site_name,
+            template=ReportTemplateCreateRequest(name=name, description=description, definition=definition),
+        )
+
+    def points(*point_ids: int) -> list[ChartSeriesSource]:
+        return [PointSeries(source="point", point_id=point) for point in point_ids]
+
+    def function_series(*functions: str) -> list[ChartSeriesSource]:
+        return [SiteFunctionSeries(source="site_function", function=function) for function in functions]
+
+    def stat(label: str, point: int, which: PointStat) -> PointStatKpi:
+        return PointStatKpi(source="point_stat", label=label, point_id=point, stat=which)
+
+    def function_kpi(label: str, function: str, field: str) -> SiteFunctionKpi:
+        return SiteFunctionKpi(source="site_function", label=label, function=function, field=field)
+
+    controller, poi_meter, bess1, bess2, pv1 = (
+        device("plant_controller"), device("poi_meter"), device("bess1"), device("bess2"), device("pv1"),
+    )
+    bess1_soc, bess2_soc = point_id(bess1, "SoC"), point_id(bess2, "SoC")
+    bess1_power, bess2_power = point_id(bess1, "W"), point_id(bess2, "W")
+    poi_power, poi_frequency, poi_power_factor = (
+        point_id(poi_meter, "W"), point_id(poi_meter, "Hz"), point_id(poi_meter, "PF"),
+    )
+    poi_voltages = [point_id(poi_meter, name) for name in ("PhVphAB", "PhVphBC", "PhVphCA")]
+    poi_currents = [point_id(poi_meter, name) for name in ("AphA", "AphB", "AphC")]
+    pv_power, pv_available = point_id(pv1, "W"), point_id(pv1, "WAvail")
+    site_pv_power, site_bess_power, site_bess_soc = (
+        point_id(controller, "PvW"), point_id(controller, "BessW"), point_id(controller, "BessSoC"),
+    )
+
+    return [
+        template(
+            "Daily Site Operations Report",
+            "Yesterday at the site: headline numbers, active and reactive power at the POI and the assets, "
+            "PV output against available power, BESS power and state of charge, an hourly breakdown and the "
+            "alarms raised.",
+            ReportDefinition(
+                window=CalendarWindow(kind="calendar", period="day", offset=-1),
+                blocks=[
+                    TextBlock(
+                        id="summary", kind="text", title="Summary",
+                        body=(
+                            "Operations of {site_name} ({site_capacity}) from {window_start} to {window_end} "
+                            f"({{timezone}}). PV peaked at {{point:{site_pv_power}.max}} kW against "
+                            f"{{point:{pv_available}.max}} kW available. Fleet state of charge ranged from "
+                            f"{{point:{site_bess_soc}.min}} to {{point:{site_bess_soc}.max}} %."
+                        ),
+                    ),
+                    KpiBlock(
+                        id="headline", kind="kpi", title="Headline",
+                        items=[
+                            function_kpi("POI peak (kW)", "site-poi-active-power", "peak"),
+                            function_kpi("POI average (kW)", "site-poi-active-power", "average"),
+                            function_kpi("Assets peak (kW)", "site-assets-active-power", "peak"),
+                            function_kpi("POI reactive peak (kvar)", "site-poi-reactive-power", "peak"),
+                            stat("PV peak (kW)", site_pv_power, "max"),
+                            stat("BESS peak (kW)", site_bess_power, "max"),
+                            stat("Fleet SoC min (%)", site_bess_soc, "min"),
+                            stat("Fleet SoC max (%)", site_bess_soc, "max"),
+                        ],
+                    ),
+                    ChartBlock(id="active_power", kind="chart", title="Active power: POI and assets",
+                               series=function_series("site-poi-active-power", "site-assets-active-power")),
+                    ChartBlock(id="reactive_power", kind="chart", title="Reactive power: POI and assets",
+                               series=function_series("site-poi-reactive-power", "site-assets-reactive-power")),
+                    ChartBlock(id="pv_output", kind="chart", title="PV output and available power",
+                               series=points(pv_power, pv_available)),
+                    ChartBlock(id="bess_power", kind="chart", title="BESS active power",
+                               series=points(bess1_power, bess2_power)),
+                    ChartBlock(id="bess_soc", kind="chart", title="BESS state of charge",
+                               series=points(bess1_soc, bess2_soc), style="step"),
+                    PointStatsTableBlock(
+                        id="hourly", kind="point_stats_table", title="Hourly breakdown",
+                        point_ids=[poi_power, site_pv_power, site_bess_power, site_bess_soc],
+                        stats=["min", "max", "avg"], bucket="hour",
+                    ),
+                    AlarmEventsTableBlock(id="high_alarms", kind="alarm_events_table", title="High-severity alarms",
+                                          severity="HIGH", limit=100),
+                    AlarmEventsTableBlock(id="all_alarms", kind="alarm_events_table", title="All alarms", limit=200),
+                ],
+            ),
+        ),
+        template(
+            "Weekly Technical Performance Report",
+            "Last week's technical review: BESS fleet (power, state of charge, round trip efficiency), PV "
+            "performance, POI power quality (voltage, current, frequency, power factor), daily tables and alarms.",
+            ReportDefinition(
+                window=CalendarWindow(kind="calendar", period="week", offset=-1),
+                blocks=[
+                    TextBlock(
+                        id="overview", kind="text", title="Overview",
+                        body=(
+                            "Technical performance of {site_name} from {window_start} to {window_end} "
+                            f"({{timezone}}). POI frequency stayed between {{point:{poi_frequency}.min}} and "
+                            f"{{point:{poi_frequency}.max}} Hz; the lowest power factor was "
+                            f"{{point:{poi_power_factor}.min}}."
+                        ),
+                    ),
+                    KpiBlock(
+                        id="bess_kpis", kind="kpi", title="BESS fleet",
+                        items=[
+                            stat("BESS 1 SoC min (%)", bess1_soc, "min"),
+                            stat("BESS 1 SoC max (%)", bess1_soc, "max"),
+                            stat("BESS 2 SoC min (%)", bess2_soc, "min"),
+                            stat("BESS 2 SoC max (%)", bess2_soc, "max"),
+                            stat("BESS 1 peak power (kW)", bess1_power, "max"),
+                            stat("BESS 2 peak power (kW)", bess2_power, "max"),
+                        ],
+                    ),
+                    ChartBlock(id="round_trip", kind="chart", title="Rolling round trip efficiency",
+                               series=function_series("site-bess1-rolling-round-trip-efficiency",
+                                                      "site-bess2-rolling-round-trip-efficiency")),
+                    ChartBlock(id="bess_power", kind="chart", title="BESS active power",
+                               series=points(bess1_power, bess2_power)),
+                    ChartBlock(id="bess_soc", kind="chart", title="BESS state of charge",
+                               series=points(bess1_soc, bess2_soc)),
+                    PointStatsTableBlock(
+                        id="bess_daily", kind="point_stats_table", title="BESS per day",
+                        point_ids=[bess1_power, bess1_soc, bess2_power, bess2_soc],
+                        stats=["min", "max", "avg"], bucket="day",
+                    ),
+                    KpiBlock(
+                        id="pv_kpis", kind="kpi", title="PV performance",
+                        items=[
+                            stat("PV peak (kW)", pv_power, "max"),
+                            stat("PV average (kW)", pv_power, "avg"),
+                            stat("Available peak (kW)", pv_available, "max"),
+                            stat("Available average (kW)", pv_available, "avg"),
+                        ],
+                    ),
+                    ChartBlock(id="pv_output", kind="chart", title="PV output and available power",
+                               series=points(pv_power, pv_available)),
+                    PointStatsTableBlock(
+                        id="pv_daily", kind="point_stats_table", title="PV per day",
+                        point_ids=[pv_power, pv_available, point_id(pv1, "Var")],
+                        stats=["min", "max", "avg"], bucket="day",
+                    ),
+                    KpiBlock(
+                        id="power_quality_kpis", kind="kpi", title="POI power quality",
+                        items=[
+                            stat("Frequency min (Hz)", poi_frequency, "min"),
+                            stat("Frequency max (Hz)", poi_frequency, "max"),
+                            stat("Voltage AB min (kV)", poi_voltages[0], "min"),
+                            stat("Voltage AB max (kV)", poi_voltages[0], "max"),
+                            stat("Power factor min", poi_power_factor, "min"),
+                            stat("Power factor average", poi_power_factor, "avg"),
+                        ],
+                    ),
+                    ChartBlock(id="voltages", kind="chart", title="POI line-to-line voltages",
+                               series=points(*poi_voltages)),
+                    ChartBlock(id="currents", kind="chart", title="POI phase currents", series=points(*poi_currents)),
+                    ChartBlock(id="frequency", kind="chart", title="POI frequency", series=points(poi_frequency)),
+                    PointStatsTableBlock(
+                        id="power_quality_daily", kind="point_stats_table", title="POI power quality per day",
+                        point_ids=[*poi_voltages, poi_frequency, poi_power_factor],
+                        stats=["min", "max", "avg"], bucket="day",
+                    ),
+                    AlarmEventsTableBlock(id="alarms", kind="alarm_events_table", title="Alarms", limit=500),
+                ],
+            ),
+        ),
+    ]
+
+
 def build_seed(site_key: str, registers: PowerflowRegistersContract,
                sites: PowerflowSitesContract) -> SeedData:
     """The seed for one of powerflow's default sites (e.g. "2bess_1pv")."""
@@ -477,6 +676,9 @@ def build_seed(site_key: str, registers: PowerflowRegistersContract,
             for device in site.devices
             if device.kind == "pv"
         },
+        report_templates=lambda point_id, device_id: build_report_templates(
+            site_key, site_request.name, point_id, device_id
+        ),
     )
 
 

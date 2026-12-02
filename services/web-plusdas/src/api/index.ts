@@ -8,6 +8,7 @@ export { sldApi } from './sld';
 export { powerflowApi } from './powerflow';
 export { reportsApi } from './reports';
 export { forecastApi } from './forecast';
+export { loadForecastApi } from './loadForecast';
 export { authApi, meApi, usersApi } from './me';
 export { siteProfilesApi } from './siteProfiles';
 export { knowledgeApi } from './knowledge';
