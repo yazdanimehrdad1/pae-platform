@@ -15,6 +15,7 @@ from sqlalchemy import (
     Float,
     ForeignKey,
     Integer,
+    SmallInteger,
     String,
     Text,
     UniqueConstraint,
@@ -26,8 +27,10 @@ from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 from schemas.api_models.alarms import UserAlarmRule
 from schemas.api_models.single_line_diagram import SiteSld
 from schemas.api_models.virtual_points import VirtualDefinition
+from schemas.dashboards.definition import DashboardDefinition
 from schemas.db_models.column_types import (
     AlarmRuleJSON,
+    DashboardDefinitionJSON,
     ReportCadenceJSON,
     ReportDefinitionJSON,
     ReportSnapshotJSON,
@@ -751,6 +754,27 @@ class ReportSchedule(Base):
     keep_days: Mapped[int | None] = mapped_column(Integer, nullable=True)
     next_run_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     last_run_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now(), onupdate=func.now()
+    )
+
+
+class SiteDashboard(Base):
+    """A dashboard of a site: a named DashboardDefinition (time range + panels) for the site page."""
+
+    __tablename__ = "site_dashboards"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    site_id: Mapped[int] = mapped_column(Integer, ForeignKey("sites.id", ondelete="CASCADE"), nullable=False)
+    name: Mapped[str] = mapped_column(String(150), nullable=False)
+    description: Mapped[str] = mapped_column(Text, nullable=False, default="", server_default="")
+    position: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
+    # 1 to 5, unique per site (a partial unique index): its place on the Sites page; None: not shown there.
+    rank: Mapped[int | None] = mapped_column(SmallInteger, nullable=True)
+    # Stored as JSON, loaded as the parsed DashboardDefinition (None only if a stored value no longer parses).
+    definition: Mapped[DashboardDefinition | None] = mapped_column(DashboardDefinitionJSON, nullable=False)
+    version: Mapped[int] = mapped_column(Integer, nullable=False, default=1, server_default="1")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, server_default=func.now(), onupdate=func.now()

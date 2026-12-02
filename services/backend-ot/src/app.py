@@ -22,6 +22,7 @@ from api.routers import (
     live_stream_raw_registers,
     live_stream_register_snapshot,
     reports,
+    site_dashboards,
     site_functions,
     site_profiles,
     sites,
@@ -122,6 +123,7 @@ def create_app() -> FastAPI:
     app.include_router(site_functions.router, prefix="/api", tags=["site-functions"])
     app.include_router(site_profiles.router, prefix="/api", tags=["site-profiles"])
     app.include_router(reports.router, prefix="/api", tags=["reports"])
+    app.include_router(site_dashboards.router, prefix="/api", tags=["site-dashboards"])
 
     logger.info("FastAPI application created")
     return app

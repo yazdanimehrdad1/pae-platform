@@ -1199,6 +1199,102 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/site-dashboards/site/{site_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List a site's dashboards, in order
+         * @description Each with its `problems`: what no longer fits the site (e.g. a deleted point).
+         */
+        get: operations["list_dashboards_api_site_dashboards_site__site_id__get"];
+        put?: never;
+        /**
+         * Create a dashboard
+         * @description Added after the site's other dashboards. Every point, device and site function the
+         *     definition names must be on this site and fit its panel (400, with `errors`); the name is
+         *     unique per site ignoring case (409).
+         */
+        post: operations["create_dashboard_api_site_dashboards_site__site_id__post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/site-dashboards/site/{site_id}/order": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set the order of a site's dashboards
+         * @description `dashboard_ids` must list every dashboard of the site once (400 otherwise).
+         */
+        put: operations["reorder_dashboards_api_site_dashboards_site__site_id__order_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/site-dashboards/site/{site_id}/ranking": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Rank a site's dashboards for the Sites page
+         * @description The Sites page shows a site's ranked dashboards (at most 5), rank 1 first. `dashboard_ids`
+         *     get ranks 1, 2, ... in order; the site's other dashboards lose theirs. A site's first dashboard
+         *     gets rank 1 when it is created. Returns the site's dashboards in tab order; versions are
+         *     unchanged (404 for a dashboard not on the site, 400 for one named twice).
+         */
+        put: operations["rank_dashboards_api_site_dashboards_site__site_id__ranking_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/site-dashboards/site/{site_id}/{dashboard_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get a dashboard */
+        get: operations["get_dashboard_api_site_dashboards_site__site_id___dashboard_id__get"];
+        /**
+         * Update a dashboard
+         * @description Omitted fields keep their value; a definition is checked like on create. `version` must be
+         *     the dashboard's current version (409 with `current_version` when someone saved in between);
+         *     every save bumps it.
+         */
+        put: operations["update_dashboard_api_site_dashboards_site__site_id___dashboard_id__put"];
+        post?: never;
+        /**
+         * Delete a dashboard
+         * @description Returns the dashboard as it was.
+         */
+        delete: operations["delete_dashboard_api_site_dashboards_site__site_id___dashboard_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/site-functions/site/{site_id}": {
         parameters: {
             query?: never;
@@ -1989,6 +2085,44 @@ export interface components {
             site_id: number;
         };
         /**
+         * AlarmsPanel
+         * @description The site's active alarms (and recent events), optionally of one severity or some devices.
+         */
+        AlarmsPanel: {
+            /**
+             * Device Ids
+             * @description Only these devices; empty for all
+             */
+            device_ids?: number[];
+            grid: components["schemas"]["GridPosition"];
+            /**
+             * Id
+             * @description Identifier within the dashboard: lower-case letters, digits, _ and -
+             */
+            id: string;
+            /**
+             * Severity
+             * @description Only this severity; null for all
+             */
+            severity?: ("HIGH" | "MEDIUM" | "LOW") | null;
+            /**
+             * Show Recent
+             * @description Also list alarms that cleared recently
+             * @default true
+             */
+            show_recent: boolean;
+            /**
+             * Title
+             * @default
+             */
+            title: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "alarms";
+        };
+        /**
          * BessRollingRoundTripEfficiencyResult
          * @description One BESS's round trip efficiency at every whole step in the window, each over the last
          *     lookback_days. The step follows the window: 1 min up to 1 hour, 15 min under a week, else 1 hour.
@@ -2275,6 +2409,40 @@ export interface components {
              * @description HH:MM on the site's clock (24 h)
              */
             time: string;
+        };
+        /**
+         * DashboardDefinition
+         * @description A dashboard: its default time range and its panels, placed on the grid.
+         */
+        DashboardDefinition: {
+            /** Panels */
+            panels?: (components["schemas"]["TimeseriesPanel"] | components["schemas"]["StatPanel"] | components["schemas"]["GaugePanel"] | components["schemas"]["LatestTablePanel"] | components["schemas"]["AlarmsPanel"] | components["schemas"]["TextPanel"])[];
+            /**
+             * Schema Version
+             * @default 1
+             * @constant
+             */
+            schema_version: 1;
+            time?: components["schemas"]["DashboardTime"];
+        };
+        /**
+         * DashboardTime
+         * @description The time range the dashboard opens with: the last `range` up to now. Viewers can change it
+         *     on the page without saving.
+         */
+        DashboardTime: {
+            /**
+             * Range
+             * @default 1D
+             * @enum {string}
+             */
+            range: "1H" | "6H" | "12H" | "1D" | "2D" | "3D" | "1W" | "1M" | "3M";
+            /**
+             * Refresh Seconds
+             * @default 60
+             * @enum {integer}
+             */
+            refresh_seconds: 0 | 10 | 30 | 60 | 300 | 900;
         };
         /**
          * DeviceAlarmStatus
@@ -3007,6 +3175,66 @@ export interface components {
              */
             start_time: string;
         };
+        /**
+         * GaugePanel
+         * @description One target's reduced value on a dial between min and max.
+         */
+        GaugePanel: {
+            /** Decimals */
+            decimals?: number | null;
+            grid: components["schemas"]["GridPosition"];
+            /**
+             * Id
+             * @description Identifier within the dashboard: lower-case letters, digits, _ and -
+             */
+            id: string;
+            /**
+             * Max
+             * @default 100
+             */
+            max: number;
+            /**
+             * Min
+             * @default 0
+             */
+            min: number;
+            /**
+             * Reduce
+             * @default last
+             * @enum {string}
+             */
+            reduce: "last" | "min" | "max" | "avg";
+            /** Targets */
+            targets: (components["schemas"]["PointTarget"] | components["schemas"]["SiteFunctionTarget"] | components["schemas"]["PvForecastTarget"] | components["schemas"]["LoadForecastTarget"])[];
+            /** Thresholds */
+            thresholds?: components["schemas"]["Threshold"][];
+            /**
+             * Title
+             * @default
+             */
+            title: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "gauge";
+            /** Unit */
+            unit?: string | null;
+        };
+        /**
+         * GridPosition
+         * @description Where a panel sits: column x (0..GRID_COLUMNS-1), row y, width w columns, height h rows.
+         */
+        GridPosition: {
+            /** H */
+            h: number;
+            /** W */
+            w: number;
+            /** X */
+            x: number;
+            /** Y */
+            y: number;
+        };
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
@@ -3159,6 +3387,40 @@ export interface components {
             readings: {
                 [key: string]: components["schemas"]["PointLatest"];
             };
+        };
+        /**
+         * LatestTablePanel
+         * @description The latest reading of each point target: name, value, unit and when it was read.
+         */
+        LatestTablePanel: {
+            grid: components["schemas"]["GridPosition"];
+            /**
+             * Id
+             * @description Identifier within the dashboard: lower-case letters, digits, _ and -
+             */
+            id: string;
+            /**
+             * Show Device
+             * @default true
+             */
+            show_device: boolean;
+            /**
+             * Show Time
+             * @default true
+             */
+            show_time: boolean;
+            /** Targets */
+            targets: components["schemas"]["PointTarget"][];
+            /**
+             * Title
+             * @default
+             */
+            title: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "latest_table";
         };
         /** LiveStreamDeleteAllSessionsResponse */
         LiveStreamDeleteAllSessionsResponse: {
@@ -3320,6 +3582,32 @@ export interface components {
         LiveStreamStopSessionResponse: {
             /** Stopped */
             stopped: string;
+        };
+        /**
+         * LoadForecastTarget
+         * @description The site load forecast from intelli-gateway (site total only).
+         */
+        LoadForecastTarget: {
+            /**
+             * Color
+             * @description #rrggbb; defaults to the panel's palette
+             */
+            color?: string | null;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "load_forecast";
+            /**
+             * Label
+             * @description Defaults to the point's or series' name
+             */
+            label?: string | null;
+            /**
+             * Variable
+             * @description The forecast variable, e.g. load_kw
+             */
+            variable: string;
         };
         /**
          * Location
@@ -3527,6 +3815,34 @@ export interface components {
             stats?: ("min" | "max" | "avg" | "first" | "last" | "count")[];
             /** Title */
             title?: string | null;
+        };
+        /**
+         * PointTarget
+         * @description A point of the site, or one bit of a bitfield/status point.
+         */
+        PointTarget: {
+            /**
+             * Bit
+             * @description One bit of a bitfield point; null for the whole value
+             */
+            bit?: number | null;
+            /**
+             * Color
+             * @description #rrggbb; defaults to the panel's palette
+             */
+            color?: string | null;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "point";
+            /**
+             * Label
+             * @description Defaults to the point's or series' name
+             */
+            label?: string | null;
+            /** Point Id */
+            point_id: number;
         };
         /** PointTimeseries */
         PointTimeseries: {
@@ -3751,6 +4067,37 @@ export interface components {
              * @description Module tilt from horizontal, degrees (0 = flat)
              */
             tilt_deg: number;
+        };
+        /**
+         * PvForecastTarget
+         * @description A PV forecast series from intelli-gateway: the site's, or one PV device's.
+         */
+        PvForecastTarget: {
+            /**
+             * Color
+             * @description #rrggbb; defaults to the panel's palette
+             */
+            color?: string | null;
+            /**
+             * Device Id
+             * @description A PV device; null for the site total or weather
+             */
+            device_id?: number | null;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "pv_forecast";
+            /**
+             * Label
+             * @description Defaults to the point's or series' name
+             */
+            label?: string | null;
+            /**
+             * Variable
+             * @description The forecast variable, e.g. pv_ac_kw or ghi
+             */
+            variable: string;
         };
         /**
          * ReachabilityProbe
@@ -4416,6 +4763,93 @@ export interface components {
              */
             timezone?: string | null;
         };
+        /** SiteDashboardCreateRequest */
+        SiteDashboardCreateRequest: {
+            definition?: components["schemas"]["DashboardDefinition"];
+            /**
+             * Description
+             * @default
+             */
+            description: string;
+            /**
+             * Name
+             * @description Unique per site, ignoring case
+             */
+            name: string;
+        };
+        /**
+         * SiteDashboardOrderRequest
+         * @description Every dashboard of the site, in the order to show them.
+         */
+        SiteDashboardOrderRequest: {
+            /** Dashboard Ids */
+            dashboard_ids: number[];
+        };
+        /**
+         * SiteDashboardRankingRequest
+         * @description The site's ranked dashboards, best first: the first gets rank 1, the next 2, and so on.
+         *     Dashboards not listed lose their rank (an empty list: none ranked).
+         */
+        SiteDashboardRankingRequest: {
+            /**
+             * Dashboard Ids
+             * @description At most 5 dashboards of the site, each once
+             */
+            dashboard_ids: number[];
+        };
+        /** SiteDashboardResponse */
+        SiteDashboardResponse: {
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            definition: components["schemas"]["DashboardDefinition"];
+            /** Description */
+            description: string;
+            /** Id */
+            id: number;
+            /** Name */
+            name: string;
+            /** Position */
+            position: number;
+            /**
+             * Problems
+             * @description What no longer fits the site (e.g. a deleted point), each prefixed with its panel id; empty when all is well
+             */
+            problems?: string[];
+            /**
+             * Rank
+             * @description Its place on the Sites page (1 first, unique per site); null: not shown there
+             */
+            rank: number | null;
+            /** Site Id */
+            site_id: number;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+            /** Version */
+            version: number;
+        };
+        /**
+         * SiteDashboardUpdateRequest
+         * @description Omitted fields keep their value. `version` is the version being replaced: a save over a
+         *     newer one (someone else saved in the meantime) is refused with 409.
+         */
+        SiteDashboardUpdateRequest: {
+            definition?: components["schemas"]["DashboardDefinition"] | null;
+            /** Description */
+            description?: string | null;
+            /** Name */
+            name?: string | null;
+            /**
+             * Version
+             * @description The version this edit was made on
+             */
+            version: number;
+        };
         /**
          * SiteDeleteResponse
          * @description Response model for a deleted site.
@@ -4580,6 +5014,40 @@ export interface components {
              * @enum {string}
              */
             source: "site_function";
+        };
+        /**
+         * SiteFunctionTarget
+         * @description One series of a series site function the site's profile offers.
+         */
+        SiteFunctionTarget: {
+            /**
+             * Color
+             * @description #rrggbb; defaults to the panel's palette
+             */
+            color?: string | null;
+            /**
+             * Device Id
+             * @description Required for a device function, not allowed otherwise
+             */
+            device_id?: number | null;
+            /** Function */
+            function: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "site_function";
+            /**
+             * Label
+             * @description Defaults to the point's or series' name
+             */
+            label?: string | null;
+            /**
+             * Series Index
+             * @description Which of the function's series (0: the first)
+             * @default 0
+             */
+            series_index: number;
         };
         /**
          * SiteHealthResponse
@@ -5052,6 +5520,53 @@ export interface components {
             unit?: string | null;
         };
         /**
+         * StatPanel
+         * @description One big number per target: its value over the dashboard's time range, reduced.
+         */
+        StatPanel: {
+            /**
+             * Decimals
+             * @description null: automatic
+             */
+            decimals?: number | null;
+            grid: components["schemas"]["GridPosition"];
+            /**
+             * Id
+             * @description Identifier within the dashboard: lower-case letters, digits, _ and -
+             */
+            id: string;
+            /**
+             * Reduce
+             * @default last
+             * @enum {string}
+             */
+            reduce: "last" | "min" | "max" | "avg";
+            /**
+             * Show Sparkline
+             * @default true
+             */
+            show_sparkline: boolean;
+            /** Targets */
+            targets: (components["schemas"]["PointTarget"] | components["schemas"]["SiteFunctionTarget"] | components["schemas"]["PvForecastTarget"] | components["schemas"]["LoadForecastTarget"])[];
+            /** Thresholds */
+            thresholds?: components["schemas"]["Threshold"][];
+            /**
+             * Title
+             * @default
+             */
+            title: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "stat";
+            /**
+             * Unit
+             * @description Shown after the number; null: the point's unit
+             */
+            unit?: string | null;
+        };
+        /**
          * TextBlock
          * @description A paragraph with variables filled in: the site's ({site_name}, {window_start}, ...), and any
          *     device's or point's on the site ({device:12.name}, {point:34.max}). See reports/text_variables.py.
@@ -5071,6 +5586,33 @@ export interface components {
             kind: "text";
             /** Title */
             title?: string | null;
+        };
+        /**
+         * TextPanel
+         * @description Markdown text: notes, instructions, links.
+         */
+        TextPanel: {
+            /**
+             * Body
+             * @default
+             */
+            body: string;
+            grid: components["schemas"]["GridPosition"];
+            /**
+             * Id
+             * @description Identifier within the dashboard: lower-case letters, digits, _ and -
+             */
+            id: string;
+            /**
+             * Title
+             * @default
+             */
+            title: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "text";
         };
         /** TextResult */
         TextResult: {
@@ -5093,6 +5635,16 @@ export interface components {
             kind: "text";
             /** Title */
             title?: string | null;
+        };
+        /**
+         * Threshold
+         * @description From `value` up (until the next threshold), the number is drawn in `color`.
+         */
+        Threshold: {
+            /** Color */
+            color: string;
+            /** Value */
+            value: number;
         };
         /**
          * ThresholdAlarm
@@ -5138,6 +5690,51 @@ export interface components {
             start_time?: string | null;
             /** Total Count */
             total_count: number;
+        };
+        /**
+         * TimeseriesPanel
+         * @description A time chart of its targets over the dashboard's time range.
+         */
+        TimeseriesPanel: {
+            grid: components["schemas"]["GridPosition"];
+            /**
+             * Id
+             * @description Identifier within the dashboard: lower-case letters, digits, _ and -
+             */
+            id: string;
+            /**
+             * Show Legend
+             * @default true
+             */
+            show_legend: boolean;
+            /**
+             * Style
+             * @default line
+             * @enum {string}
+             */
+            style: "line" | "step";
+            /** Targets */
+            targets: (components["schemas"]["PointTarget"] | components["schemas"]["SiteFunctionTarget"] | components["schemas"]["PvForecastTarget"] | components["schemas"]["LoadForecastTarget"])[];
+            /**
+             * Title
+             * @default
+             */
+            title: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "timeseries";
+            /**
+             * Y Max
+             * @description Fixed top of the value axis; null: automatic
+             */
+            y_max?: number | null;
+            /**
+             * Y Min
+             * @description Fixed bottom of the value axis; null: automatic
+             */
+            y_min?: number | null;
         };
         /** TimeseriesPoint */
         TimeseriesPoint: {
@@ -7789,6 +8386,242 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ReportTemplateResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_dashboards_api_site_dashboards_site__site_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                site_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SiteDashboardResponse"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_dashboard_api_site_dashboards_site__site_id__post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                site_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SiteDashboardCreateRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SiteDashboardResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    reorder_dashboards_api_site_dashboards_site__site_id__order_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                site_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SiteDashboardOrderRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SiteDashboardResponse"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    rank_dashboards_api_site_dashboards_site__site_id__ranking_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                site_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SiteDashboardRankingRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SiteDashboardResponse"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_dashboard_api_site_dashboards_site__site_id___dashboard_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                site_id: number;
+                dashboard_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SiteDashboardResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_dashboard_api_site_dashboards_site__site_id___dashboard_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                site_id: number;
+                dashboard_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SiteDashboardUpdateRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SiteDashboardResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_dashboard_api_site_dashboards_site__site_id___dashboard_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                site_id: number;
+                dashboard_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SiteDashboardResponse"];
                 };
             };
             /** @description Validation Error */

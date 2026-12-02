@@ -16,6 +16,7 @@ from logger import get_logger
 from schemas.api_models.alarms import AlarmRule, UserAlarmRule
 from schemas.api_models.single_line_diagram import SiteSld
 from schemas.api_models.virtual_points import VirtualDefinition, VirtualPointDefinition
+from schemas.dashboards.definition import DashboardDefinition
 from schemas.reports.definition import ReportDefinition, ReportWindow
 from schemas.reports.schedules import ReportCadence
 from schemas.reports.snapshot import ReportSnapshot
@@ -106,3 +107,11 @@ class ReportWindowJSON(PydanticJSON):
     cache_ok = True
     adapter: ClassVar[TypeAdapter[ReportWindow]] = TypeAdapter(ReportWindow)
     column_name = "report_schedules.window_override"
+
+
+class DashboardDefinitionJSON(PydanticJSON):
+    """`site_dashboards.definition`: a DashboardDefinition."""
+
+    cache_ok = True
+    adapter: ClassVar[TypeAdapter[DashboardDefinition]] = TypeAdapter(DashboardDefinition)
+    column_name = "site_dashboards.definition"

@@ -177,7 +177,8 @@ Concretely, write code that already satisfies these:
 ## What this service owns
 - Postgres tables: `sites`, `devices`, `device_points`, `device_points_readings`, `alarm_*`, `report_*`,
   `site_slds` (one single line diagram per site, JSONB, saved with a revision for optimistic
-  locking), `report_templates` and `report_runs` (the reports module, below), `schema_migrations`. `sites.profile` is nullable and unique: a profile is one
+  locking), `report_templates` and `report_runs` (the reports module, below), `site_dashboards`
+  (below), `schema_migrations`. `sites.profile` is nullable and unique: a profile is one
   site's own code (NULL = no site-specific code; there is no shared default profile). Migrations were squashed on 2026-09-22 into a 4-file baseline
   (`001`–`004`, one per table); the old `device_register_map`, `*_configs`,
   `register_readings_raw` and `register_readings_translated` tables no longer exist — don't
@@ -190,6 +191,15 @@ Concretely, write code that already satisfies these:
   each schedule's own reports (keep_last / keep_days). It reads backend-ot data only through
   `reports/data_source.py` (`backend_ot_source.py` implements it in process), so it can be split out later.
   A new block kind: definition + result models, a resolver in `reports/blocks/`, its checks in `validation.py`.
+- Site dashboards (`src/dashboards/`, models in `src/schemas/dashboards/`, router
+  `api/routers/site_dashboards.py`): per-site DashboardDefinitions (time range + panels on a 24-column
+  grid) that engineers build in web-plusdas. backend-ot only stores them and checks them against the
+  site (`dashboards/validation.py`, the same site context reports use): a save naming a point/device/
+  site function not on the site is 400, a read returns what stopped fitting as `problems`. Saves name
+  the `version` they replace (409 otherwise). Up to 5 per site carry a `rank` (1-5, unique per site,
+  partial unique index): the Sites page shows them in that order. The first created gets rank 1;
+  `PUT .../ranking` sets them all at once and doesn't bump versions. Anyone logged in may edit them for now; role-based
+  permissions come later, as one dependency on that router (every write goes through it).
 - Redis: APScheduler leader-election / job locks, plus a `/api/cache` admin CRUD surface
   (not a message bus). The poll and read paths do NOT use the cache — it is not read-through.
 - Publishes no events to any broker; there is no DAS API integration.

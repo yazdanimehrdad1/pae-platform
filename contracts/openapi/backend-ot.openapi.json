@@ -845,6 +845,70 @@
         "title": "AlarmSnapshotResponse",
         "type": "object"
       },
+      "AlarmsPanel": {
+        "additionalProperties": false,
+        "description": "The site's active alarms (and recent events), optionally of one severity or some devices.",
+        "properties": {
+          "device_ids": {
+            "description": "Only these devices; empty for all",
+            "items": {
+              "type": "integer"
+            },
+            "maxItems": 100,
+            "title": "Device Ids",
+            "type": "array"
+          },
+          "grid": {
+            "$ref": "#/components/schemas/GridPosition"
+          },
+          "id": {
+            "description": "Identifier within the dashboard: lower-case letters, digits, _ and -",
+            "title": "Id",
+            "type": "string"
+          },
+          "severity": {
+            "anyOf": [
+              {
+                "enum": [
+                  "HIGH",
+                  "MEDIUM",
+                  "LOW"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Only this severity; null for all",
+            "title": "Severity"
+          },
+          "show_recent": {
+            "default": true,
+            "description": "Also list alarms that cleared recently",
+            "title": "Show Recent",
+            "type": "boolean"
+          },
+          "title": {
+            "default": "",
+            "maxLength": 200,
+            "title": "Title",
+            "type": "string"
+          },
+          "type": {
+            "const": "alarms",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "grid",
+          "type"
+        ],
+        "title": "AlarmsPanel",
+        "type": "object"
+      },
       "BessRollingRoundTripEfficiencyResult": {
         "description": "One BESS's round trip efficiency at every whole step in the window, each over the last\nlookback_days. The step follows the window: 1 min up to 1 hour, 15 min under a week, else 1 hour.",
         "properties": {
@@ -1321,6 +1385,98 @@
           "kind"
         ],
         "title": "DailyCadence",
+        "type": "object"
+      },
+      "DashboardDefinition": {
+        "additionalProperties": false,
+        "description": "A dashboard: its default time range and its panels, placed on the grid.",
+        "properties": {
+          "panels": {
+            "items": {
+              "discriminator": {
+                "mapping": {
+                  "alarms": "#/components/schemas/AlarmsPanel",
+                  "gauge": "#/components/schemas/GaugePanel",
+                  "latest_table": "#/components/schemas/LatestTablePanel",
+                  "stat": "#/components/schemas/StatPanel",
+                  "text": "#/components/schemas/TextPanel",
+                  "timeseries": "#/components/schemas/TimeseriesPanel"
+                },
+                "propertyName": "type"
+              },
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/TimeseriesPanel"
+                },
+                {
+                  "$ref": "#/components/schemas/StatPanel"
+                },
+                {
+                  "$ref": "#/components/schemas/GaugePanel"
+                },
+                {
+                  "$ref": "#/components/schemas/LatestTablePanel"
+                },
+                {
+                  "$ref": "#/components/schemas/AlarmsPanel"
+                },
+                {
+                  "$ref": "#/components/schemas/TextPanel"
+                }
+              ]
+            },
+            "maxItems": 50,
+            "title": "Panels",
+            "type": "array"
+          },
+          "schema_version": {
+            "const": 1,
+            "default": 1,
+            "title": "Schema Version",
+            "type": "integer"
+          },
+          "time": {
+            "$ref": "#/components/schemas/DashboardTime"
+          }
+        },
+        "title": "DashboardDefinition",
+        "type": "object"
+      },
+      "DashboardTime": {
+        "additionalProperties": false,
+        "description": "The time range the dashboard opens with: the last `range` up to now. Viewers can change it\non the page without saving.",
+        "properties": {
+          "range": {
+            "default": "1D",
+            "enum": [
+              "1H",
+              "6H",
+              "12H",
+              "1D",
+              "2D",
+              "3D",
+              "1W",
+              "1M",
+              "3M"
+            ],
+            "title": "Range",
+            "type": "string"
+          },
+          "refresh_seconds": {
+            "default": 60,
+            "enum": [
+              0,
+              10,
+              30,
+              60,
+              300,
+              900
+            ],
+            "title": "Refresh Seconds",
+            "type": "integer"
+          }
+        },
+        "title": "DashboardTime",
         "type": "object"
       },
       "DeviceAlarmStatus": {
@@ -2914,6 +3070,162 @@
         "title": "FixedWindow",
         "type": "object"
       },
+      "GaugePanel": {
+        "additionalProperties": false,
+        "description": "One target's reduced value on a dial between min and max.",
+        "properties": {
+          "decimals": {
+            "anyOf": [
+              {
+                "maximum": 6.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decimals"
+          },
+          "grid": {
+            "$ref": "#/components/schemas/GridPosition"
+          },
+          "id": {
+            "description": "Identifier within the dashboard: lower-case letters, digits, _ and -",
+            "title": "Id",
+            "type": "string"
+          },
+          "max": {
+            "default": 100,
+            "title": "Max",
+            "type": "number"
+          },
+          "min": {
+            "default": 0,
+            "title": "Min",
+            "type": "number"
+          },
+          "reduce": {
+            "default": "last",
+            "enum": [
+              "last",
+              "min",
+              "max",
+              "avg"
+            ],
+            "title": "Reduce",
+            "type": "string"
+          },
+          "targets": {
+            "items": {
+              "discriminator": {
+                "mapping": {
+                  "load_forecast": "#/components/schemas/LoadForecastTarget",
+                  "point": "#/components/schemas/PointTarget",
+                  "pv_forecast": "#/components/schemas/PvForecastTarget",
+                  "site_function": "#/components/schemas/SiteFunctionTarget"
+                },
+                "propertyName": "kind"
+              },
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/PointTarget"
+                },
+                {
+                  "$ref": "#/components/schemas/SiteFunctionTarget"
+                },
+                {
+                  "$ref": "#/components/schemas/PvForecastTarget"
+                },
+                {
+                  "$ref": "#/components/schemas/LoadForecastTarget"
+                }
+              ]
+            },
+            "maxItems": 1,
+            "minItems": 1,
+            "title": "Targets",
+            "type": "array"
+          },
+          "thresholds": {
+            "items": {
+              "$ref": "#/components/schemas/Threshold"
+            },
+            "maxItems": 5,
+            "title": "Thresholds",
+            "type": "array"
+          },
+          "title": {
+            "default": "",
+            "maxLength": 200,
+            "title": "Title",
+            "type": "string"
+          },
+          "type": {
+            "const": "gauge",
+            "title": "Type",
+            "type": "string"
+          },
+          "unit": {
+            "anyOf": [
+              {
+                "maxLength": 20,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unit"
+          }
+        },
+        "required": [
+          "id",
+          "grid",
+          "type",
+          "targets"
+        ],
+        "title": "GaugePanel",
+        "type": "object"
+      },
+      "GridPosition": {
+        "additionalProperties": false,
+        "description": "Where a panel sits: column x (0..GRID_COLUMNS-1), row y, width w columns, height h rows.",
+        "properties": {
+          "h": {
+            "maximum": 40.0,
+            "minimum": 1.0,
+            "title": "H",
+            "type": "integer"
+          },
+          "w": {
+            "maximum": 24.0,
+            "minimum": 1.0,
+            "title": "W",
+            "type": "integer"
+          },
+          "x": {
+            "exclusiveMaximum": 24.0,
+            "minimum": 0.0,
+            "title": "X",
+            "type": "integer"
+          },
+          "y": {
+            "maximum": 500.0,
+            "minimum": 0.0,
+            "title": "Y",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "x",
+          "y",
+          "w",
+          "h"
+        ],
+        "title": "GridPosition",
+        "type": "object"
+      },
       "HTTPValidationError": {
         "properties": {
           "detail": {
@@ -3276,6 +3588,58 @@
           "readings"
         ],
         "title": "LatestResponse",
+        "type": "object"
+      },
+      "LatestTablePanel": {
+        "additionalProperties": false,
+        "description": "The latest reading of each point target: name, value, unit and when it was read.",
+        "properties": {
+          "grid": {
+            "$ref": "#/components/schemas/GridPosition"
+          },
+          "id": {
+            "description": "Identifier within the dashboard: lower-case letters, digits, _ and -",
+            "title": "Id",
+            "type": "string"
+          },
+          "show_device": {
+            "default": true,
+            "title": "Show Device",
+            "type": "boolean"
+          },
+          "show_time": {
+            "default": true,
+            "title": "Show Time",
+            "type": "boolean"
+          },
+          "targets": {
+            "items": {
+              "$ref": "#/components/schemas/PointTarget"
+            },
+            "maxItems": 30,
+            "minItems": 1,
+            "title": "Targets",
+            "type": "array"
+          },
+          "title": {
+            "default": "",
+            "maxLength": 200,
+            "title": "Title",
+            "type": "string"
+          },
+          "type": {
+            "const": "latest_table",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "grid",
+          "type",
+          "targets"
+        ],
+        "title": "LatestTablePanel",
         "type": "object"
       },
       "LiveStreamDeleteAllSessionsResponse": {
@@ -3655,6 +4019,53 @@
           "stopped"
         ],
         "title": "LiveStreamStopSessionResponse",
+        "type": "object"
+      },
+      "LoadForecastTarget": {
+        "additionalProperties": false,
+        "description": "The site load forecast from intelli-gateway (site total only).",
+        "properties": {
+          "color": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "#rrggbb; defaults to the panel's palette",
+            "title": "Color"
+          },
+          "kind": {
+            "const": "load_forecast",
+            "title": "Kind",
+            "type": "string"
+          },
+          "label": {
+            "anyOf": [
+              {
+                "maxLength": 100,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Defaults to the point's or series' name",
+            "title": "Label"
+          },
+          "variable": {
+            "description": "The forecast variable, e.g. load_kw",
+            "title": "Variable",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "variable"
+        ],
+        "title": "LoadForecastTarget",
         "type": "object"
       },
       "Location": {
@@ -4171,6 +4582,66 @@
         "title": "PointStatsTableResult",
         "type": "object"
       },
+      "PointTarget": {
+        "additionalProperties": false,
+        "description": "A point of the site, or one bit of a bitfield/status point.",
+        "properties": {
+          "bit": {
+            "anyOf": [
+              {
+                "maximum": 63.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "One bit of a bitfield point; null for the whole value",
+            "title": "Bit"
+          },
+          "color": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "#rrggbb; defaults to the panel's palette",
+            "title": "Color"
+          },
+          "kind": {
+            "const": "point",
+            "title": "Kind",
+            "type": "string"
+          },
+          "label": {
+            "anyOf": [
+              {
+                "maxLength": 100,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Defaults to the point's or series' name",
+            "title": "Label"
+          },
+          "point_id": {
+            "title": "Point Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "kind",
+          "point_id"
+        ],
+        "title": "PointTarget",
+        "type": "object"
+      },
       "PointTimeseries": {
         "properties": {
           "bit_labels": {
@@ -4610,6 +5081,65 @@
           "ac_capacity_kw"
         ],
         "title": "PvArrayConfigUpsertRequest",
+        "type": "object"
+      },
+      "PvForecastTarget": {
+        "additionalProperties": false,
+        "description": "A PV forecast series from intelli-gateway: the site's, or one PV device's.",
+        "properties": {
+          "color": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "#rrggbb; defaults to the panel's palette",
+            "title": "Color"
+          },
+          "device_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "A PV device; null for the site total or weather",
+            "title": "Device Id"
+          },
+          "kind": {
+            "const": "pv_forecast",
+            "title": "Kind",
+            "type": "string"
+          },
+          "label": {
+            "anyOf": [
+              {
+                "maxLength": 100,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Defaults to the point's or series' name",
+            "title": "Label"
+          },
+          "variable": {
+            "description": "The forecast variable, e.g. pv_ac_kw or ghi",
+            "title": "Variable",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "variable"
+        ],
+        "title": "PvForecastTarget",
         "type": "object"
       },
       "ReachabilityProbe": {
@@ -6297,6 +6827,201 @@
         "title": "SiteCreateRequest",
         "type": "object"
       },
+      "SiteDashboardCreateRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "definition": {
+            "$ref": "#/components/schemas/DashboardDefinition"
+          },
+          "description": {
+            "default": "",
+            "maxLength": 2000,
+            "title": "Description",
+            "type": "string"
+          },
+          "name": {
+            "description": "Unique per site, ignoring case",
+            "maxLength": 150,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "title": "SiteDashboardCreateRequest",
+        "type": "object"
+      },
+      "SiteDashboardOrderRequest": {
+        "additionalProperties": false,
+        "description": "Every dashboard of the site, in the order to show them.",
+        "properties": {
+          "dashboard_ids": {
+            "items": {
+              "type": "integer"
+            },
+            "maxItems": 200,
+            "minItems": 1,
+            "title": "Dashboard Ids",
+            "type": "array"
+          }
+        },
+        "required": [
+          "dashboard_ids"
+        ],
+        "title": "SiteDashboardOrderRequest",
+        "type": "object"
+      },
+      "SiteDashboardRankingRequest": {
+        "additionalProperties": false,
+        "description": "The site's ranked dashboards, best first: the first gets rank 1, the next 2, and so on.\nDashboards not listed lose their rank (an empty list: none ranked).",
+        "properties": {
+          "dashboard_ids": {
+            "description": "At most 5 dashboards of the site, each once",
+            "items": {
+              "type": "integer"
+            },
+            "maxItems": 5,
+            "title": "Dashboard Ids",
+            "type": "array"
+          }
+        },
+        "required": [
+          "dashboard_ids"
+        ],
+        "title": "SiteDashboardRankingRequest",
+        "type": "object"
+      },
+      "SiteDashboardResponse": {
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "definition": {
+            "$ref": "#/components/schemas/DashboardDefinition"
+          },
+          "description": {
+            "title": "Description",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "position": {
+            "title": "Position",
+            "type": "integer"
+          },
+          "problems": {
+            "description": "What no longer fits the site (e.g. a deleted point), each prefixed with its panel id; empty when all is well",
+            "items": {
+              "type": "string"
+            },
+            "title": "Problems",
+            "type": "array"
+          },
+          "rank": {
+            "anyOf": [
+              {
+                "maximum": 5.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Its place on the Sites page (1 first, unique per site); null: not shown there",
+            "title": "Rank"
+          },
+          "site_id": {
+            "title": "Site Id",
+            "type": "integer"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "site_id",
+          "name",
+          "description",
+          "position",
+          "rank",
+          "definition",
+          "version",
+          "created_at",
+          "updated_at"
+        ],
+        "title": "SiteDashboardResponse",
+        "type": "object"
+      },
+      "SiteDashboardUpdateRequest": {
+        "additionalProperties": false,
+        "description": "Omitted fields keep their value. `version` is the version being replaced: a save over a\nnewer one (someone else saved in the meantime) is refused with 409.",
+        "properties": {
+          "definition": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DashboardDefinition"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "description": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "maxLength": 150,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "version": {
+            "description": "The version this edit was made on",
+            "minimum": 1.0,
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version"
+        ],
+        "title": "SiteDashboardUpdateRequest",
+        "type": "object"
+      },
       "SiteDeleteResponse": {
         "description": "Response model for a deleted site.",
         "properties": {
@@ -6644,6 +7369,74 @@
           "function"
         ],
         "title": "SiteFunctionSeries",
+        "type": "object"
+      },
+      "SiteFunctionTarget": {
+        "additionalProperties": false,
+        "description": "One series of a series site function the site's profile offers.",
+        "properties": {
+          "color": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "#rrggbb; defaults to the panel's palette",
+            "title": "Color"
+          },
+          "device_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Required for a device function, not allowed otherwise",
+            "title": "Device Id"
+          },
+          "function": {
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Function",
+            "type": "string"
+          },
+          "kind": {
+            "const": "site_function",
+            "title": "Kind",
+            "type": "string"
+          },
+          "label": {
+            "anyOf": [
+              {
+                "maxLength": 100,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Defaults to the point's or series' name",
+            "title": "Label"
+          },
+          "series_index": {
+            "default": 0,
+            "description": "Which of the function's series (0: the first)",
+            "maximum": 50.0,
+            "minimum": 0.0,
+            "title": "Series Index",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "kind",
+          "function"
+        ],
+        "title": "SiteFunctionTarget",
         "type": "object"
       },
       "SiteHealthResponse": {
@@ -7568,6 +8361,121 @@
         "title": "StandardizedPointLinkRequest",
         "type": "object"
       },
+      "StatPanel": {
+        "additionalProperties": false,
+        "description": "One big number per target: its value over the dashboard's time range, reduced.",
+        "properties": {
+          "decimals": {
+            "anyOf": [
+              {
+                "maximum": 6.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "null: automatic",
+            "title": "Decimals"
+          },
+          "grid": {
+            "$ref": "#/components/schemas/GridPosition"
+          },
+          "id": {
+            "description": "Identifier within the dashboard: lower-case letters, digits, _ and -",
+            "title": "Id",
+            "type": "string"
+          },
+          "reduce": {
+            "default": "last",
+            "enum": [
+              "last",
+              "min",
+              "max",
+              "avg"
+            ],
+            "title": "Reduce",
+            "type": "string"
+          },
+          "show_sparkline": {
+            "default": true,
+            "title": "Show Sparkline",
+            "type": "boolean"
+          },
+          "targets": {
+            "items": {
+              "discriminator": {
+                "mapping": {
+                  "load_forecast": "#/components/schemas/LoadForecastTarget",
+                  "point": "#/components/schemas/PointTarget",
+                  "pv_forecast": "#/components/schemas/PvForecastTarget",
+                  "site_function": "#/components/schemas/SiteFunctionTarget"
+                },
+                "propertyName": "kind"
+              },
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/PointTarget"
+                },
+                {
+                  "$ref": "#/components/schemas/SiteFunctionTarget"
+                },
+                {
+                  "$ref": "#/components/schemas/PvForecastTarget"
+                },
+                {
+                  "$ref": "#/components/schemas/LoadForecastTarget"
+                }
+              ]
+            },
+            "maxItems": 6,
+            "minItems": 1,
+            "title": "Targets",
+            "type": "array"
+          },
+          "thresholds": {
+            "items": {
+              "$ref": "#/components/schemas/Threshold"
+            },
+            "maxItems": 5,
+            "title": "Thresholds",
+            "type": "array"
+          },
+          "title": {
+            "default": "",
+            "maxLength": 200,
+            "title": "Title",
+            "type": "string"
+          },
+          "type": {
+            "const": "stat",
+            "title": "Type",
+            "type": "string"
+          },
+          "unit": {
+            "anyOf": [
+              {
+                "maxLength": 20,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Shown after the number; null: the point's unit",
+            "title": "Unit"
+          }
+        },
+        "required": [
+          "id",
+          "grid",
+          "type",
+          "targets"
+        ],
+        "title": "StatPanel",
+        "type": "object"
+      },
       "TextBlock": {
         "additionalProperties": false,
         "description": "A paragraph with variables filled in: the site's ({site_name}, {window_start}, ...), and any\ndevice's or point's on the site ({device:12.name}, {point:34.max}). See reports/text_variables.py.",
@@ -7607,6 +8515,44 @@
           "body"
         ],
         "title": "TextBlock",
+        "type": "object"
+      },
+      "TextPanel": {
+        "additionalProperties": false,
+        "description": "Markdown text: notes, instructions, links.",
+        "properties": {
+          "body": {
+            "default": "",
+            "maxLength": 10000,
+            "title": "Body",
+            "type": "string"
+          },
+          "grid": {
+            "$ref": "#/components/schemas/GridPosition"
+          },
+          "id": {
+            "description": "Identifier within the dashboard: lower-case letters, digits, _ and -",
+            "title": "Id",
+            "type": "string"
+          },
+          "title": {
+            "default": "",
+            "maxLength": 200,
+            "title": "Title",
+            "type": "string"
+          },
+          "type": {
+            "const": "text",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "grid",
+          "type"
+        ],
+        "title": "TextPanel",
         "type": "object"
       },
       "TextResult": {
@@ -7654,6 +8600,26 @@
           "block_id"
         ],
         "title": "TextResult",
+        "type": "object"
+      },
+      "Threshold": {
+        "additionalProperties": false,
+        "description": "From `value` up (until the next threshold), the number is drawn in `color`.",
+        "properties": {
+          "color": {
+            "title": "Color",
+            "type": "string"
+          },
+          "value": {
+            "title": "Value",
+            "type": "number"
+          }
+        },
+        "required": [
+          "value",
+          "color"
+        ],
+        "title": "Threshold",
         "type": "object"
       },
       "ThresholdAlarm": {
@@ -7755,6 +8721,108 @@
           "total_count"
         ],
         "title": "TimeseriesMeta",
+        "type": "object"
+      },
+      "TimeseriesPanel": {
+        "additionalProperties": false,
+        "description": "A time chart of its targets over the dashboard's time range.",
+        "properties": {
+          "grid": {
+            "$ref": "#/components/schemas/GridPosition"
+          },
+          "id": {
+            "description": "Identifier within the dashboard: lower-case letters, digits, _ and -",
+            "title": "Id",
+            "type": "string"
+          },
+          "show_legend": {
+            "default": true,
+            "title": "Show Legend",
+            "type": "boolean"
+          },
+          "style": {
+            "default": "line",
+            "enum": [
+              "line",
+              "step"
+            ],
+            "title": "Style",
+            "type": "string"
+          },
+          "targets": {
+            "items": {
+              "discriminator": {
+                "mapping": {
+                  "load_forecast": "#/components/schemas/LoadForecastTarget",
+                  "point": "#/components/schemas/PointTarget",
+                  "pv_forecast": "#/components/schemas/PvForecastTarget",
+                  "site_function": "#/components/schemas/SiteFunctionTarget"
+                },
+                "propertyName": "kind"
+              },
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/PointTarget"
+                },
+                {
+                  "$ref": "#/components/schemas/SiteFunctionTarget"
+                },
+                {
+                  "$ref": "#/components/schemas/PvForecastTarget"
+                },
+                {
+                  "$ref": "#/components/schemas/LoadForecastTarget"
+                }
+              ]
+            },
+            "maxItems": 12,
+            "minItems": 1,
+            "title": "Targets",
+            "type": "array"
+          },
+          "title": {
+            "default": "",
+            "maxLength": 200,
+            "title": "Title",
+            "type": "string"
+          },
+          "type": {
+            "const": "timeseries",
+            "title": "Type",
+            "type": "string"
+          },
+          "y_max": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Fixed top of the value axis; null: automatic",
+            "title": "Y Max"
+          },
+          "y_min": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Fixed bottom of the value axis; null: automatic",
+            "title": "Y Min"
+          }
+        },
+        "required": [
+          "id",
+          "grid",
+          "type",
+          "targets"
+        ],
+        "title": "TimeseriesPanel",
         "type": "object"
       },
       "TimeseriesPoint": {
@@ -12505,6 +13573,386 @@
         "tags": [
           "reports",
           "reports"
+        ]
+      }
+    },
+    "/api/site-dashboards/site/{site_id}": {
+      "get": {
+        "description": "Each with its `problems`: what no longer fits the site (e.g. a deleted point).",
+        "operationId": "list_dashboards_api_site_dashboards_site__site_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "site_id",
+            "required": true,
+            "schema": {
+              "title": "Site Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/SiteDashboardResponse"
+                  },
+                  "title": "Response List Dashboards Api Site Dashboards Site  Site Id  Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List a site's dashboards, in order",
+        "tags": [
+          "site-dashboards",
+          "site-dashboards"
+        ]
+      },
+      "post": {
+        "description": "Added after the site's other dashboards. Every point, device and site function the\ndefinition names must be on this site and fit its panel (400, with `errors`); the name is\nunique per site ignoring case (409).",
+        "operationId": "create_dashboard_api_site_dashboards_site__site_id__post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "site_id",
+            "required": true,
+            "schema": {
+              "title": "Site Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SiteDashboardCreateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SiteDashboardResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create a dashboard",
+        "tags": [
+          "site-dashboards",
+          "site-dashboards"
+        ]
+      }
+    },
+    "/api/site-dashboards/site/{site_id}/order": {
+      "put": {
+        "description": "`dashboard_ids` must list every dashboard of the site once (400 otherwise).",
+        "operationId": "reorder_dashboards_api_site_dashboards_site__site_id__order_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "site_id",
+            "required": true,
+            "schema": {
+              "title": "Site Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SiteDashboardOrderRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/SiteDashboardResponse"
+                  },
+                  "title": "Response Reorder Dashboards Api Site Dashboards Site  Site Id  Order Put",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Set the order of a site's dashboards",
+        "tags": [
+          "site-dashboards",
+          "site-dashboards"
+        ]
+      }
+    },
+    "/api/site-dashboards/site/{site_id}/ranking": {
+      "put": {
+        "description": "The Sites page shows a site's ranked dashboards (at most 5), rank 1 first. `dashboard_ids`\nget ranks 1, 2, ... in order; the site's other dashboards lose theirs. A site's first dashboard\ngets rank 1 when it is created. Returns the site's dashboards in tab order; versions are\nunchanged (404 for a dashboard not on the site, 400 for one named twice).",
+        "operationId": "rank_dashboards_api_site_dashboards_site__site_id__ranking_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "site_id",
+            "required": true,
+            "schema": {
+              "title": "Site Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SiteDashboardRankingRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/SiteDashboardResponse"
+                  },
+                  "title": "Response Rank Dashboards Api Site Dashboards Site  Site Id  Ranking Put",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Rank a site's dashboards for the Sites page",
+        "tags": [
+          "site-dashboards",
+          "site-dashboards"
+        ]
+      }
+    },
+    "/api/site-dashboards/site/{site_id}/{dashboard_id}": {
+      "delete": {
+        "description": "Returns the dashboard as it was.",
+        "operationId": "delete_dashboard_api_site_dashboards_site__site_id___dashboard_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "site_id",
+            "required": true,
+            "schema": {
+              "title": "Site Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "dashboard_id",
+            "required": true,
+            "schema": {
+              "title": "Dashboard Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SiteDashboardResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Delete a dashboard",
+        "tags": [
+          "site-dashboards",
+          "site-dashboards"
+        ]
+      },
+      "get": {
+        "operationId": "get_dashboard_api_site_dashboards_site__site_id___dashboard_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "site_id",
+            "required": true,
+            "schema": {
+              "title": "Site Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "dashboard_id",
+            "required": true,
+            "schema": {
+              "title": "Dashboard Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SiteDashboardResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get a dashboard",
+        "tags": [
+          "site-dashboards",
+          "site-dashboards"
+        ]
+      },
+      "put": {
+        "description": "Omitted fields keep their value; a definition is checked like on create. `version` must be\nthe dashboard's current version (409 with `current_version` when someone saved in between);\nevery save bumps it.",
+        "operationId": "update_dashboard_api_site_dashboards_site__site_id___dashboard_id__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "site_id",
+            "required": true,
+            "schema": {
+              "title": "Site Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "dashboard_id",
+            "required": true,
+            "schema": {
+              "title": "Dashboard Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SiteDashboardUpdateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SiteDashboardResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Update a dashboard",
+        "tags": [
+          "site-dashboards",
+          "site-dashboards"
         ]
       }
     },

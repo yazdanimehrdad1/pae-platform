@@ -407,7 +407,7 @@ async def _delete_sites(session: AsyncSession, names: list[str]) -> None:
         tables = ", ".join(site_cascade_tables())
         await session.execute(text(f"LOCK TABLE {tables} IN SHARE ROW EXCLUSIVE MODE"))
         # Everything of the site goes with it (ON DELETE CASCADE: devices, points, readings,
-        # alarms, SLD, reports, PV arrays).
+        # alarms, SLD, reports, dashboards, PV arrays).
         await session.execute(delete(Site).where(Site.id == site.id))
         await session.flush()
         session.expunge_all()

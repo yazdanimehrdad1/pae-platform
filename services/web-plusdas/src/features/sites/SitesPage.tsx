@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { Suspense, useState, type ComponentType } from "react";
 import { useBreakpoint } from "@/shared/hooks/use-mobile";
 import { useQuery } from "@tanstack/react-query";
 import { Card, CardContent } from "@/components/ui/card";
@@ -11,14 +11,23 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Collapsible, CollapsibleContent } from "@/components/ui/collapsible";
 import {
   Building2, Search, MapPin, Filter, Settings,
-  AlertTriangle, CheckCircle, ChevronRight, Clock, List, Network
+  AlertTriangle, CheckCircle, ChevronRight, Clock, LayoutDashboard, List, Network
 } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { SiteHealthCounts } from "./components/SiteHealthCounts";
-import { SiteHealthPanel } from "./components/SiteHealthPanel";
 import { SITE_STATS_REFRESH_MS } from "./hooks/useSiteHealth";
 
-function SiteListItem({ site, onSelect }: { site: Site; onSelect: (site: Site) => void }) {
+/** What an expanded site card shows (the site's ranked dashboards); app/ provides it, since a
+ * feature doesn't import another. */
+export type SiteDetailComponent = ComponentType<{ siteId: string; siteTimeZone?: string | null }>;
+
+interface SiteListItemProps {
+  site: Site;
+  onSelect: (site: Site) => void;
+  SiteDetail?: SiteDetailComponent;
+}
+
+function SiteListItem({ site, onSelect, SiteDetail }: SiteListItemProps) {
   const navigate = useNavigate();
   const [open, setOpen] = useState(false);
 
@@ -43,6 +52,11 @@ function SiteListItem({ site, onSelect }: { site: Site; onSelect: (site: Site) =
   const handleViewSLD = (e: React.MouseEvent) => {
     e.stopPropagation();
     navigate(`/sld?siteId=${encodeURIComponent(site.id)}`);
+  };
+
+  const handleOpenSite = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    navigate(`/sites/${encodeURIComponent(site.id)}`);
   };
 
   const handleViewDevices = (e: React.MouseEvent) => {
@@ -109,6 +123,14 @@ function SiteListItem({ site, onSelect }: { site: Site; onSelect: (site: Site) =
               </Badge>
               <div className="flex gap-2">
                 <Button
+                  size="sm"
+                  onClick={handleOpenSite}
+                  className="gap-2"
+                >
+                  <LayoutDashboard className="w-4 h-4" />
+                  Dashboards
+                </Button>
+                <Button
                   variant="outline"
                   size="sm"
                   onClick={handleViewDevices}
@@ -130,7 +152,11 @@ function SiteListItem({ site, onSelect }: { site: Site; onSelect: (site: Site) =
             </div>
           </div>
           <CollapsibleContent className="border-t border-border px-4 py-3">
-            <SiteHealthPanel siteId={site.id} />
+            {SiteDetail && (
+              <Suspense fallback={<p className="text-sm text-muted-foreground" role="status">Loading…</p>}>
+                <SiteDetail siteId={site.id} siteTimeZone={site.timezone} />
+              </Suspense>
+            )}
           </CollapsibleContent>
         </CardContent>
       </Collapsible>
@@ -138,7 +164,7 @@ function SiteListItem({ site, onSelect }: { site: Site; onSelect: (site: Site) =
   );
 }
 
-export default function Sites() {
+export default function Sites({ SiteDetail }: { SiteDetail?: SiteDetailComponent }) {
   const { data: sites = [], isLoading, isError } = useQuery<Site[]>({
     queryKey: ['sites'],
     queryFn: sitesApi.getAll,
@@ -194,7 +220,7 @@ export default function Sites() {
           <div>
             <h1 className="text-2xl md:text-3xl font-bold text-foreground">Sites</h1>
             <p className="text-muted-foreground mt-1">
-              Expand a site to see its active alarms
+              Expand a site to see its dashboards
             </p>
           </div>
           <div className="flex space-x-2">
@@ -266,7 +292,7 @@ export default function Sites() {
         ) : (
           <div className="space-y-3">
             {filteredSites.map((site) => (
-              <SiteListItem key={site.id} site={site} onSelect={handleSiteSelect} />
+              <SiteListItem key={site.id} site={site} onSelect={handleSiteSelect} SiteDetail={SiteDetail} />
             ))}
           </div>
         )}

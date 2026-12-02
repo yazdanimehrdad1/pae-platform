@@ -170,6 +170,16 @@ too, which `md:` alone can't see: phone-only behaviour that must hold sideways u
 - Times of a site show in the site's time zone (`site.timezone`), or the user's own when they flip
   "My time" (`useDisplayTimeZone`, remembered per browser, one switch for Historian, Alarms and
   Reports). Never format a site's time with the browser's zone directly.
+- A site's page (`/sites/:siteId`, `features/site-dashboard/`, `siteDashboardsApi`) shows its
+  dashboards: panels on a react-grid-layout grid (24 columns), stored per site in backend-ot. Anyone
+  logged in can Edit (drag, resize, add, configure) and Save; a save sends the `version` it was made
+  on (409: someone else saved, reload). Panel data are targets that map to the Historian's selection
+  ids (`lib/targets.ts`), so the shared `DeviceAssetTree` picks them; readings come from the existing
+  endpoints (`hooks/usePanelSeries.ts`). Phones view only, panels stacked in reading order.
+  Up to 5 dashboards per site carry a rank ("Rank on Sites page" in the options toolbar shown while editing; picking a
+  taken rank swaps, `lib/ranking.ts`); an expanded site card on the Sites page steps through them in
+  rank order with arrows (`SiteRankedDashboards.tsx`, passed in by `app/routes.tsx` as `SiteDetail`,
+  since features don't import each other).
 - Reports render only from the stored snapshot (`run.result`); Export PDF is the browser's print
   dialog. Layout pieces that must not print carry `print:hidden` (sidebar, notes, buttons).
 - `.env.development` / `.env.production` may exist locally (untracked, gitignored) from the old
