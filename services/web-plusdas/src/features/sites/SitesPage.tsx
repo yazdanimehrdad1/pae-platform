@@ -1,16 +1,13 @@
 import { Suspense, useState, type ComponentType } from "react";
-import { useBreakpoint } from "@/shared/hooks/use-mobile";
 import { useQuery } from "@tanstack/react-query";
 import { Card, CardContent } from "@/components/ui/card";
 import type { Site } from "@/api/types/sites";
 import { sitesApi } from "@/api";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Collapsible, CollapsibleContent } from "@/components/ui/collapsible";
 import {
-  Building2, Search, MapPin, Filter, Settings,
+  Building2, MapPin, Settings,
   AlertTriangle, CheckCircle, ChevronRight, Clock, LayoutDashboard, List, Network
 } from "lucide-react";
 import { useNavigate } from "react-router-dom";
@@ -170,25 +167,7 @@ export default function Sites({ SiteDetail }: { SiteDetail?: SiteDetailComponent
     queryFn: sitesApi.getAll,
     refetchInterval: SITE_STATS_REFRESH_MS,
   });
-  const [searchQuery, setSearchQuery] = useState("");
-  const [statusFilter, setStatusFilter] = useState<string>("all");
-  const [typeFilter, setTypeFilter] = useState<string>("all");
-
   const navigate = useNavigate();
-  // By breakpoint, not width: a phone turned sideways is still a phone.
-  const isPhone = useBreakpoint() === "phone";
-
-  const filteredSites = sites.filter(site => {
-    const matchesSearch = site.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      site.location.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      site.operator.toLowerCase().includes(searchQuery.toLowerCase());
-
-    const matchesStatus = statusFilter === 'all' || site.status === statusFilter;
-    const matchesType = typeFilter === 'all' || site.type === typeFilter;
-
-    return matchesSearch && matchesStatus && matchesType;
-  });
-
   const handleSiteSelect = (site: Site) => {
     navigate(`/site-devices?siteId=${encodeURIComponent(site.id)}`, { state: { selectedSite: site } });
   };
@@ -232,66 +211,18 @@ export default function Sites({ SiteDetail }: { SiteDetail?: SiteDetailComponent
         </div>
       </div>
 
-      {/* Search and filters: tablets and laptops only; phones list every site. */}
-      {!isPhone && (
-      <div className="border-b border-border p-4 md:p-6">
-        <div className="flex flex-col sm:flex-row gap-4 items-start sm:items-center justify-between">
-          <div className="flex flex-1 flex-wrap gap-4 items-center">
-            <div className="relative w-full sm:w-auto sm:flex-1 sm:min-w-[14rem] max-w-md">
-              <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 w-4 h-4 text-muted-foreground" />
-              <Input
-                placeholder="Search sites, locations, or operators..."
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                className="pl-10"
-              />
-            </div>
-
-            <Select value={statusFilter} onValueChange={setStatusFilter}>
-              <SelectTrigger className="w-32">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">All Status</SelectItem>
-                <SelectItem value="online">Online</SelectItem>
-                <SelectItem value="warning">Warning</SelectItem>
-                <SelectItem value="offline">Offline</SelectItem>
-              </SelectContent>
-            </Select>
-
-            <Select value={typeFilter} onValueChange={setTypeFilter}>
-              <SelectTrigger className="w-32">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">All Types</SelectItem>
-                <SelectItem value="substation">Substation</SelectItem>
-                <SelectItem value="plant">Plant</SelectItem>
-                <SelectItem value="facility">Facility</SelectItem>
-              </SelectContent>
-            </Select>
-
-            <Button variant="outline" size="sm">
-              <Filter className="w-4 h-4 mr-2" />
-              More Filters
-            </Button>
-          </div>
-        </div>
-      </div>
-      )}
-
       <div className="flex-1 overflow-auto p-4 md:p-6">
-        {filteredSites.length === 0 ? (
+        {sites.length === 0 ? (
           <div className="text-center py-12">
             <Building2 className="w-12 h-12 text-muted-foreground mx-auto mb-4" />
-            <h3 className="text-lg font-semibold mb-2">No sites found</h3>
+            <h3 className="text-lg font-semibold mb-2">No sites yet</h3>
             <p className="text-muted-foreground">
-              Try adjusting your search criteria or filters
+              Add one with Manage
             </p>
           </div>
         ) : (
           <div className="space-y-3">
-            {filteredSites.map((site) => (
+            {sites.map((site) => (
               <SiteListItem key={site.id} site={site} onSelect={handleSiteSelect} SiteDetail={SiteDetail} />
             ))}
           </div>
