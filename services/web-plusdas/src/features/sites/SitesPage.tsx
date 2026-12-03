@@ -7,12 +7,14 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Collapsible, CollapsibleContent } from "@/components/ui/collapsible";
 import {
-  Building2, MapPin, Settings,
+  ArrowDown, ArrowUp, ArrowUpToLine, Building2, Check, ListOrdered, MapPin, RotateCcw, Settings,
   AlertTriangle, CheckCircle, ChevronRight, Clock, LayoutDashboard, List, Network
 } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { SiteHealthCounts } from "./components/SiteHealthCounts";
 import { SITE_STATS_REFRESH_MS } from "./hooks/useSiteHealth";
+import { isSiteIdList, movedOrder, orderSites, type SiteMove } from "./lib/siteOrder";
+import { PREFERENCE_KEYS, usePreference } from "@/shared/hooks/usePreference";
 
 /** What an expanded site card shows (the site's ranked dashboards); app/ provides it, since a
  * feature doesn't import another. */
@@ -22,9 +24,33 @@ interface SiteListItemProps {
   site: Site;
   onSelect: (site: Site) => void;
   SiteDetail?: SiteDetailComponent;
+  /** Set while the user reorders the sites: the arrows to move this one. */
+  reorder?: { canMoveUp: boolean; canMoveDown: boolean; onMove: (move: SiteMove) => void };
 }
 
-function SiteListItem({ site, onSelect, SiteDetail }: SiteListItemProps) {
+const NO_SITE_ORDER: string[] = [];
+
+function ReorderArrows({ siteName, reorder }: { siteName: string; reorder: NonNullable<SiteListItemProps["reorder"]> }) {
+  const arrows: { move: SiteMove; label: string; icon: typeof ArrowUp; enabled: boolean }[] = [
+    { move: "top", label: `Move ${siteName} to the top`, icon: ArrowUpToLine, enabled: reorder.canMoveUp },
+    { move: "up", label: `Move ${siteName} up`, icon: ArrowUp, enabled: reorder.canMoveUp },
+    { move: "down", label: `Move ${siteName} down`, icon: ArrowDown, enabled: reorder.canMoveDown },
+  ];
+  return (
+    <div className="flex shrink-0 flex-col justify-center gap-1 border-r border-border bg-muted/30 px-2 py-2">
+      {arrows.map(({ move, label, icon: Icon, enabled }) => (
+        <Button
+          key={move} variant="ghost" size="icon" className="h-8 w-8" aria-label={label} title={label}
+          disabled={!enabled} onClick={() => reorder.onMove(move)}
+        >
+          <Icon className="h-4 w-4" />
+        </Button>
+      ))}
+    </div>
+  );
+}
+
+function SiteListItem({ site, onSelect, SiteDetail, reorder }: SiteListItemProps) {
   const navigate = useNavigate();
   const [open, setOpen] = useState(false);
 
@@ -74,6 +100,8 @@ function SiteListItem({ site, onSelect, SiteDetail }: SiteListItemProps) {
     <Card>
       <Collapsible open={open} onOpenChange={setOpen}>
         <CardContent className="p-0">
+          <div className="flex">
+          {reorder && <ReorderArrows siteName={site.name} reorder={reorder} />}
           <div
             role="button"
             tabIndex={0}
@@ -81,7 +109,7 @@ function SiteListItem({ site, onSelect, SiteDetail }: SiteListItemProps) {
             aria-label={`${open ? "Collapse" : "Expand"} ${site.name}`}
             onClick={() => setOpen((isOpen) => !isOpen)}
             onKeyDown={handleToggleKey}
-            className="flex flex-wrap items-center gap-x-6 gap-y-3 p-4 cursor-pointer rounded-lg hover:bg-muted/30 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="flex min-w-0 flex-1 flex-wrap items-center gap-x-6 gap-y-3 p-4 cursor-pointer rounded-lg hover:bg-muted/30 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             {/* Left: the site and its alarm counts. Right: operator, status and actions, wrapping
                 under the left part (still right-aligned) when the card is too narrow for one line. */}
@@ -148,6 +176,7 @@ function SiteListItem({ site, onSelect, SiteDetail }: SiteListItemProps) {
               </div>
             </div>
           </div>
+          </div>
           <CollapsibleContent className="border-t border-border px-4 py-3">
             {SiteDetail && (
               <Suspense fallback={<p className="text-sm text-muted-foreground" role="status">Loading…</p>}>
@@ -168,6 +197,13 @@ export default function Sites({ SiteDetail }: { SiteDetail?: SiteDetailComponent
     refetchInterval: SITE_STATS_REFRESH_MS,
   });
   const navigate = useNavigate();
+  // The user's own order (saved for them in intelli-gateway); new sites follow, newest first.
+  const [siteOrder, setSiteOrder] = usePreference<string[]>(PREFERENCE_KEYS.siteOrder, NO_SITE_ORDER, isSiteIdList);
+  const [reordering, setReordering] = useState(false);
+  const orderedSites = orderSites(sites, siteOrder);
+  const orderedIds = orderedSites.map(site => site.id);
+  const moveSite = (siteId: string, move: SiteMove) => setSiteOrder(movedOrder(orderedIds, siteId, move));
+
   const handleSiteSelect = (site: Site) => {
     navigate(`/site-devices?siteId=${encodeURIComponent(site.id)}`, { state: { selectedSite: site } });
   };
@@ -202,7 +238,26 @@ export default function Sites({ SiteDetail }: { SiteDetail?: SiteDetailComponent
               Expand a site to see its dashboards
             </p>
           </div>
-          <div className="flex space-x-2">
+          <div className="flex flex-wrap gap-2">
+            {reordering ? (
+              <>
+                <Button variant="outline" size="sm" className="gap-2" disabled={siteOrder.length === 0} onClick={() => setSiteOrder([])}>
+                  <RotateCcw className="w-4 h-4" />
+                  Reset order
+                </Button>
+                <Button size="sm" className="gap-2" onClick={() => setReordering(false)}>
+                  <Check className="w-4 h-4" />
+                  Done
+                </Button>
+              </>
+            ) : (
+              sites.length > 1 && (
+                <Button variant="outline" size="sm" className="gap-2" onClick={() => setReordering(true)}>
+                  <ListOrdered className="w-4 h-4" />
+                  Reorder
+                </Button>
+              )
+            )}
             <Button variant="outline" size="sm" onClick={() => navigate('/sites/manage')}>
               <Settings className="w-4 h-4 mr-2" />
               Manage
@@ -222,8 +277,15 @@ export default function Sites({ SiteDetail }: { SiteDetail?: SiteDetailComponent
           </div>
         ) : (
           <div className="space-y-3">
-            {sites.map((site) => (
-              <SiteListItem key={site.id} site={site} onSelect={handleSiteSelect} SiteDetail={SiteDetail} />
+            {orderedSites.map((site, index) => (
+              <SiteListItem
+                key={site.id} site={site} onSelect={handleSiteSelect} SiteDetail={SiteDetail}
+                reorder={reordering ? {
+                  canMoveUp: index > 0,
+                  canMoveDown: index < orderedSites.length - 1,
+                  onMove: move => moveSite(site.id, move),
+                } : undefined}
+              />
             ))}
           </div>
         )}

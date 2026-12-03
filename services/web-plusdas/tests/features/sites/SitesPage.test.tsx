@@ -4,6 +4,7 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter, Route, Routes, useLocation, useParams } from 'react-router-dom';
 import { sitesApi } from '@/api';
+import { meApi } from '@/api/me';
 import type { Site, SiteHealth } from '@/api/types/sites';
 import Sites from '@/features/sites/SitesPage';
 import { SITE_STATS_REFRESH_MS } from '@/features/sites/hooks/useSiteHealth';
@@ -177,5 +178,50 @@ describe('Sites page refresh', () => {
 
     expect(sitesApi.getAll).toHaveBeenCalledTimes(1);
     expect(sitesApi.getHealth).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('Sites page order', () => {
+  const THREE_SITES = [
+    { ...SITES[0], id: '1003', name: 'Charlie BESS' },
+    { ...SITES[0], id: '1002', name: 'Bravo Wind' },
+    { ...SITES[0], id: '1001', name: 'Alpha Solar Farm' },
+  ] as Site[];
+  const shownOrder = () => screen.getAllByRole('button', { name: /^Expand / }).map(bar => bar.getAttribute('aria-label'));
+
+  beforeEach(() => {
+    vi.spyOn(sitesApi, 'getAll').mockResolvedValue(THREE_SITES);
+    vi.spyOn(meApi, 'putPreference').mockImplementation(async (key, value) => ({ key, value, updated_at: '2026-12-02T00:00:00Z' }) as never);
+  });
+
+  it("shows the user's saved order, new sites after it", async () => {
+    vi.spyOn(meApi, 'listPreferences').mockResolvedValue([{ key: 'sites.order', value: ['1001'], updated_at: '2026-12-02T00:00:00Z' }] as never);
+    renderPage();
+
+    await waitFor(() => expect(shownOrder()).toEqual(['Expand Alpha Solar Farm', 'Expand Charlie BESS', 'Expand Bravo Wind']));
+  });
+
+  it('moves sites with the arrows and saves the order for the user', async () => {
+    vi.spyOn(meApi, 'listPreferences').mockResolvedValue([]);
+    renderPage();
+    await screen.findByRole('button', { name: 'Expand Charlie BESS' });
+    expect(screen.queryByRole('button', { name: /Move .* up/ })).toBeNull();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Reorder' }));
+    expect((screen.getByRole('button', { name: 'Move Charlie BESS up' }) as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.click(screen.getByRole('button', { name: 'Move Alpha Solar Farm to the top' }));
+
+    await waitFor(() => expect(shownOrder()).toEqual(['Expand Alpha Solar Farm', 'Expand Charlie BESS', 'Expand Bravo Wind']));
+    await waitFor(() => expect(meApi.putPreference).toHaveBeenCalledWith('sites.order', ['1001', '1003', '1002']));
+
+    fireEvent.click(screen.getByRole('button', { name: 'Move Charlie BESS down' }));
+    await waitFor(() => expect(shownOrder()).toEqual(['Expand Alpha Solar Farm', 'Expand Bravo Wind', 'Expand Charlie BESS']));
+
+    fireEvent.click(screen.getByRole('button', { name: 'Reset order' }));
+    await waitFor(() => expect(shownOrder()).toEqual(['Expand Charlie BESS', 'Expand Bravo Wind', 'Expand Alpha Solar Farm']));
+    await waitFor(() => expect(meApi.putPreference).toHaveBeenLastCalledWith('sites.order', []));
+
+    fireEvent.click(screen.getByRole('button', { name: 'Done' }));
+    expect(screen.queryByRole('button', { name: /Move .* up/ })).toBeNull();
   });
 });

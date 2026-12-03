@@ -149,7 +149,7 @@ too, which `md:` alone can't see: phone-only behaviour that must hold sideways u
   has no such check.
 - The user's data is on the server, not in localStorage: trends (`features/historian/hooks/useSavedTrends.ts`),
   notes (`features/notes/hooks/useNotes.ts`) and preferences (`shared/hooks/usePreference.ts`: time zone
-  mode, last site, discrete mode, Live Data configs). Only per-browser things stay in localStorage
+  mode, last site, discrete mode, Live Data configs, the Sites page order `sites.order`). Only per-browser things stay in localStorage
   (theme, sidebar and notes panel collapsed). The first login in a browser imports its old
   localStorage data once (`app/useBrowserDataImport.ts`).
 - Accounts: admins manage them on the Users page (`features/users/`, `usersApi`); everyone changes
