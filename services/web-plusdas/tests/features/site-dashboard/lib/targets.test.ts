@@ -3,8 +3,8 @@ import type { DevicePointsEntry } from '@/api/types/devices';
 import type { DevicePoint } from '@/api/types/devicePoints';
 import type { DashboardTarget } from '@/api/types/siteDashboards';
 import {
-  describeTarget, formatValue, normalizeThresholds, reduceSamples, selectionTarget, targetSelectionId,
-  targetsForSelection, thresholdColor,
+  describeTarget, formatValue, normalizeThresholds, pointFitsRule, reduceSamples, ruleTakesBits, ruleTakesSeries,
+  selectionTarget, targetSelectionId, targetsForSelection, thresholdColor,
 } from '@/features/site-dashboard/lib/targets';
 
 const point = (id: number, name: string, extra: Partial<DevicePoint> = {}) => ({ id, name, unit: 'kW', ...extra }) as DevicePoint;
@@ -141,5 +141,43 @@ describe('formatValue', () => {
     expect(formatValue(3.14159)).toBe((3.14).toLocaleString());
     expect(formatValue(1234.5)).toBe((1235).toLocaleString());
     expect(formatValue(2, 1)).toBe((2).toLocaleString(undefined, { minimumFractionDigits: 1 }));
+  });
+});
+
+describe('target rules', () => {
+  const measured = { data_type: 'float32', category: 'NATIVE', profile_point_key: null };
+  const enumPoint = { data_type: 'enum16', category: 'NATIVE', profile_point_key: null };
+  const bitfield = { data_type: 'bitfield16', category: 'NATIVE', profile_point_key: null };
+  const bool = { data_type: 'bool', category: 'NATIVE', profile_point_key: null };
+  const computedOnRead = { data_type: 'float32', category: 'VIRTUAL', profile_point_key: null };
+  const storedVirtual = { data_type: 'float32', category: 'VIRTUAL', profile_point_key: 'soc' };
+
+  it('lists every point for series and points', () => {
+    for (const candidate of [measured, enumPoint, computedOnRead]) {
+      expect(pointFitsRule('series', candidate)).toBe(true);
+      expect(pointFitsRule('point', candidate)).toBe(true);
+    }
+  });
+
+  it('lists only stored measured values for a measured point', () => {
+    expect(pointFitsRule('measured_point', measured)).toBe(true);
+    expect(pointFitsRule('measured_point', storedVirtual)).toBe(true);
+    expect(pointFitsRule('measured_point', computedOnRead)).toBe(false);
+    expect(pointFitsRule('measured_point', enumPoint)).toBe(false);
+    expect(pointFitsRule('measured_point', bitfield)).toBe(false);
+  });
+
+  it('lists only enums, bools and bitfields for a status point', () => {
+    expect(pointFitsRule('status_point', enumPoint)).toBe(true);
+    expect(pointFitsRule('status_point', bitfield)).toBe(true);
+    expect(pointFitsRule('status_point', bool)).toBe(true);
+    expect(pointFitsRule('status_point', measured)).toBe(false);
+  });
+
+  it('offers functions and forecasts only for series, bits except for measured points', () => {
+    expect(ruleTakesSeries('series')).toBe(true);
+    expect(ruleTakesSeries('status_point')).toBe(false);
+    expect(ruleTakesBits('status_point')).toBe(true);
+    expect(ruleTakesBits('measured_point')).toBe(false);
   });
 });

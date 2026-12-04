@@ -9,11 +9,12 @@ a GRID_COLUMNS-wide grid. Targets name devices and points by id: dashboards are 
 """
 
 import re
-from typing import Annotated, Literal, Self
+from typing import Annotated, ClassVar, Literal, Self
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from helpers.common.date_time import TimeRange
+from helpers.common.read_limits import MAX_READINGS_PER_POINT
 from schemas.api_models.alarms import AlarmSeverity
 
 DASHBOARD_SCHEMA_VERSION = 1
@@ -25,7 +26,13 @@ MAX_PANELS = 50
 MAX_PANEL_TARGETS = 12
 MAX_STAT_TARGETS = 6
 MAX_TABLE_TARGETS = 30
+MAX_HISTOGRAM_TARGETS = 4
+MIN_TABLE_ROWS = 10
 MAX_THRESHOLDS = 5
+MIN_HISTOGRAM_BINS = 5
+MAX_HISTOGRAM_BINS = 100
+MIN_STALE_AFTER_SECONDS = 10
+MAX_STALE_AFTER_SECONDS = 86400
 
 PANEL_ID_PATTERN = re.compile(r"^[a-z0-9][a-z0-9_-]{0,39}$")
 VARIABLE_PATTERN = re.compile(r"^[a-z][a-z0-9_]{0,63}$")
@@ -36,6 +43,11 @@ RefreshSeconds = Literal[0, 10, 30, 60, 300, 900]
 
 Reduce = Literal["last", "min", "max", "avg"]
 """How a stat or gauge turns a target's series over the dashboard's time range into one number."""
+
+TargetRule = Literal["series", "point", "measured_point", "status_point"]
+"""What a panel's targets may be: any series (a point or one bit of it, a site function's series, a
+forecast), a point (or one bit of it), a measured point (whole, its readings stored: see
+helpers.reads.aggregate_readings), or a status point (enum or bool, or one bit of a bitfield)."""
 
 
 class _Strict(BaseModel):
@@ -151,6 +163,9 @@ def _sorted_thresholds(thresholds: list[Threshold]) -> list[Threshold]:
 
 
 class _Panel(_Strict):
+    target_rule: ClassVar[TargetRule | None] = None
+    """What its targets may be (dashboards.validation checks it); None for a panel without targets."""
+
     id: str = Field(..., description="Identifier within the dashboard: lower-case letters, digits, _ and -")
     title: str = Field("", max_length=200)
     grid: GridPosition
@@ -165,6 +180,8 @@ class _Panel(_Strict):
 
 class TimeseriesPanel(_Panel):
     """A time chart of its targets over the dashboard's time range."""
+
+    target_rule: ClassVar[TargetRule | None] = "series"
 
     type: Literal["timeseries"]
     targets: list[DashboardTarget] = Field(..., min_length=1, max_length=MAX_PANEL_TARGETS)
@@ -183,6 +200,8 @@ class TimeseriesPanel(_Panel):
 class StatPanel(_Panel):
     """One big number per target: its value over the dashboard's time range, reduced."""
 
+    target_rule: ClassVar[TargetRule | None] = "series"
+
     type: Literal["stat"]
     targets: list[DashboardTarget] = Field(..., min_length=1, max_length=MAX_STAT_TARGETS)
     reduce: Reduce = "last"
@@ -199,6 +218,8 @@ class StatPanel(_Panel):
 
 class GaugePanel(_Panel):
     """One target's reduced value on a dial between min and max."""
+
+    target_rule: ClassVar[TargetRule | None] = "series"
 
     type: Literal["gauge"]
     targets: list[DashboardTarget] = Field(..., min_length=1, max_length=1)
@@ -224,6 +245,8 @@ class GaugePanel(_Panel):
 class LatestTablePanel(_Panel):
     """The latest reading of each point target: name, value, unit and when it was read."""
 
+    target_rule: ClassVar[TargetRule | None] = "point"
+
     type: Literal["latest_table"]
     targets: list[PointTarget] = Field(..., min_length=1, max_length=MAX_TABLE_TARGETS)
     show_device: bool = True
@@ -246,11 +269,143 @@ class TextPanel(_Panel):
     body: str = Field("", max_length=10000)
 
 
+def _optional_range(lower: float | None, upper: float | None, names: str) -> None:
+    if lower is not None and upper is not None and lower >= upper:
+        raise ValueError(f"{names} must be in increasing order")
+
+
+class HeatmapPanel(_Panel):
+    """One measured analog point's hourly average, day by hour of day, over the time range (computed
+    by backend-ot from every reading, in the site's time zone)."""
+
+    target_rule: ClassVar[TargetRule | None] = "measured_point"
+
+    type: Literal["heatmap"]
+    targets: list[PointTarget] = Field(..., min_length=1, max_length=1)
+    decimals: int | None = Field(None, ge=0, le=6)
+    unit: str | None = Field(None, max_length=20)
+    color_min: float | None = Field(None, description="Value drawn in the lightest colour; null: the lowest average")
+    color_max: float | None = Field(None, description="Value drawn in the darkest colour; null: the highest average")
+
+    @model_validator(mode="after")
+    def _color_range(self) -> Self:
+        _optional_range(self.color_min, self.color_max, "color_min and color_max")
+        return self
+
+
+class BarGaugePanel(_Panel):
+    """Each target's reduced value as a bar between min and max, all on one scale."""
+
+    target_rule: ClassVar[TargetRule | None] = "series"
+
+    type: Literal["bar_gauge"]
+    targets: list[DashboardTarget] = Field(..., min_length=1, max_length=MAX_PANEL_TARGETS)
+    reduce: Reduce = "last"
+    min: float = 0
+    max: float = 100
+    orientation: Literal["horizontal", "vertical"] = "horizontal"
+    decimals: int | None = Field(None, ge=0, le=6)
+    unit: str | None = Field(None, max_length=20)
+    thresholds: list[Threshold] = Field(default_factory=list, max_length=MAX_THRESHOLDS)
+
+    @field_validator("thresholds")
+    @classmethod
+    def _check_thresholds(cls, thresholds: list[Threshold]) -> list[Threshold]:
+        return _sorted_thresholds(thresholds)
+
+    @model_validator(mode="after")
+    def _range(self) -> Self:
+        if self.min >= self.max:
+            raise ValueError("min must be below max")
+        return self
+
+
+class StateTimelinePanel(_Panel):
+    """Status points (enum, bool, or one bit of a bitfield) as coloured bands of their named states
+    over the time range, one lane per target."""
+
+    target_rule: ClassVar[TargetRule | None] = "status_point"
+
+    type: Literal["state_timeline"]
+    targets: list[PointTarget] = Field(..., min_length=1, max_length=MAX_PANEL_TARGETS)
+    show_legend: bool = True
+
+
+class TablePanel(_Panel):
+    """Every reading of its points over the time range, one row per time and one column per point
+    (the newest `max_rows` per point), with a CSV download."""
+
+    target_rule: ClassVar[TargetRule | None] = "point"
+
+    type: Literal["table"]
+    targets: list[PointTarget] = Field(..., min_length=1, max_length=MAX_PANEL_TARGETS)
+    newest_first: bool = True
+    max_rows: int = Field(
+        MAX_READINGS_PER_POINT,
+        ge=MIN_TABLE_ROWS,
+        le=MAX_READINGS_PER_POINT,
+        description="Most readings per point, the newest",
+    )
+
+
+class HistogramPanel(_Panel):
+    """How often each measured analog point's readings fall in each of `bins` equal buckets between
+    min and max (computed by backend-ot from every reading)."""
+
+    target_rule: ClassVar[TargetRule | None] = "measured_point"
+
+    type: Literal["histogram"]
+    targets: list[PointTarget] = Field(..., min_length=1, max_length=MAX_HISTOGRAM_TARGETS)
+    bins: int = Field(20, ge=MIN_HISTOGRAM_BINS, le=MAX_HISTOGRAM_BINS)
+    min: float | None = Field(None, description="Lower edge of the first bucket; null: the lowest reading")
+    max: float | None = Field(None, description="Upper edge of the last bucket; null: the highest reading")
+    decimals: int | None = Field(None, ge=0, le=6)
+    unit: str | None = Field(None, max_length=20)
+
+    @model_validator(mode="after")
+    def _range(self) -> Self:
+        _optional_range(self.min, self.max, "min and max")
+        return self
+
+
+class DataFreshnessPanel(_Panel):
+    """When each device was last read (its newest measured reading), marked stale after
+    `stale_after_seconds`."""
+
+    type: Literal["data_freshness"]
+    device_ids: list[int] = Field(default_factory=list, max_length=100, description="Only these devices; empty for all")
+    stale_after_seconds: int = Field(60, ge=MIN_STALE_AFTER_SECONDS, le=MAX_STALE_AFTER_SECONDS)
+
+
 DashboardPanel = Annotated[
-    TimeseriesPanel | StatPanel | GaugePanel | LatestTablePanel | AlarmsPanel | TextPanel,
+    TimeseriesPanel
+    | StatPanel
+    | GaugePanel
+    | LatestTablePanel
+    | AlarmsPanel
+    | TextPanel
+    | HeatmapPanel
+    | BarGaugePanel
+    | StateTimelinePanel
+    | TablePanel
+    | HistogramPanel
+    | DataFreshnessPanel,
     Field(discriminator="type"),
 ]
-PanelType = Literal["timeseries", "stat", "gauge", "latest_table", "alarms", "text"]
+PanelType = Literal[
+    "timeseries",
+    "stat",
+    "gauge",
+    "latest_table",
+    "alarms",
+    "text",
+    "heatmap",
+    "bar_gauge",
+    "state_timeline",
+    "table",
+    "histogram",
+    "data_freshness",
+]
 
 
 # --- Dashboard ---------------------------------------------------------------------------

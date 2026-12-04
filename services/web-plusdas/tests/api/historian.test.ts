@@ -34,3 +34,29 @@ describe('historianApi.getDevicePointReadings', () => {
     expect(String(fetchMock.mock.calls[0][0])).toBe('/api/device-point-readings/timeseries/site/1002/device/3?point_ids=5&start_time=a&end_time=b');
   });
 });
+
+describe('historianApi aggregates', () => {
+  it('asks for a heatmap of one point over a time range, in a time zone', async () => {
+    const fetchMock = stubFetch({ cells: [] });
+    await historianApi.getHeatmap({ siteId: '1001', pointId: 7, timeRange: '1W', tz: 'America/Los_Angeles' });
+    expect(String(fetchMock.mock.calls[0][0])).toBe(
+      '/api/device-point-readings/heatmap/site/1001?point_id=7&time_range=1W&tz=America%2FLos_Angeles',
+    );
+  });
+
+  it('asks for a histogram of comma-joined points, with bins and only the edges given', async () => {
+    const fetchMock = stubFetch({ points: [] });
+    await historianApi.getHistogram({ siteId: '1001', pointIds: [7, 8], timeRange: '1D', bins: 20, min: 0, max: null });
+    expect(String(fetchMock.mock.calls[0][0])).toBe(
+      '/api/device-point-readings/histogram/site/1001?point_ids=7%2C8&time_range=1D&bins=20&min=0',
+    );
+  });
+
+  it('sends a raw readings limit for a table', async () => {
+    const fetchMock = stubFetch({ meta: {}, readings: {} });
+    await historianApi.getDevicePointReadings({ siteId: '1001', deviceId: '2', pointIds: ['5'], timeRange: '1D', limit: 10000 });
+    expect(String(fetchMock.mock.calls[0][0])).toBe(
+      '/api/device-point-readings/timeseries/site/1001/device/2?point_ids=5&limit=10000&time_range=1D',
+    );
+  });
+});

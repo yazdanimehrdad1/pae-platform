@@ -1,5 +1,11 @@
 """API request/response models."""
 
+from schemas.api_models.reading_aggregates import (
+    HeatmapCell,
+    HeatmapResponse,
+    HistogramPointCounts,
+    HistogramResponse,
+)
 from schemas.api_models.requests import (
     CacheSetRequest,
     Coordinates,
@@ -173,4 +179,8 @@ __all__ = [
     "AlarmCounts",
     "DeviceAlarmStatus",
     "SiteHealthResponse",
+    "HeatmapCell",
+    "HeatmapResponse",
+    "HistogramPointCounts",
+    "HistogramResponse",
 ]

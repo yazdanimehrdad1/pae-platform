@@ -1,5 +1,5 @@
 import type {
-  DashboardDefinition, DashboardPanel, DashboardPanelType, GridPosition,
+  DashboardDefinition, DashboardPanel, DashboardPanelType, GridPosition, PanelTypeSpec,
 } from '@/api/types/siteDashboards';
 
 // Panels sit on a grid of GRID_COLUMNS columns (backend-ot's GRID_COLUMNS) and rows of
@@ -17,6 +17,12 @@ export const PANEL_TYPE_LABELS: Record<DashboardPanelType, string> = {
   latest_table: 'Latest values',
   alarms: 'Alarms',
   text: 'Text',
+  heatmap: 'Heatmap',
+  bar_gauge: 'Bar gauge',
+  state_timeline: 'State timeline',
+  table: 'Table',
+  histogram: 'Histogram',
+  data_freshness: 'Data freshness',
 };
 
 export const PANEL_TYPE_DESCRIPTIONS: Record<DashboardPanelType, string> = {
@@ -26,6 +32,12 @@ export const PANEL_TYPE_DESCRIPTIONS: Record<DashboardPanelType, string> = {
   latest_table: 'The newest reading of each point, with its time',
   alarms: 'Active alarms of the site, and recently cleared ones',
   text: 'Notes, instructions and links (Markdown)',
+  heatmap: 'Hourly average of a measured point, by day and hour of day',
+  bar_gauge: 'Each series as a bar between a min and a max',
+  state_timeline: 'Status points as colored bands of their states over time',
+  table: 'Every reading of its points over the time range, with a CSV download',
+  histogram: "How often measured points' readings fall in each range of values",
+  data_freshness: 'When each device was last read, stale ones marked',
 };
 
 // The size a new panel of each type starts with (columns x rows).
@@ -36,6 +48,12 @@ const DEFAULT_SIZE: Record<DashboardPanelType, { w: number; h: number }> = {
   latest_table: { w: 12, h: 9 },
   alarms: { w: 12, h: 9 },
   text: { w: 8, h: 5 },
+  heatmap: { w: 12, h: 9 },
+  bar_gauge: { w: 12, h: 7 },
+  state_timeline: { w: 12, h: 7 },
+  table: { w: 12, h: 9 },
+  histogram: { w: 12, h: 8 },
+  data_freshness: { w: 8, h: 7 },
 };
 
 // The smallest a panel of each type may be resized to.
@@ -46,7 +64,38 @@ export const MIN_SIZE: Record<DashboardPanelType, { w: number; h: number }> = {
   latest_table: { w: 4, h: 4 },
   alarms: { w: 4, h: 4 },
   text: { w: 2, h: 2 },
+  heatmap: { w: 6, h: 5 },
+  bar_gauge: { w: 4, h: 3 },
+  state_timeline: { w: 6, h: 3 },
+  table: { w: 6, h: 4 },
+  histogram: { w: 4, h: 5 },
+  data_freshness: { w: 4, h: 4 },
 };
+
+// Whether a type's targets get their own color (lines, numbers, bars); tables, a heatmap's one point
+// and a state timeline's lanes (colored by state) don't.
+export const TARGET_COLORS: Record<DashboardPanelType, boolean> = {
+  timeseries: true, stat: true, gauge: true, latest_table: false, alarms: false, text: false,
+  heatmap: false, bar_gauge: true, state_timeline: false, table: false, histogram: true, data_freshness: false,
+};
+
+// What the editor calls each numeric option (backend-ot's field names, from the panel-types catalog).
+export const NUMBER_LABELS: Record<string, string> = {
+  y_min: 'Axis min', y_max: 'Axis max', min: 'Min', max: 'Max', decimals: 'Decimals', bins: 'Buckets',
+  color_min: 'Color min', color_max: 'Color max', stale_after_seconds: 'Stale after (seconds)', max_rows: 'Rows per point',
+};
+
+export const numberLabel = (field: string): string => NUMBER_LABELS[field] ?? field;
+
+// Numeric options that are a lower and an upper value: the first must be below the second.
+const RANGE_PAIRS: [string, string][] = [['y_min', 'y_max'], ['min', 'max'], ['color_min', 'color_max']];
+
+/** The defaults of a type's numeric options, as backend-ot's panel model has them. */
+function numberDefaults(spec: PanelTypeSpec): Record<string, number> {
+  return Object.fromEntries(
+    Object.entries(spec.numbers ?? {}).filter(([, number]) => number.default != null).map(([field, number]) => [field, number.default]),
+  );
+}
 
 export function emptyDefinition(): DashboardDefinition {
   return { schema_version: 1, time: { range: '1D', refresh_seconds: 60 }, panels: [] };
@@ -66,9 +115,19 @@ export function newPanelId(panels: DashboardPanel[], type: DashboardPanelType): 
   return `${prefix}-${index}`;
 }
 
-/** A new panel of `type`, placed under the others, with its default options and no data yet
- * (the editor asks for targets before it can be saved, for the types that need them). */
-export function newPanel(type: DashboardPanelType, panels: DashboardPanel[]): DashboardPanel {
+/** A new panel of `spec`'s type, placed under the others, with its default options (numbers from
+ * the spec) and no data yet (the editor asks for targets before it can be saved, for the types that
+ * need them). */
+export function newPanel(spec: PanelTypeSpec, panels: DashboardPanel[]): DashboardPanel {
+  return { ...basePanel(spec.type, panels), ...numberDefaults(spec) } as DashboardPanel;
+}
+
+// A panel of each type before the numeric options its spec gives defaults to (min, max, bins, ...).
+type PanelBeforeNumbers = {
+  [Type in DashboardPanelType]: Partial<Extract<DashboardPanel, { type: Type }>> & { type: Type };
+}[DashboardPanelType];
+
+function basePanel(type: DashboardPanelType, panels: DashboardPanel[]): PanelBeforeNumbers {
   const id = newPanelId(panels, type);
   const grid: GridPosition = { x: 0, y: bottomRow(panels), ...DEFAULT_SIZE[type] };
   const title = PANEL_TYPE_LABELS[type];
@@ -78,13 +137,25 @@ export function newPanel(type: DashboardPanelType, panels: DashboardPanel[]): Da
     case 'stat':
       return { type, id, title, grid, targets: [], reduce: 'last', decimals: null, unit: null, thresholds: [], show_sparkline: true };
     case 'gauge':
-      return { type, id, title, grid, targets: [], reduce: 'last', min: 0, max: 100, decimals: null, unit: null, thresholds: [] };
+      return { type, id, title, grid, targets: [], reduce: 'last', decimals: null, unit: null, thresholds: [] };
     case 'latest_table':
       return { type, id, title, grid, targets: [], show_device: true, show_time: true };
     case 'alarms':
       return { type, id, title, grid, severity: null, device_ids: [], show_recent: true };
     case 'text':
       return { type, id, title: '', grid, body: '' };
+    case 'heatmap':
+      return { type, id, title, grid, targets: [], decimals: null, unit: null, color_min: null, color_max: null };
+    case 'bar_gauge':
+      return { type, id, title, grid, targets: [], reduce: 'last', orientation: 'horizontal', decimals: null, unit: null, thresholds: [] };
+    case 'state_timeline':
+      return { type, id, title, grid, targets: [], show_legend: true };
+    case 'table':
+      return { type, id, title, grid, targets: [], newest_first: true };
+    case 'histogram':
+      return { type, id, title, grid, targets: [], min: null, max: null, decimals: null, unit: null };
+    case 'data_freshness':
+      return { type, id, title, grid, device_ids: [] };
   }
 }
 
@@ -97,28 +168,39 @@ export function duplicatePanel(panel: DashboardPanel, panels: DashboardPanel[]):
   };
 }
 
-/** Max targets a panel type takes (backend-ot's limits); 0 for types without targets. */
-export function maxTargets(type: DashboardPanelType): number {
-  switch (type) {
-    case 'timeseries': return 12;
-    case 'stat': return 6;
-    case 'gauge': return 1;
-    case 'latest_table': return 30;
-    default: return 0;
-  }
-}
-
 export function panelTargets(panel: DashboardPanel) {
   return 'targets' in panel ? panel.targets : [];
 }
 
-/** Why the panel can't be saved yet (null when it can). */
-export function panelIncomplete(panel: DashboardPanel): string | null {
-  if (maxTargets(panel.type) > 0 && panelTargets(panel).length === 0) return 'Pick at least one series';
-  if (panel.type === 'timeseries' && panel.y_min != null && panel.y_max != null && panel.y_min >= panel.y_max) {
-    return 'Axis min must be below axis max';
+/** Why the panel can't be saved yet (null when it can), by its type's spec: too few targets, a
+ * number out of its bounds, or a lower value not below its upper one. */
+export function panelIncomplete(panel: DashboardPanel, spec: PanelTypeSpec | undefined): string | null {
+  if (!spec) return null;
+  const targets = spec.targets;
+  if (targets && panelTargets(panel).length < targets.min_items) {
+    return targets.accepts === 'series' ? 'Pick at least one series' : 'Pick at least one point';
   }
-  if (panel.type === 'gauge' && (panel.min ?? 0) >= (panel.max ?? 100)) return 'Min must be below max';
+  const values = panel as unknown as Record<string, unknown>;
+  const valueOf = (field: string): number | null => {
+    const value = values[field] ?? spec.numbers?.[field]?.default;
+    return typeof value === 'number' && Number.isFinite(value) ? value : null;
+  };
+  for (const [field, number] of Object.entries(spec.numbers ?? {})) {
+    const value = valueOf(field);
+    if (value === null) continue;
+    if (number.integer && !Number.isInteger(value)) return `${numberLabel(field)} must be a whole number`;
+    if ((number.minimum != null && value < number.minimum) || (number.maximum != null && value > number.maximum)) {
+      return `${numberLabel(field)} must be from ${number.minimum ?? '−∞'} to ${number.maximum ?? '∞'}`;
+    }
+  }
+  for (const [low, high] of RANGE_PAIRS) {
+    if (!(low in (spec.numbers ?? {})) || !(high in (spec.numbers ?? {}))) continue;
+    const lowValue = valueOf(low);
+    const highValue = valueOf(high);
+    if (lowValue !== null && highValue !== null && lowValue >= highValue) {
+      return `${numberLabel(low)} must be below ${numberLabel(high).toLowerCase()}`;
+    }
+  }
   return null;
 }
 

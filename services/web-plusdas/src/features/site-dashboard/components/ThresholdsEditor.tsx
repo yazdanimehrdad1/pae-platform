@@ -6,8 +6,11 @@ import { Label } from "@/components/ui/label";
 
 const NEXT_COLORS = ["#10B981", "#F59E0B", "#EF4444", "#3B82F6", "#8B5CF6"];
 
-// From each value up, the number (or the gauge's arc) takes that color.
-export function ThresholdsEditor({ thresholds, onChange }: { thresholds: Threshold[]; onChange: (next: Threshold[]) => void }) {
+// From each value up, the number (or the gauge's arc, or the bar) takes that color. `maxThresholds`
+// is the panel type's limit (backend-ot's panel-types catalog); none while it loads.
+export function ThresholdsEditor({ thresholds, maxThresholds, onChange }: {
+  thresholds: Threshold[]; maxThresholds: number | undefined; onChange: (next: Threshold[]) => void;
+}) {
   const update = (index: number, change: Partial<Threshold>) =>
     onChange(thresholds.map((threshold, position) => (position === index ? { ...threshold, ...change } : threshold)));
 
@@ -16,7 +19,7 @@ export function ThresholdsEditor({ thresholds, onChange }: { thresholds: Thresho
       <div className="flex items-center justify-between">
         <Label>Thresholds</Label>
         <Button
-          type="button" variant="ghost" size="sm" className="h-7 gap-1" disabled={thresholds.length >= 5}
+          type="button" variant="ghost" size="sm" className="h-7 gap-1" disabled={maxThresholds === undefined || thresholds.length >= maxThresholds}
           onClick={() => onChange([...thresholds, {
             value: (thresholds.at(-1)?.value ?? 0) + 10, color: NEXT_COLORS[thresholds.length % NEXT_COLORS.length],
           }])}

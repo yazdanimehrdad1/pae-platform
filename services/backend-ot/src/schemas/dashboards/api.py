@@ -4,7 +4,7 @@ from datetime import datetime
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from schemas.dashboards.definition import DashboardDefinition
+from schemas.dashboards.definition import DashboardDefinition, PanelType, TargetRule
 
 # How many dashboards of a site the Sites page shows (ranks 1 to this).
 MAX_DASHBOARD_RANK = 5
@@ -70,4 +70,34 @@ class SiteDashboardResponse(BaseModel):
     problems: list[str] = Field(
         default_factory=list,
         description="What no longer fits the site (e.g. a deleted point), each prefixed with its panel id; empty when all is well",
+    )
+
+
+class PanelTargetsSpec(BaseModel):
+    """What a panel type's targets may be, and how many it takes."""
+
+    accepts: TargetRule
+    min_items: int
+    max_items: int
+
+
+class PanelNumberSpec(BaseModel):
+    """A numeric option of a panel type: its bounds (null: unbounded) and default (null: none)."""
+
+    integer: bool
+    minimum: float | None = None
+    maximum: float | None = None
+    default: float | None = None
+
+
+class PanelTypeSpec(BaseModel):
+    """One panel type, read from its panel model: what the UI may offer and backend-ot accepts."""
+
+    type: PanelType
+    targets: PanelTargetsSpec | None = Field(..., description="null: the panel takes no targets")
+    max_items: dict[str, int] = Field(
+        default_factory=dict, description="Most items of its other list options, by option (thresholds, device_ids)"
+    )
+    numbers: dict[str, PanelNumberSpec] = Field(
+        default_factory=dict, description="Its numeric options, by option"
     )

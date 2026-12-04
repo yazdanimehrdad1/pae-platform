@@ -8,7 +8,7 @@ import { sitesApi } from "@/api";
 import { getErrorMessage } from "@/api/client";
 import type { TimeRange } from "@/api/types/historian";
 import type {
-  DashboardDefinition, DashboardPanel, DashboardPanelType, RefreshSeconds, SiteDashboardRecord,
+  DashboardDefinition, DashboardPanel, PanelTypeSpec, RefreshSeconds, SiteDashboardRecord,
 } from "@/api/types/siteDashboards";
 import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter,
@@ -28,6 +28,7 @@ import { DashboardGrid } from "./components/DashboardGrid";
 import { DashboardSettingsDialog, type DashboardSettings } from "./components/DashboardSettingsDialog";
 import { PanelEditor } from "./components/PanelEditor";
 import { isVersionConflict, useSiteDashboards } from "./hooks/useSiteDashboards";
+import { usePanelTypes } from "./hooks/usePanelTypes";
 import { useSiteCatalog } from "./hooks/useSiteCatalog";
 import {
   duplicatePanel, emptyDefinition, MAX_PANELS, newPanel, PANEL_TYPE_DESCRIPTIONS, PANEL_TYPE_LABELS, problemsByPanel,
@@ -35,7 +36,6 @@ import {
 import { rankChoices, rankedDashboards, rankingWith } from "./lib/ranking";
 import { RANGE_LABELS, REFRESH_LABELS } from "./lib/series";
 
-const PANEL_TYPES: DashboardPanelType[] = ["timeseries", "stat", "gauge", "latest_table", "alarms", "text"];
 
 // What is being edited: the dashboard's definition and settings, as they will be saved.
 interface Draft {
@@ -71,6 +71,7 @@ export default function SiteDashboardPage() {
   const dashboard = dashboards.find(candidate => candidate.id === requestedId) ?? dashboards[0] ?? null;
   // Deleted devices and points are read only when the dashboard has problems, to name them.
   const { devices, formerDevices } = useSiteCatalog(siteId, { withDeleted: (dashboard?.problems?.length ?? 0) > 0 });
+  const panelTypes = usePanelTypes();
   const selectDashboard = (dashboardId: number) => setSearchParams({ dashboard: String(dashboardId) }, { replace: true });
 
   // The viewer's time range and refresh: the dashboard's until changed here.
@@ -100,9 +101,9 @@ export default function SiteDashboardPage() {
   const setPanels = (panels: DashboardPanel[]) =>
     setDraft(current => (current ? { ...current, definition: { ...current.definition, panels } } : current));
 
-  const addPanel = (type: DashboardPanelType) => {
+  const addPanel = (spec: PanelTypeSpec) => {
     if (!draft) return;
-    const panel = newPanel(type, draft.definition.panels);
+    const panel = newPanel(spec, draft.definition.panels);
     setPanels([...draft.definition.panels, panel]);
     setEditingPanel(panel);
   };
@@ -239,10 +240,12 @@ export default function SiteDashboardPage() {
                       </Button>
                     </DropdownMenuTrigger>
                     <DropdownMenuContent align="end" className="w-72">
-                      {PANEL_TYPES.map(type => (
-                        <DropdownMenuItem key={type} onSelect={() => addPanel(type)} className="flex-col items-start gap-0.5">
-                          <span className="font-medium">{PANEL_TYPE_LABELS[type]}</span>
-                          <span className="text-xs text-muted-foreground">{PANEL_TYPE_DESCRIPTIONS[type]}</span>
+                      {panelTypes.isLoading && <DropdownMenuItem disabled>Loading panel types…</DropdownMenuItem>}
+                      {panelTypes.isError && <DropdownMenuItem disabled>Could not load the panel types.</DropdownMenuItem>}
+                      {panelTypes.specs.map(spec => (
+                        <DropdownMenuItem key={spec.type} onSelect={() => addPanel(spec)} className="flex-col items-start gap-0.5">
+                          <span className="font-medium">{PANEL_TYPE_LABELS[spec.type]}</span>
+                          <span className="text-xs text-muted-foreground">{PANEL_TYPE_DESCRIPTIONS[spec.type]}</span>
                         </DropdownMenuItem>
                       ))}
                     </DropdownMenuContent>

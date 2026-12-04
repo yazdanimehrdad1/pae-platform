@@ -1,4 +1,5 @@
 import type {
+  PanelTypeSpec,
   SiteDashboardCreateRequest,
   SiteDashboardRankingRequest,
   SiteDashboardOrderRequest,
@@ -10,6 +11,9 @@ import { client, request } from './client';
 // A site's dashboards (the site page): what each shows and where is built in the UI; backend-ot
 // stores them and checks every point, device and site function they name is on the site.
 export const siteDashboardsApi = {
+  /** Every panel type in the order to offer them, with what its targets may be and its limits. */
+  panelTypes: (): Promise<PanelTypeSpec[]> => client.get('/site-dashboards/panel-types'),
+
   /** In their order, each with `problems`: what no longer fits the site (e.g. a deleted point). */
   list: (siteId: string): Promise<SiteDashboardRecord[]> =>
     client.get(`/site-dashboards/site/${siteId}`),

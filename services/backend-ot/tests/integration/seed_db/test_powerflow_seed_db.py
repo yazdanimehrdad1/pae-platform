@@ -7,7 +7,7 @@ resolve; the seeded devices carry the same STANDARDIZED points as API-created on
 their served registers as the link endpoint would (a link changed through the API survives a
 reseed); reseeding adds nothing; --replace deletes the site (only one powerflow seeded) and
 seeds it fresh with only the demo points; the PV inverter gets its PV array config and the site its dev
-location; it seeds three dashboards that fit the site, ranked 1-3 (re-seeding adds none, and
+location; it seeds six dashboards that fit the site, the first five ranked 1-5 (re-seeding adds none, and
 one deleted comes back on the lowest free rank, after the others); and it coexists with the mock-modbus site (devices are matched within their site).
 """
 
@@ -201,12 +201,13 @@ async def dashboards_of(client, site: SiteResponse) -> list[SiteDashboardRespons
 
 
 class TestDashboards:
-    async def test_three_ranked_dashboards_that_fit_the_site(self, client):
+    async def test_six_dashboards_the_first_five_ranked_that_fit_the_site(self, client):
         data = powerflow_seed_data(POWERFLOW_SITE)
         await seed(data)
         dashboards = await dashboards_of(client, await site_named(client, data.sites[0].name))
         assert [(dashboard.name, dashboard.rank, dashboard.position) for dashboard in dashboards] == [
             ("Site Overview", 1, 0), ("BESS Fleet", 2, 1), ("POI & Power Quality", 3, 2),
+            ("Daily Patterns", 4, 3), ("Equipment Status", 5, 4), ("Readings Log", None, 5),
         ]
         assert all(dashboard.problems == [] and dashboard.version == 1 for dashboard in dashboards)
 
@@ -222,9 +223,10 @@ class TestDashboards:
 
         dashboards = await dashboards_of(client, site)
         assert [(dashboard.name, dashboard.rank) for dashboard in dashboards] == [
-            ("BESS Fleet", 1), ("POI & Power Quality", 2), ("Site Overview", 3),
+            ("BESS Fleet", 1), ("POI & Power Quality", 2), ("Daily Patterns", 3), ("Equipment Status", 4),
+            ("Readings Log", None), ("Site Overview", 5),
         ]
-        assert dashboards[2].problems == []
+        assert dashboards[-1].problems == []
 
 
 class TestReplace:

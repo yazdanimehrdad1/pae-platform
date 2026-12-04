@@ -909,6 +909,133 @@
         "title": "AlarmsPanel",
         "type": "object"
       },
+      "BarGaugePanel": {
+        "additionalProperties": false,
+        "description": "Each target's reduced value as a bar between min and max, all on one scale.",
+        "properties": {
+          "decimals": {
+            "anyOf": [
+              {
+                "maximum": 6.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decimals"
+          },
+          "grid": {
+            "$ref": "#/components/schemas/GridPosition"
+          },
+          "id": {
+            "description": "Identifier within the dashboard: lower-case letters, digits, _ and -",
+            "title": "Id",
+            "type": "string"
+          },
+          "max": {
+            "default": 100,
+            "title": "Max",
+            "type": "number"
+          },
+          "min": {
+            "default": 0,
+            "title": "Min",
+            "type": "number"
+          },
+          "orientation": {
+            "default": "horizontal",
+            "enum": [
+              "horizontal",
+              "vertical"
+            ],
+            "title": "Orientation",
+            "type": "string"
+          },
+          "reduce": {
+            "default": "last",
+            "enum": [
+              "last",
+              "min",
+              "max",
+              "avg"
+            ],
+            "title": "Reduce",
+            "type": "string"
+          },
+          "targets": {
+            "items": {
+              "discriminator": {
+                "mapping": {
+                  "load_forecast": "#/components/schemas/LoadForecastTarget",
+                  "point": "#/components/schemas/PointTarget",
+                  "pv_forecast": "#/components/schemas/PvForecastTarget",
+                  "site_function": "#/components/schemas/SiteFunctionTarget"
+                },
+                "propertyName": "kind"
+              },
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/PointTarget"
+                },
+                {
+                  "$ref": "#/components/schemas/SiteFunctionTarget"
+                },
+                {
+                  "$ref": "#/components/schemas/PvForecastTarget"
+                },
+                {
+                  "$ref": "#/components/schemas/LoadForecastTarget"
+                }
+              ]
+            },
+            "maxItems": 12,
+            "minItems": 1,
+            "title": "Targets",
+            "type": "array"
+          },
+          "thresholds": {
+            "items": {
+              "$ref": "#/components/schemas/Threshold"
+            },
+            "maxItems": 5,
+            "title": "Thresholds",
+            "type": "array"
+          },
+          "title": {
+            "default": "",
+            "maxLength": 200,
+            "title": "Title",
+            "type": "string"
+          },
+          "type": {
+            "const": "bar_gauge",
+            "title": "Type",
+            "type": "string"
+          },
+          "unit": {
+            "anyOf": [
+              {
+                "maxLength": 20,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unit"
+          }
+        },
+        "required": [
+          "id",
+          "grid",
+          "type",
+          "targets"
+        ],
+        "title": "BarGaugePanel",
+        "type": "object"
+      },
       "BessRollingRoundTripEfficiencyResult": {
         "description": "One BESS's round trip efficiency at every whole step in the window, each over the last\nlookback_days. The step follows the window: 1 min up to 1 hour, 15 min under a week, else 1 hour.",
         "properties": {
@@ -1396,9 +1523,15 @@
               "discriminator": {
                 "mapping": {
                   "alarms": "#/components/schemas/AlarmsPanel",
+                  "bar_gauge": "#/components/schemas/BarGaugePanel",
+                  "data_freshness": "#/components/schemas/DataFreshnessPanel",
                   "gauge": "#/components/schemas/GaugePanel",
+                  "heatmap": "#/components/schemas/HeatmapPanel",
+                  "histogram": "#/components/schemas/HistogramPanel",
                   "latest_table": "#/components/schemas/LatestTablePanel",
                   "stat": "#/components/schemas/StatPanel",
+                  "state_timeline": "#/components/schemas/StateTimelinePanel",
+                  "table": "#/components/schemas/TablePanel",
                   "text": "#/components/schemas/TextPanel",
                   "timeseries": "#/components/schemas/TimeseriesPanel"
                 },
@@ -1422,6 +1555,24 @@
                 },
                 {
                   "$ref": "#/components/schemas/TextPanel"
+                },
+                {
+                  "$ref": "#/components/schemas/HeatmapPanel"
+                },
+                {
+                  "$ref": "#/components/schemas/BarGaugePanel"
+                },
+                {
+                  "$ref": "#/components/schemas/StateTimelinePanel"
+                },
+                {
+                  "$ref": "#/components/schemas/TablePanel"
+                },
+                {
+                  "$ref": "#/components/schemas/HistogramPanel"
+                },
+                {
+                  "$ref": "#/components/schemas/DataFreshnessPanel"
                 }
               ]
             },
@@ -1477,6 +1628,54 @@
           }
         },
         "title": "DashboardTime",
+        "type": "object"
+      },
+      "DataFreshnessPanel": {
+        "additionalProperties": false,
+        "description": "When each device was last read (its newest measured reading), marked stale after\n`stale_after_seconds`.",
+        "properties": {
+          "device_ids": {
+            "description": "Only these devices; empty for all",
+            "items": {
+              "type": "integer"
+            },
+            "maxItems": 100,
+            "title": "Device Ids",
+            "type": "array"
+          },
+          "grid": {
+            "$ref": "#/components/schemas/GridPosition"
+          },
+          "id": {
+            "description": "Identifier within the dashboard: lower-case letters, digits, _ and -",
+            "title": "Id",
+            "type": "string"
+          },
+          "stale_after_seconds": {
+            "default": 60,
+            "maximum": 86400.0,
+            "minimum": 10.0,
+            "title": "Stale After Seconds",
+            "type": "integer"
+          },
+          "title": {
+            "default": "",
+            "maxLength": 200,
+            "title": "Title",
+            "type": "string"
+          },
+          "type": {
+            "const": "data_freshness",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "grid",
+          "type"
+        ],
+        "title": "DataFreshnessPanel",
         "type": "object"
       },
       "DeviceAlarmStatus": {
@@ -3280,6 +3479,387 @@
         "title": "HealthResponse",
         "type": "object"
       },
+      "HeatmapCell": {
+        "description": "The average of one hour's readings, in the requested time zone.",
+        "properties": {
+          "avg": {
+            "title": "Avg",
+            "type": "number"
+          },
+          "count": {
+            "description": "Readings averaged",
+            "title": "Count",
+            "type": "integer"
+          },
+          "day": {
+            "description": "Local date",
+            "format": "date",
+            "title": "Day",
+            "type": "string"
+          },
+          "hour": {
+            "description": "Local hour of day (0-23)",
+            "maximum": 23.0,
+            "minimum": 0.0,
+            "title": "Hour",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "day",
+          "hour",
+          "avg",
+          "count"
+        ],
+        "title": "HeatmapCell",
+        "type": "object"
+      },
+      "HeatmapPanel": {
+        "additionalProperties": false,
+        "description": "One measured analog point's hourly average, day by hour of day, over the time range (computed\nby backend-ot from every reading, in the site's time zone).",
+        "properties": {
+          "color_max": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Value drawn in the darkest colour; null: the highest average",
+            "title": "Color Max"
+          },
+          "color_min": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Value drawn in the lightest colour; null: the lowest average",
+            "title": "Color Min"
+          },
+          "decimals": {
+            "anyOf": [
+              {
+                "maximum": 6.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decimals"
+          },
+          "grid": {
+            "$ref": "#/components/schemas/GridPosition"
+          },
+          "id": {
+            "description": "Identifier within the dashboard: lower-case letters, digits, _ and -",
+            "title": "Id",
+            "type": "string"
+          },
+          "targets": {
+            "items": {
+              "$ref": "#/components/schemas/PointTarget"
+            },
+            "maxItems": 1,
+            "minItems": 1,
+            "title": "Targets",
+            "type": "array"
+          },
+          "title": {
+            "default": "",
+            "maxLength": 200,
+            "title": "Title",
+            "type": "string"
+          },
+          "type": {
+            "const": "heatmap",
+            "title": "Type",
+            "type": "string"
+          },
+          "unit": {
+            "anyOf": [
+              {
+                "maxLength": 20,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unit"
+          }
+        },
+        "required": [
+          "id",
+          "grid",
+          "type",
+          "targets"
+        ],
+        "title": "HeatmapPanel",
+        "type": "object"
+      },
+      "HeatmapResponse": {
+        "properties": {
+          "cells": {
+            "description": "Hours with readings, oldest first",
+            "items": {
+              "$ref": "#/components/schemas/HeatmapCell"
+            },
+            "title": "Cells",
+            "type": "array"
+          },
+          "end_time": {
+            "format": "date-time",
+            "title": "End Time",
+            "type": "string"
+          },
+          "point_id": {
+            "title": "Point Id",
+            "type": "integer"
+          },
+          "site_id": {
+            "title": "Site Id",
+            "type": "integer"
+          },
+          "start_time": {
+            "format": "date-time",
+            "title": "Start Time",
+            "type": "string"
+          },
+          "tz": {
+            "description": "The time zone days and hours are in",
+            "title": "Tz",
+            "type": "string"
+          }
+        },
+        "required": [
+          "site_id",
+          "point_id",
+          "tz",
+          "start_time",
+          "end_time"
+        ],
+        "title": "HeatmapResponse",
+        "type": "object"
+      },
+      "HistogramPanel": {
+        "additionalProperties": false,
+        "description": "How often each measured analog point's readings fall in each of `bins` equal buckets between\nmin and max (computed by backend-ot from every reading).",
+        "properties": {
+          "bins": {
+            "default": 20,
+            "maximum": 100.0,
+            "minimum": 5.0,
+            "title": "Bins",
+            "type": "integer"
+          },
+          "decimals": {
+            "anyOf": [
+              {
+                "maximum": 6.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decimals"
+          },
+          "grid": {
+            "$ref": "#/components/schemas/GridPosition"
+          },
+          "id": {
+            "description": "Identifier within the dashboard: lower-case letters, digits, _ and -",
+            "title": "Id",
+            "type": "string"
+          },
+          "max": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Upper edge of the last bucket; null: the highest reading",
+            "title": "Max"
+          },
+          "min": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Lower edge of the first bucket; null: the lowest reading",
+            "title": "Min"
+          },
+          "targets": {
+            "items": {
+              "$ref": "#/components/schemas/PointTarget"
+            },
+            "maxItems": 4,
+            "minItems": 1,
+            "title": "Targets",
+            "type": "array"
+          },
+          "title": {
+            "default": "",
+            "maxLength": 200,
+            "title": "Title",
+            "type": "string"
+          },
+          "type": {
+            "const": "histogram",
+            "title": "Type",
+            "type": "string"
+          },
+          "unit": {
+            "anyOf": [
+              {
+                "maxLength": 20,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unit"
+          }
+        },
+        "required": [
+          "id",
+          "grid",
+          "type",
+          "targets"
+        ],
+        "title": "HistogramPanel",
+        "type": "object"
+      },
+      "HistogramPointCounts": {
+        "description": "One point's readings per bucket, plus those outside min..max.",
+        "properties": {
+          "above": {
+            "default": 0,
+            "description": "Readings above max",
+            "title": "Above",
+            "type": "integer"
+          },
+          "below": {
+            "default": 0,
+            "description": "Readings below min",
+            "title": "Below",
+            "type": "integer"
+          },
+          "counts": {
+            "description": "Readings per bucket, lowest bucket first",
+            "items": {
+              "type": "integer"
+            },
+            "title": "Counts",
+            "type": "array"
+          },
+          "point_id": {
+            "title": "Point Id",
+            "type": "integer"
+          },
+          "total": {
+            "description": "All readings in the window",
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "point_id",
+          "counts",
+          "total"
+        ],
+        "title": "HistogramPointCounts",
+        "type": "object"
+      },
+      "HistogramResponse": {
+        "properties": {
+          "bin_width": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bin Width"
+          },
+          "bins": {
+            "title": "Bins",
+            "type": "integer"
+          },
+          "end_time": {
+            "format": "date-time",
+            "title": "End Time",
+            "type": "string"
+          },
+          "max": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Upper edge of the last bucket; null when there are no readings",
+            "title": "Max"
+          },
+          "min": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Lower edge of the first bucket; null when there are no readings",
+            "title": "Min"
+          },
+          "points": {
+            "items": {
+              "$ref": "#/components/schemas/HistogramPointCounts"
+            },
+            "title": "Points",
+            "type": "array"
+          },
+          "site_id": {
+            "title": "Site Id",
+            "type": "integer"
+          },
+          "start_time": {
+            "format": "date-time",
+            "title": "Start Time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "site_id",
+          "start_time",
+          "end_time",
+          "bins"
+        ],
+        "title": "HistogramResponse",
+        "type": "object"
+      },
       "HourlyCadence": {
         "additionalProperties": false,
         "description": "Every hour, at this minute.",
@@ -4131,6 +4711,139 @@
           "day_of_month"
         ],
         "title": "MonthlyCadence",
+        "type": "object"
+      },
+      "PanelNumberSpec": {
+        "description": "A numeric option of a panel type: its bounds (null: unbounded) and default (null: none).",
+        "properties": {
+          "default": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Default"
+          },
+          "integer": {
+            "title": "Integer",
+            "type": "boolean"
+          },
+          "maximum": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Maximum"
+          },
+          "minimum": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Minimum"
+          }
+        },
+        "required": [
+          "integer"
+        ],
+        "title": "PanelNumberSpec",
+        "type": "object"
+      },
+      "PanelTargetsSpec": {
+        "description": "What a panel type's targets may be, and how many it takes.",
+        "properties": {
+          "accepts": {
+            "enum": [
+              "series",
+              "point",
+              "measured_point",
+              "status_point"
+            ],
+            "title": "Accepts",
+            "type": "string"
+          },
+          "max_items": {
+            "title": "Max Items",
+            "type": "integer"
+          },
+          "min_items": {
+            "title": "Min Items",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "accepts",
+          "min_items",
+          "max_items"
+        ],
+        "title": "PanelTargetsSpec",
+        "type": "object"
+      },
+      "PanelTypeSpec": {
+        "description": "One panel type, read from its panel model: what the UI may offer and backend-ot accepts.",
+        "properties": {
+          "max_items": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "description": "Most items of its other list options, by option (thresholds, device_ids)",
+            "title": "Max Items",
+            "type": "object"
+          },
+          "numbers": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/PanelNumberSpec"
+            },
+            "description": "Its numeric options, by option",
+            "title": "Numbers",
+            "type": "object"
+          },
+          "targets": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PanelTargetsSpec"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "null: the panel takes no targets"
+          },
+          "type": {
+            "enum": [
+              "timeseries",
+              "stat",
+              "gauge",
+              "latest_table",
+              "alarms",
+              "text",
+              "heatmap",
+              "bar_gauge",
+              "state_timeline",
+              "table",
+              "histogram",
+              "data_freshness"
+            ],
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "targets"
+        ],
+        "title": "PanelTypeSpec",
         "type": "object"
       },
       "PoiPowerResult": {
@@ -8476,6 +9189,108 @@
         "title": "StatPanel",
         "type": "object"
       },
+      "StateTimelinePanel": {
+        "additionalProperties": false,
+        "description": "Status points (enum, bool, or one bit of a bitfield) as coloured bands of their named states\nover the time range, one lane per target.",
+        "properties": {
+          "grid": {
+            "$ref": "#/components/schemas/GridPosition"
+          },
+          "id": {
+            "description": "Identifier within the dashboard: lower-case letters, digits, _ and -",
+            "title": "Id",
+            "type": "string"
+          },
+          "show_legend": {
+            "default": true,
+            "title": "Show Legend",
+            "type": "boolean"
+          },
+          "targets": {
+            "items": {
+              "$ref": "#/components/schemas/PointTarget"
+            },
+            "maxItems": 12,
+            "minItems": 1,
+            "title": "Targets",
+            "type": "array"
+          },
+          "title": {
+            "default": "",
+            "maxLength": 200,
+            "title": "Title",
+            "type": "string"
+          },
+          "type": {
+            "const": "state_timeline",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "grid",
+          "type",
+          "targets"
+        ],
+        "title": "StateTimelinePanel",
+        "type": "object"
+      },
+      "TablePanel": {
+        "additionalProperties": false,
+        "description": "Every reading of its points over the time range, one row per time and one column per point\n(the newest `max_rows` per point), with a CSV download.",
+        "properties": {
+          "grid": {
+            "$ref": "#/components/schemas/GridPosition"
+          },
+          "id": {
+            "description": "Identifier within the dashboard: lower-case letters, digits, _ and -",
+            "title": "Id",
+            "type": "string"
+          },
+          "max_rows": {
+            "default": 10000,
+            "description": "Most readings per point, the newest",
+            "maximum": 10000.0,
+            "minimum": 10.0,
+            "title": "Max Rows",
+            "type": "integer"
+          },
+          "newest_first": {
+            "default": true,
+            "title": "Newest First",
+            "type": "boolean"
+          },
+          "targets": {
+            "items": {
+              "$ref": "#/components/schemas/PointTarget"
+            },
+            "maxItems": 12,
+            "minItems": 1,
+            "title": "Targets",
+            "type": "array"
+          },
+          "title": {
+            "default": "",
+            "maxLength": 200,
+            "title": "Title",
+            "type": "string"
+          },
+          "type": {
+            "const": "table",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "grid",
+          "type",
+          "targets"
+        ],
+        "title": "TablePanel",
+        "type": "object"
+      },
       "TextBlock": {
         "additionalProperties": false,
         "description": "A paragraph with variables filled in: the site's ({site_name}, {window_start}, ...), and any\ndevice's or point's on the site ({device:12.name}, {point:34.max}). See reports/text_variables.py.",
@@ -10276,6 +11091,336 @@
         "summary": "Db Health",
         "tags": [
           "health"
+        ]
+      }
+    },
+    "/api/device-point-readings/heatmap/site/{site_id}": {
+      "get": {
+        "description": "The average of every reading in each local hour of the window (hours without readings are\nleft out), computed from all stored readings, not plot values. A point not on the site is 404;\na status point (enum, bitfield, bool) or a point computed on read is 400.",
+        "operationId": "get_heatmap_readings_api_device_point_readings_heatmap_site__site_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "site_id",
+            "required": true,
+            "schema": {
+              "title": "Site Id",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "A measured (stored, non-status) point of the site",
+            "in": "query",
+            "name": "point_id",
+            "required": true,
+            "schema": {
+              "description": "A measured (stored, non-status) point of the site",
+              "title": "Point Id",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Start time in ISO format. Must carry a UTC offset unless tz is supplied. Cannot be combined with time_range.",
+            "in": "query",
+            "name": "start_time",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Start time in ISO format. Must carry a UTC offset unless tz is supplied. Cannot be combined with time_range.",
+              "title": "Start Time"
+            }
+          },
+          {
+            "description": "End time in ISO format. Must carry a UTC offset unless tz is supplied. Cannot be combined with time_range.",
+            "in": "query",
+            "name": "end_time",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "End time in ISO format. Must carry a UTC offset unless tz is supplied. Cannot be combined with time_range.",
+              "title": "End Time"
+            }
+          },
+          {
+            "description": "Relative time window ending now: 1H, 6H, 12H, 1D, 2D, 3D, 1W, 1M, 3M. Cannot be combined with start_time/end_time.",
+            "in": "query",
+            "name": "time_range",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "1H",
+                    "6H",
+                    "12H",
+                    "1D",
+                    "2D",
+                    "3D",
+                    "1W",
+                    "1M",
+                    "3M"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Relative time window ending now: 1H, 6H, 12H, 1D, 2D, 3D, 1W, 1M, 3M. Cannot be combined with start_time/end_time.",
+              "title": "Time Range"
+            }
+          },
+          {
+            "description": "IANA time zone the days and hours are in; default: the site's",
+            "in": "query",
+            "name": "tz",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "IANA time zone the days and hours are in; default: the site's",
+              "title": "Tz"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HeatmapResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Hourly averages of a measured point, by local day and hour",
+        "tags": [
+          "device-point-readings",
+          "device-point-readings"
+        ]
+      }
+    },
+    "/api/device-point-readings/histogram/site/{site_id}": {
+      "get": {
+        "description": "Each point's readings in the window counted per bucket (all points share the buckets),\nfrom all stored readings, not plot values; readings outside min..max are counted as below or\nabove. A point not on the site is 404; a status point or one computed on read is 400.",
+        "operationId": "get_histogram_readings_api_device_point_readings_histogram_site__site_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "site_id",
+            "required": true,
+            "schema": {
+              "title": "Site Id",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Comma-separated measured points of the site (1 to 4)",
+            "in": "query",
+            "name": "point_ids",
+            "required": true,
+            "schema": {
+              "description": "Comma-separated measured points of the site (1 to 4)",
+              "title": "Point Ids",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Start time in ISO format. Must carry a UTC offset unless tz is supplied. Cannot be combined with time_range.",
+            "in": "query",
+            "name": "start_time",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Start time in ISO format. Must carry a UTC offset unless tz is supplied. Cannot be combined with time_range.",
+              "title": "Start Time"
+            }
+          },
+          {
+            "description": "End time in ISO format. Must carry a UTC offset unless tz is supplied. Cannot be combined with time_range.",
+            "in": "query",
+            "name": "end_time",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "End time in ISO format. Must carry a UTC offset unless tz is supplied. Cannot be combined with time_range.",
+              "title": "End Time"
+            }
+          },
+          {
+            "description": "Relative time window ending now: 1H, 6H, 12H, 1D, 2D, 3D, 1W, 1M, 3M. Cannot be combined with start_time/end_time.",
+            "in": "query",
+            "name": "time_range",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "1H",
+                    "6H",
+                    "12H",
+                    "1D",
+                    "2D",
+                    "3D",
+                    "1W",
+                    "1M",
+                    "3M"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Relative time window ending now: 1H, 6H, 12H, 1D, 2D, 3D, 1W, 1M, 3M. Cannot be combined with start_time/end_time.",
+              "title": "Time Range"
+            }
+          },
+          {
+            "description": "Number of equal buckets",
+            "in": "query",
+            "name": "bins",
+            "required": false,
+            "schema": {
+              "default": 20,
+              "description": "Number of equal buckets",
+              "maximum": 100,
+              "minimum": 5,
+              "title": "Bins",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Lower edge of the first bucket; default: the lowest reading",
+            "in": "query",
+            "name": "min",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Lower edge of the first bucket; default: the lowest reading",
+              "title": "Min"
+            }
+          },
+          {
+            "description": "Upper edge of the last bucket; default: the highest reading",
+            "in": "query",
+            "name": "max",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Upper edge of the last bucket; default: the highest reading",
+              "title": "Max"
+            }
+          },
+          {
+            "description": "IANA timezone, e.g. 'America/Los_Angeles', or a US shorthand such as 'PT'/'PDT'. Interprets naive start_time/end_time and renders response timestamps in this zone. An explicit offset on a timestamp takes precedence over this.",
+            "in": "query",
+            "name": "tz",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "IANA timezone, e.g. 'America/Los_Angeles', or a US shorthand such as 'PT'/'PDT'. Interprets naive start_time/end_time and renders response timestamps in this zone. An explicit offset on a timestamp takes precedence over this.",
+              "title": "Tz"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HistogramResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "How measured points' readings spread over equal buckets",
+        "tags": [
+          "device-point-readings",
+          "device-point-readings"
         ]
       }
     },
@@ -13573,6 +14718,33 @@
         "tags": [
           "reports",
           "reports"
+        ]
+      }
+    },
+    "/api/site-dashboards/panel-types": {
+      "get": {
+        "description": "Each panel type in the order to offer them: what its targets may be (any series, points,\nmeasured points or status points) and how many, the most items of its other lists, and the\nbounds and defaults of its numeric options. Read from the panel models a save is checked\nagainst, so the UI offers only what is accepted.",
+        "operationId": "list_panel_types_api_site_dashboards_panel_types_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/PanelTypeSpec"
+                  },
+                  "title": "Response List Panel Types Api Site Dashboards Panel Types Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "The panel types a dashboard may hold, with their limits",
+        "tags": [
+          "site-dashboards",
+          "site-dashboards"
         ]
       }
     },

@@ -329,6 +329,50 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/device-point-readings/heatmap/site/{site_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Hourly averages of a measured point, by local day and hour
+         * @description The average of every reading in each local hour of the window (hours without readings are
+         *     left out), computed from all stored readings, not plot values. A point not on the site is 404;
+         *     a status point (enum, bitfield, bool) or a point computed on read is 400.
+         */
+        get: operations["get_heatmap_readings_api_device_point_readings_heatmap_site__site_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/device-point-readings/histogram/site/{site_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * How measured points' readings spread over equal buckets
+         * @description Each point's readings in the window counted per bucket (all points share the buckets),
+         *     from all stored readings, not plot values; readings outside min..max are counted as below or
+         *     above. A point not on the site is 404; a status point or one computed on read is 400.
+         */
+        get: operations["get_histogram_readings_api_device_point_readings_histogram_site__site_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/device-point-readings/site/{site_id}/device/{device_id}/latest": {
         parameters: {
             query?: never;
@@ -1194,6 +1238,29 @@ export interface paths {
          * @description Returns the template as it was. Its generated reports stay, with template_id null.
          */
         delete: operations["delete_template_api_reports_site__site_id__templates__template_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/site-dashboards/panel-types": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The panel types a dashboard may hold, with their limits
+         * @description Each panel type in the order to offer them: what its targets may be (any series, points,
+         *     measured points or status points) and how many, the most items of its other lists, and the
+         *     bounds and defaults of its numeric options. Read from the panel models a save is checked
+         *     against, so the UI offers only what is accepted.
+         */
+        get: operations["list_panel_types_api_site_dashboards_panel_types_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -2123,6 +2190,58 @@ export interface components {
             type: "alarms";
         };
         /**
+         * BarGaugePanel
+         * @description Each target's reduced value as a bar between min and max, all on one scale.
+         */
+        BarGaugePanel: {
+            /** Decimals */
+            decimals?: number | null;
+            grid: components["schemas"]["GridPosition"];
+            /**
+             * Id
+             * @description Identifier within the dashboard: lower-case letters, digits, _ and -
+             */
+            id: string;
+            /**
+             * Max
+             * @default 100
+             */
+            max: number;
+            /**
+             * Min
+             * @default 0
+             */
+            min: number;
+            /**
+             * Orientation
+             * @default horizontal
+             * @enum {string}
+             */
+            orientation: "horizontal" | "vertical";
+            /**
+             * Reduce
+             * @default last
+             * @enum {string}
+             */
+            reduce: "last" | "min" | "max" | "avg";
+            /** Targets */
+            targets: (components["schemas"]["PointTarget"] | components["schemas"]["SiteFunctionTarget"] | components["schemas"]["PvForecastTarget"] | components["schemas"]["LoadForecastTarget"])[];
+            /** Thresholds */
+            thresholds?: components["schemas"]["Threshold"][];
+            /**
+             * Title
+             * @default
+             */
+            title: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "bar_gauge";
+            /** Unit */
+            unit?: string | null;
+        };
+        /**
          * BessRollingRoundTripEfficiencyResult
          * @description One BESS's round trip efficiency at every whole step in the window, each over the last
          *     lookback_days. The step follows the window: 1 min up to 1 hour, 15 min under a week, else 1 hour.
@@ -2416,7 +2535,7 @@ export interface components {
          */
         DashboardDefinition: {
             /** Panels */
-            panels?: (components["schemas"]["TimeseriesPanel"] | components["schemas"]["StatPanel"] | components["schemas"]["GaugePanel"] | components["schemas"]["LatestTablePanel"] | components["schemas"]["AlarmsPanel"] | components["schemas"]["TextPanel"])[];
+            panels?: (components["schemas"]["TimeseriesPanel"] | components["schemas"]["StatPanel"] | components["schemas"]["GaugePanel"] | components["schemas"]["LatestTablePanel"] | components["schemas"]["AlarmsPanel"] | components["schemas"]["TextPanel"] | components["schemas"]["HeatmapPanel"] | components["schemas"]["BarGaugePanel"] | components["schemas"]["StateTimelinePanel"] | components["schemas"]["TablePanel"] | components["schemas"]["HistogramPanel"] | components["schemas"]["DataFreshnessPanel"])[];
             /**
              * Schema Version
              * @default 1
@@ -2443,6 +2562,39 @@ export interface components {
              * @enum {integer}
              */
             refresh_seconds: 0 | 10 | 30 | 60 | 300 | 900;
+        };
+        /**
+         * DataFreshnessPanel
+         * @description When each device was last read (its newest measured reading), marked stale after
+         *     `stale_after_seconds`.
+         */
+        DataFreshnessPanel: {
+            /**
+             * Device Ids
+             * @description Only these devices; empty for all
+             */
+            device_ids?: number[];
+            grid: components["schemas"]["GridPosition"];
+            /**
+             * Id
+             * @description Identifier within the dashboard: lower-case letters, digits, _ and -
+             */
+            id: string;
+            /**
+             * Stale After Seconds
+             * @default 60
+             */
+            stale_after_seconds: number;
+            /**
+             * Title
+             * @default
+             */
+            title: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "data_freshness";
         };
         /**
          * DeviceAlarmStatus
@@ -3260,6 +3412,201 @@ export interface components {
             port: number;
         };
         /**
+         * HeatmapCell
+         * @description The average of one hour's readings, in the requested time zone.
+         */
+        HeatmapCell: {
+            /** Avg */
+            avg: number;
+            /**
+             * Count
+             * @description Readings averaged
+             */
+            count: number;
+            /**
+             * Day
+             * Format: date
+             * @description Local date
+             */
+            day: string;
+            /**
+             * Hour
+             * @description Local hour of day (0-23)
+             */
+            hour: number;
+        };
+        /**
+         * HeatmapPanel
+         * @description One measured analog point's hourly average, day by hour of day, over the time range (computed
+         *     by backend-ot from every reading, in the site's time zone).
+         */
+        HeatmapPanel: {
+            /**
+             * Color Max
+             * @description Value drawn in the darkest colour; null: the highest average
+             */
+            color_max?: number | null;
+            /**
+             * Color Min
+             * @description Value drawn in the lightest colour; null: the lowest average
+             */
+            color_min?: number | null;
+            /** Decimals */
+            decimals?: number | null;
+            grid: components["schemas"]["GridPosition"];
+            /**
+             * Id
+             * @description Identifier within the dashboard: lower-case letters, digits, _ and -
+             */
+            id: string;
+            /** Targets */
+            targets: components["schemas"]["PointTarget"][];
+            /**
+             * Title
+             * @default
+             */
+            title: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "heatmap";
+            /** Unit */
+            unit?: string | null;
+        };
+        /** HeatmapResponse */
+        HeatmapResponse: {
+            /**
+             * Cells
+             * @description Hours with readings, oldest first
+             */
+            cells?: components["schemas"]["HeatmapCell"][];
+            /**
+             * End Time
+             * Format: date-time
+             */
+            end_time: string;
+            /** Point Id */
+            point_id: number;
+            /** Site Id */
+            site_id: number;
+            /**
+             * Start Time
+             * Format: date-time
+             */
+            start_time: string;
+            /**
+             * Tz
+             * @description The time zone days and hours are in
+             */
+            tz: string;
+        };
+        /**
+         * HistogramPanel
+         * @description How often each measured analog point's readings fall in each of `bins` equal buckets between
+         *     min and max (computed by backend-ot from every reading).
+         */
+        HistogramPanel: {
+            /**
+             * Bins
+             * @default 20
+             */
+            bins: number;
+            /** Decimals */
+            decimals?: number | null;
+            grid: components["schemas"]["GridPosition"];
+            /**
+             * Id
+             * @description Identifier within the dashboard: lower-case letters, digits, _ and -
+             */
+            id: string;
+            /**
+             * Max
+             * @description Upper edge of the last bucket; null: the highest reading
+             */
+            max?: number | null;
+            /**
+             * Min
+             * @description Lower edge of the first bucket; null: the lowest reading
+             */
+            min?: number | null;
+            /** Targets */
+            targets: components["schemas"]["PointTarget"][];
+            /**
+             * Title
+             * @default
+             */
+            title: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "histogram";
+            /** Unit */
+            unit?: string | null;
+        };
+        /**
+         * HistogramPointCounts
+         * @description One point's readings per bucket, plus those outside min..max.
+         */
+        HistogramPointCounts: {
+            /**
+             * Above
+             * @description Readings above max
+             * @default 0
+             */
+            above: number;
+            /**
+             * Below
+             * @description Readings below min
+             * @default 0
+             */
+            below: number;
+            /**
+             * Counts
+             * @description Readings per bucket, lowest bucket first
+             */
+            counts: number[];
+            /** Point Id */
+            point_id: number;
+            /**
+             * Total
+             * @description All readings in the window
+             */
+            total: number;
+        };
+        /** HistogramResponse */
+        HistogramResponse: {
+            /** Bin Width */
+            bin_width?: number | null;
+            /** Bins */
+            bins: number;
+            /**
+             * End Time
+             * Format: date-time
+             */
+            end_time: string;
+            /**
+             * Max
+             * @description Upper edge of the last bucket; null when there are no readings
+             */
+            max?: number | null;
+            /**
+             * Min
+             * @description Lower edge of the first bucket; null when there are no readings
+             */
+            min?: number | null;
+            /** Points */
+            points?: components["schemas"]["HistogramPointCounts"][];
+            /** Site Id */
+            site_id: number;
+            /**
+             * Start Time
+             * Format: date-time
+             */
+            start_time: string;
+        };
+        /**
          * HourlyCadence
          * @description Every hour, at this minute.
          */
@@ -3652,6 +3999,62 @@ export interface components {
              * @description HH:MM on the site's clock (24 h)
              */
             time: string;
+        };
+        /**
+         * PanelNumberSpec
+         * @description A numeric option of a panel type: its bounds (null: unbounded) and default (null: none).
+         */
+        PanelNumberSpec: {
+            /** Default */
+            default?: number | null;
+            /** Integer */
+            integer: boolean;
+            /** Maximum */
+            maximum?: number | null;
+            /** Minimum */
+            minimum?: number | null;
+        };
+        /**
+         * PanelTargetsSpec
+         * @description What a panel type's targets may be, and how many it takes.
+         */
+        PanelTargetsSpec: {
+            /**
+             * Accepts
+             * @enum {string}
+             */
+            accepts: "series" | "point" | "measured_point" | "status_point";
+            /** Max Items */
+            max_items: number;
+            /** Min Items */
+            min_items: number;
+        };
+        /**
+         * PanelTypeSpec
+         * @description One panel type, read from its panel model: what the UI may offer and backend-ot accepts.
+         */
+        PanelTypeSpec: {
+            /**
+             * Max Items
+             * @description Most items of its other list options, by option (thresholds, device_ids)
+             */
+            max_items?: {
+                [key: string]: number;
+            };
+            /**
+             * Numbers
+             * @description Its numeric options, by option
+             */
+            numbers?: {
+                [key: string]: components["schemas"]["PanelNumberSpec"];
+            };
+            /** @description null: the panel takes no targets */
+            targets: components["schemas"]["PanelTargetsSpec"] | null;
+            /**
+             * Type
+             * @enum {string}
+             */
+            type: "timeseries" | "stat" | "gauge" | "latest_table" | "alarms" | "text" | "heatmap" | "bar_gauge" | "state_timeline" | "table" | "histogram" | "data_freshness";
         };
         /** PoiPowerResult */
         PoiPowerResult: {
@@ -5567,6 +5970,72 @@ export interface components {
             unit?: string | null;
         };
         /**
+         * StateTimelinePanel
+         * @description Status points (enum, bool, or one bit of a bitfield) as coloured bands of their named states
+         *     over the time range, one lane per target.
+         */
+        StateTimelinePanel: {
+            grid: components["schemas"]["GridPosition"];
+            /**
+             * Id
+             * @description Identifier within the dashboard: lower-case letters, digits, _ and -
+             */
+            id: string;
+            /**
+             * Show Legend
+             * @default true
+             */
+            show_legend: boolean;
+            /** Targets */
+            targets: components["schemas"]["PointTarget"][];
+            /**
+             * Title
+             * @default
+             */
+            title: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "state_timeline";
+        };
+        /**
+         * TablePanel
+         * @description Every reading of its points over the time range, one row per time and one column per point
+         *     (the newest `max_rows` per point), with a CSV download.
+         */
+        TablePanel: {
+            grid: components["schemas"]["GridPosition"];
+            /**
+             * Id
+             * @description Identifier within the dashboard: lower-case letters, digits, _ and -
+             */
+            id: string;
+            /**
+             * Max Rows
+             * @description Most readings per point, the newest
+             * @default 10000
+             */
+            max_rows: number;
+            /**
+             * Newest First
+             * @default true
+             */
+            newest_first: boolean;
+            /** Targets */
+            targets: components["schemas"]["PointTarget"][];
+            /**
+             * Title
+             * @default
+             */
+            title: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "table";
+        };
+        /**
          * TextBlock
          * @description A paragraph with variables filled in: the site's ({site_name}, {window_start}, ...), and any
          *     device's or point's on the site ({device:12.name}, {point:34.max}). See reports/text_variables.py.
@@ -6524,6 +6993,96 @@ export interface operations {
                     "application/json": {
                         [key: string]: unknown;
                     };
+                };
+            };
+        };
+    };
+    get_heatmap_readings_api_device_point_readings_heatmap_site__site_id__get: {
+        parameters: {
+            query: {
+                /** @description A measured (stored, non-status) point of the site */
+                point_id: number;
+                /** @description Start time in ISO format. Must carry a UTC offset unless tz is supplied. Cannot be combined with time_range. */
+                start_time?: string | null;
+                /** @description End time in ISO format. Must carry a UTC offset unless tz is supplied. Cannot be combined with time_range. */
+                end_time?: string | null;
+                /** @description Relative time window ending now: 1H, 6H, 12H, 1D, 2D, 3D, 1W, 1M, 3M. Cannot be combined with start_time/end_time. */
+                time_range?: ("1H" | "6H" | "12H" | "1D" | "2D" | "3D" | "1W" | "1M" | "3M") | null;
+                /** @description IANA time zone the days and hours are in; default: the site's */
+                tz?: string | null;
+            };
+            header?: never;
+            path: {
+                site_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HeatmapResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_histogram_readings_api_device_point_readings_histogram_site__site_id__get: {
+        parameters: {
+            query: {
+                /** @description Comma-separated measured points of the site (1 to 4) */
+                point_ids: string;
+                /** @description Start time in ISO format. Must carry a UTC offset unless tz is supplied. Cannot be combined with time_range. */
+                start_time?: string | null;
+                /** @description End time in ISO format. Must carry a UTC offset unless tz is supplied. Cannot be combined with time_range. */
+                end_time?: string | null;
+                /** @description Relative time window ending now: 1H, 6H, 12H, 1D, 2D, 3D, 1W, 1M, 3M. Cannot be combined with start_time/end_time. */
+                time_range?: ("1H" | "6H" | "12H" | "1D" | "2D" | "3D" | "1W" | "1M" | "3M") | null;
+                /** @description Number of equal buckets */
+                bins?: number;
+                /** @description Lower edge of the first bucket; default: the lowest reading */
+                min?: number | null;
+                /** @description Upper edge of the last bucket; default: the highest reading */
+                max?: number | null;
+                /** @description IANA timezone, e.g. 'America/Los_Angeles', or a US shorthand such as 'PT'/'PDT'. Interprets naive start_time/end_time and renders response timestamps in this zone. An explicit offset on a timestamp takes precedence over this. */
+                tz?: string | null;
+            };
+            header?: never;
+            path: {
+                site_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HistogramResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
@@ -8395,6 +8954,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_panel_types_api_site_dashboards_panel_types_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PanelTypeSpec"][];
                 };
             };
         };

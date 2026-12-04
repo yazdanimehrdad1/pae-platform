@@ -28,3 +28,14 @@ export type PvForecastTarget = Schemas['PvForecastTarget'];
 export type LoadForecastTarget = Schemas['LoadForecastTarget'];
 export type PanelReduce = NonNullable<StatPanel['reduce']>;
 export type RefreshSeconds = NonNullable<DashboardTime['refresh_seconds']>;
+export type HeatmapPanel = Schemas['HeatmapPanel'];
+export type BarGaugePanel = Schemas['BarGaugePanel'];
+export type StateTimelinePanel = Schemas['StateTimelinePanel'];
+export type TablePanel = Schemas['TablePanel'];
+export type HistogramPanel = Schemas['HistogramPanel'];
+export type DataFreshnessPanel = Schemas['DataFreshnessPanel'];
+// What each panel type takes and its limits (GET /site-dashboards/panel-types), read by backend-ot
+// from the panel models a save is checked against.
+export type PanelTypeSpec = Schemas['PanelTypeSpec'];
+export type PanelNumberSpec = Schemas['PanelNumberSpec'];
+export type TargetRule = Schemas['PanelTargetsSpec']['accepts'];

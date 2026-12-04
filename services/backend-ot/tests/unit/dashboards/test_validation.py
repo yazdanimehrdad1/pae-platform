@@ -11,15 +11,21 @@ site's deleted devices and points when those are given, else by its id. Forecast
 from dashboards.validation import definition_problems
 from schemas.dashboards import (
     AlarmsPanel,
+    BarGaugePanel,
     DashboardDefinition,
+    DataFreshnessPanel,
     GaugePanel,
     GridPosition,
+    HeatmapPanel,
+    HistogramPanel,
     LatestTablePanel,
     LoadForecastTarget,
     PointTarget,
     PvForecastTarget,
     SiteFunctionTarget,
+    StateTimelinePanel,
     StatPanel,
+    TablePanel,
     TextPanel,
     TimeseriesPanel,
 )
@@ -192,3 +198,73 @@ class TestDeletedPointsAndDevices:
     def test_a_deleted_point_never_fits(self):
         definition = dashboard(StatPanel(type="stat", id="hz", grid=GRID, targets=[point(15)]))
         assert definition_problems(definition, site_context(), self.all_devices()) != []
+
+
+class TestNewPanelTypes:
+    """Heatmap and histogram aggregate stored magnitudes; a state timeline shows states."""
+
+    ENUM = make_point(14, 1, "inverter_state").model_copy(update={"data_type": "enum16"})
+    STATUS16 = make_point(18, 1, "status16").model_copy(update={"data_type": "status_word16"})
+    BOOL = make_point(15, 1, "breaker_closed").model_copy(update={"data_type": "bool"})
+    COMPUTED = make_point(16, 1, "net_power").model_copy(update={"category": "VIRTUAL"})
+    PROFILE_OWNED = make_point(17, 1, "fleet_soc").model_copy(
+        update={"category": "VIRTUAL", "profile_point_key": "fleet_soc"}
+    )
+
+    def context(self):
+        return site_context(
+            points=[POWER, SOC, self.STATUS16, self.ENUM, self.BOOL, self.COMPUTED, self.PROFILE_OWNED]
+        )
+
+    def test_every_new_panel_type_fits(self):
+        definition = dashboard(
+            HeatmapPanel(type="heatmap", id="heat", grid=GRID, targets=[point(POWER.id)]),
+            HistogramPanel(
+                type="histogram", id="hist", grid=GRID, targets=[point(POWER.id), point(self.PROFILE_OWNED.id)]
+            ),
+            BarGaugePanel(type="bar_gauge", id="bars", grid=GRID, targets=[point(SOC.id), function("site-poi-power")]),
+            StateTimelinePanel(
+                type="state_timeline",
+                id="states",
+                grid=GRID,
+                targets=[point(self.ENUM.id), point(self.BOOL.id), point(self.STATUS16.id, bit=2)],
+            ),
+            TablePanel(type="table", id="readings", grid=GRID, targets=[point(POWER.id), point(self.ENUM.id)]),
+            DataFreshnessPanel(type="data_freshness", id="fresh", grid=GRID, device_ids=[1, 2]),
+        )
+        assert definition_problems(definition, self.context()) == []
+
+    def test_heatmap_and_histogram_need_a_stored_magnitude(self):
+        definition = dashboard(
+            HeatmapPanel(type="heatmap", id="heat", grid=GRID, targets=[point(self.ENUM.id)]),
+            HistogramPanel(
+                type="histogram",
+                id="hist",
+                grid=GRID,
+                targets=[point(self.COMPUTED.id), point(self.STATUS16.id, bit=1), point(999)],
+            ),
+        )
+        assert definition_problems(definition, self.context()) == [
+            'heat: point "inverter_state" is a status point (enum16): pick a measured value',
+            'hist: point "net_power" is computed on read, not stored: pick a measured point',
+            'hist: point "status16": a bit has no magnitude, remove bit',
+            "hist: point 999 is not on this site",
+        ]
+
+    def test_state_timeline_needs_a_status(self):
+        definition = dashboard(
+            StateTimelinePanel(
+                type="state_timeline",
+                id="states",
+                grid=GRID,
+                targets=[point(POWER.id), point(self.STATUS16.id)],
+            ),
+        )
+        assert definition_problems(definition, self.context()) == [
+            'states: point "active_power" (uint16) is a measured value, not a status: pick a status point',
+            'states: point "status16" (status_word16) is a set of bits: pick one bit',
+        ]
+
+    def test_data_freshness_devices_on_the_site(self):
+        definition = dashboard(DataFreshnessPanel(type="data_freshness", id="fresh", grid=GRID, device_ids=[1, 77]))
+        assert definition_problems(definition, self.context()) == ["fresh: device 77 is not on this site"]

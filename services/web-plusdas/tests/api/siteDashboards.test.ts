@@ -59,4 +59,10 @@ describe('siteDashboardsApi', () => {
     await expect(siteDashboardsApi.update('1001', 4, { version: 3, name: 'Main' }))
       .rejects.toMatchObject({ status: 409, detail: { current_version: 4 } });
   });
+
+  it('reads the panel types', async () => {
+    const fetchMock = stubFetch(200, []);
+    await siteDashboardsApi.panelTypes();
+    expect(call(fetchMock)).toMatchObject({ url: '/api/site-dashboards/panel-types', method: 'GET' });
+  });
 });

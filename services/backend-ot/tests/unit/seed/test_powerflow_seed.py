@@ -18,6 +18,7 @@ committed contracts are read as static fixtures (no DB/network).
 """
 
 import math
+from typing import get_args
 
 import pytest
 from seed_db.powerflow_seed import (
@@ -44,7 +45,7 @@ from helpers.device_points.address_overlap import NativePointRange, validate_no_
 from helpers.device_points.device_standardized_points import generate_standardized_points
 from schemas.api_models import SiteSld
 from schemas.api_models.types import register_size
-from schemas.dashboards import SiteFunctionTarget, TextPanel
+from schemas.dashboards import PanelType, SiteFunctionTarget, TextPanel
 from schemas.tests_models import (
     PowerflowRegister,
     PowerflowRegistersContract,
@@ -396,11 +397,16 @@ class TestDashboards:
     """The prebuilt dashboards name only points the seed creates, devices of the site and series
     functions its profile offers, so they fit the site (the seeder refuses one that doesn't)."""
 
-    def test_three_dashboards_on_the_site(self, seed: SeedData, dashboards: list[SeedDashboard]) -> None:
+    def test_six_dashboards_on_the_site(self, seed: SeedData, dashboards: list[SeedDashboard]) -> None:
         assert [dashboard.dashboard.name for dashboard in dashboards] == [
-            "Site Overview", "BESS Fleet", "POI & Power Quality",
+            "Site Overview", "BESS Fleet", "POI & Power Quality", "Daily Patterns", "Equipment Status",
+            "Readings Log",
         ]
         assert {dashboard.site_name for dashboard in dashboards} == {seed.sites[0].name}
+
+    def test_together_they_show_every_panel_type(self, dashboards: list[SeedDashboard]) -> None:
+        used = {panel.type for dashboard in dashboards for panel in dashboard.dashboard.definition.panels}
+        assert used == set(get_args(PanelType))
 
     def test_site_functions_are_series_the_profile_offers(self, dashboards: list[SeedDashboard]) -> None:
         profile = SITE_PROFILES_BY_KEY[PROFILE_BY_SITE[SITE]]

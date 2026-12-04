@@ -11,19 +11,28 @@ when the caller passes it; without it, or after a permanent delete, only its id 
 
 from dataclasses import dataclass
 
+from helpers.reads.aggregate_readings import aggregate_problem
+from helpers.sampling.plot_values import is_discrete
 from schemas.api_models import DevicePointResponse, DeviceWithPoints
 from schemas.dashboards import (
     AlarmsPanel,
+    BarGaugePanel,
     DashboardDefinition,
     DashboardPanel,
     DashboardTarget,
+    DataFreshnessPanel,
     GaugePanel,
+    HeatmapPanel,
+    HistogramPanel,
     LatestTablePanel,
     LoadForecastTarget,
     PointTarget,
     PvForecastTarget,
     SiteFunctionTarget,
+    StateTimelinePanel,
     StatPanel,
+    TablePanel,
+    TargetRule,
     TextPanel,
     TimeseriesPanel,
 )
@@ -85,11 +94,18 @@ def _panel_problems(panel: DashboardPanel, site: _Site) -> list[str]:
             TimeseriesPanel(targets=targets)
             | StatPanel(targets=targets)
             | GaugePanel(targets=targets)
+            | BarGaugePanel(targets=targets)
+            | LatestTablePanel(targets=targets)
+            | TablePanel(targets=targets)
+            | HeatmapPanel(targets=targets)
+            | HistogramPanel(targets=targets)
+            | StateTimelinePanel(targets=targets)
         ):
-            return [problem for target in targets for problem in _target_problems(target, site)]
-        case LatestTablePanel(targets=targets):
-            return [problem for target in targets for problem in _point_problems(target, site)]
-        case AlarmsPanel(device_ids=device_ids):
+            rule = type(panel).target_rule
+            if rule is None:
+                return [f"panel type {panel.type} has targets but no target rule"]
+            return [problem for target in targets for problem in _rule_problems(rule, target, site)]
+        case AlarmsPanel(device_ids=device_ids) | DataFreshnessPanel(device_ids=device_ids):
             return [
                 site.missing_device(device_id)
                 for device_id in device_ids
@@ -98,6 +114,21 @@ def _panel_problems(panel: DashboardPanel, site: _Site) -> list[str]:
         case TextPanel():
             return []
     return [f"unknown panel type {panel!r}"]
+
+
+def _rule_problems(rule: TargetRule, target: DashboardTarget, site: _Site) -> list[str]:
+    """Why the target doesn't fit its panel's target rule (the panel model's `target_rule`)."""
+    if rule == "series":
+        return _target_problems(target, site)
+    if not isinstance(target, PointTarget):
+        return [f"a {target.kind} target is not a point: pick a point"]
+    match rule:
+        case "point":
+            return _point_problems(target, site)
+        case "measured_point":
+            return _measured_point_problems(target, site)
+        case "status_point":
+            return _status_point_problems(target, site)
 
 
 def _target_problems(target: DashboardTarget, site: _Site) -> list[str]:
@@ -124,6 +155,33 @@ def _point_problems(target: PointTarget, site: _Site) -> list[str]:
     point, _device = found
     if target.bit is not None and not point.data_type.startswith(BIT_DATA_TYPE_PREFIXES):
         return [f'point "{point.name}" ({point.data_type}) has no bits: remove bit']
+    return []
+
+
+def _measured_point_problems(target: PointTarget, site: _Site) -> list[str]:
+    """A heatmap or histogram aggregates the point's stored readings: a measured value, whole."""
+    problems = _point_problems(target, site)
+    found = site.context.find_point(target.point_id)
+    if problems or found is None:
+        return problems
+    point, _device = found
+    if target.bit is not None:
+        return [f'point "{point.name}": a bit has no magnitude, remove bit']
+    problem = aggregate_problem(point)
+    return [problem] if problem is not None else []
+
+
+def _status_point_problems(target: PointTarget, site: _Site) -> list[str]:
+    """A state timeline shows states: an enum or bool point, or one bit of a bitfield."""
+    problems = _point_problems(target, site)
+    found = site.context.find_point(target.point_id)
+    if problems or found is None:
+        return problems
+    point, _device = found
+    if point.data_type.startswith(BIT_DATA_TYPE_PREFIXES) and target.bit is None:
+        return [f'point "{point.name}" ({point.data_type}) is a set of bits: pick one bit']
+    if not is_discrete(point.data_type):
+        return [f'point "{point.name}" ({point.data_type}) is a measured value, not a status: pick a status point']
     return []
 
 

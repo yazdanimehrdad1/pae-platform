@@ -5,7 +5,7 @@ Guards site dashboards against a real database: create/list/get/update/delete pe
 added last and reordered on request, names unique per site ignoring case, a definition checked
 against its site on save (400 with every problem), saves on an outdated version refused (409 with
 the current version) and every save bumping it, a point deleted after saving reported as a
-problem on read, and unknown sites and dashboards 404 (including another site's dashboard). A site
+problem on read, the panel-type catalog served without a site, and unknown sites and dashboards 404 (including another site's dashboard). A site
 ranks up to 5 dashboards (1 first, each rank once) for the Sites page; its first one gets rank 1.
 """
 
@@ -24,6 +24,7 @@ from schemas.dashboards import (
     TimeseriesPanel,
 )
 from schemas.dashboards.api import (
+    PanelTypeSpec,
     SiteDashboardCreateRequest,
     SiteDashboardOrderRequest,
     SiteDashboardRankingRequest,
@@ -38,6 +39,7 @@ from schemas.tests_models import (
 )
 
 DASHBOARD_LIST = TypeAdapter(list[SiteDashboardResponse])
+PANEL_TYPE_LIST = TypeAdapter(list[PanelTypeSpec])
 GRID = GridPosition(x=0, y=0, w=12, h=8)
 
 
@@ -468,3 +470,14 @@ class TestRanking:
             "Third": 2,
             "Unranked": None,
         }
+
+
+class TestPanelTypes:
+    async def test_lists_every_panel_type_with_its_rules(self, client: AsyncClient):
+        response = await client.get("/api/site-dashboards/panel-types")
+        assert response.status_code == 200, response.text
+        specs = {spec.type: spec for spec in PANEL_TYPE_LIST.validate_python(response.json())}
+        assert "timeseries" in specs and "data_freshness" in specs
+        histogram = specs["histogram"]
+        assert histogram.targets is not None and histogram.targets.accepts == "measured_point"
+        assert specs["text"].targets is None

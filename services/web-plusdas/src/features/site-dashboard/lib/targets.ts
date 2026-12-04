@@ -1,15 +1,40 @@
-import type { DashboardTarget, PanelReduce, Threshold } from '@/api/types/siteDashboards';
+import type { DashboardTarget, PanelReduce, TargetRule, Threshold } from '@/api/types/siteDashboards';
 import type { DevicePointsEntry } from '@/api/types/devices';
+import type { DevicePoint } from '@/api/types/devicePoints';
 import { DEVICE_FORECAST_VARIABLES, SITE_FORECAST_VARIABLES } from '@/api/types/forecast';
 import { LOAD_FORECAST_VARIABLES } from '@/api/types/loadForecast';
 import {
-  bitSelectionId, forecastSelectionId, functionSelectionId, loadForecastSelectionId, parseForecastSelectionId,
+  bitSelectionId, forecastSelectionId, isStatusDataType, functionSelectionId, loadForecastSelectionId, parseForecastSelectionId,
   parseFunctionSelectionId, parseLoadForecastSelectionId, parseSelectionId, sortedBits,
 } from '@/shared/lib/discretePoints';
 
 // A panel's data are targets (as backend-ot stores them). The UI addresses each one by the same
 // selection id the Historian and the asset tree use ("12", "12:bit3", "fn:3:name#1", "fc:site:x",
 // "lf:site:x"), so the tree picks targets and the readings are fetched like the Historian's.
+
+// What a panel's targets may be is its type's target rule (backend-ot's panel-types catalog): any
+// series, a point, a measured point or a status point. backend-ot checks every save against it;
+// these only decide what the asset tree offers.
+
+/** Site functions and forecasts are offered only for a rule that takes any series. */
+export const ruleTakesSeries = (rule: TargetRule): boolean => rule === 'series';
+
+/** One bit of a bitfield is a target except where readings are aggregated (a bit has no magnitude). */
+export const ruleTakesBits = (rule: TargetRule): boolean => rule !== 'measured_point';
+
+/** Whether the asset tree lists the point for the rule: a status point is an enum, bool or bitfield;
+ * a measured point is none of those and has stored readings (not a virtual point computed on read). */
+export function pointFitsRule(rule: TargetRule, point: Pick<DevicePoint, 'data_type' | 'category' | 'profile_point_key'>): boolean {
+  switch (rule) {
+    case 'series':
+    case 'point':
+      return true;
+    case 'status_point':
+      return isStatusDataType(point.data_type);
+    case 'measured_point':
+      return !isStatusDataType(point.data_type) && !(point.category === 'VIRTUAL' && !point.profile_point_key);
+  }
+}
 
 export function targetSelectionId(target: DashboardTarget): string {
   switch (target.kind) {

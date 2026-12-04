@@ -8,8 +8,10 @@ from typing import NoReturn
 from fastapi import APIRouter, HTTPException, status
 
 from dashboards import service
+from dashboards.panel_types import panel_type_specs
 from logger import get_logger
 from schemas.dashboards.api import (
+    PanelTypeSpec,
     SiteDashboardCreateRequest,
     SiteDashboardOrderRequest,
     SiteDashboardRankingRequest,
@@ -33,6 +35,19 @@ def _dashboard_error(e: Exception) -> NoReturn:
     raise HTTPException(
         status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail="An internal server error occurred"
     ) from e
+
+
+@router.get(
+    "/panel-types",
+    response_model=list[PanelTypeSpec],
+    summary="The panel types a dashboard may hold, with their limits",
+)
+async def list_panel_types() -> list[PanelTypeSpec]:
+    """Each panel type in the order to offer them: what its targets may be (any series, points,
+    measured points or status points) and how many, the most items of its other lists, and the
+    bounds and defaults of its numeric options. Read from the panel models a save is checked
+    against, so the UI offers only what is accepted."""
+    return panel_type_specs()
 
 
 @router.get(

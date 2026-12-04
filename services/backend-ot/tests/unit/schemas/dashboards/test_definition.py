@@ -10,17 +10,28 @@ import pytest
 from pydantic import ValidationError
 
 from schemas.dashboards import (
+    BarGaugePanel,
     DashboardDefinition,
+    DataFreshnessPanel,
     GaugePanel,
     GridPosition,
+    HeatmapPanel,
+    HistogramPanel,
     LatestTablePanel,
     PointTarget,
+    StateTimelinePanel,
     StatPanel,
+    TablePanel,
     TextPanel,
     Threshold,
     TimeseriesPanel,
 )
-from schemas.dashboards.definition import GRID_COLUMNS, MAX_PANELS
+from schemas.dashboards.definition import (
+    GRID_COLUMNS,
+    MAX_HISTOGRAM_TARGETS,
+    MAX_PANELS,
+    MIN_HISTOGRAM_BINS,
+)
 
 GRID = GridPosition(x=0, y=0, w=6, h=4)
 POINT = PointTarget(kind="point", point_id=1)
@@ -114,3 +125,54 @@ class TestColorsAndThresholds:
         thresholds = [Threshold(value=10, color="#00ff00"), Threshold(value=10, color="#ff0000")]
         with pytest.raises(ValidationError, match="without repeats"):
             StatPanel(type="stat", id="s", grid=GRID, targets=[POINT], thresholds=thresholds)
+
+
+class TestNewPanelTypes:
+    def test_heatmap_takes_one_point_and_an_ordered_colour_range(self):
+        with pytest.raises(ValidationError):
+            HeatmapPanel(type="heatmap", id="h", grid=GRID, targets=[POINT, POINT])
+        with pytest.raises(ValidationError, match="color_min and color_max"):
+            HeatmapPanel(type="heatmap", id="h", grid=GRID, targets=[POINT], color_min=5, color_max=5)
+        assert HeatmapPanel(type="heatmap", id="h", grid=GRID, targets=[POINT], color_min=0).color_max is None
+
+    def test_bar_gauge_defaults_and_range(self):
+        panel = BarGaugePanel(type="bar_gauge", id="b", grid=GRID, targets=[POINT])
+        assert (panel.reduce, panel.min, panel.max, panel.orientation) == ("last", 0, 100, "horizontal")
+        with pytest.raises(ValidationError, match="min must be below max"):
+            BarGaugePanel(type="bar_gauge", id="b", grid=GRID, targets=[POINT], min=1, max=0)
+
+    def test_histogram_bins_targets_and_range(self):
+        assert HistogramPanel(type="histogram", id="h", grid=GRID, targets=[POINT]).bins == 20
+        with pytest.raises(ValidationError):
+            HistogramPanel(type="histogram", id="h", grid=GRID, targets=[POINT], bins=MIN_HISTOGRAM_BINS - 1)
+        with pytest.raises(ValidationError):
+            HistogramPanel(type="histogram", id="h", grid=GRID, targets=[POINT] * (MAX_HISTOGRAM_TARGETS + 1))
+        with pytest.raises(ValidationError, match="min and max"):
+            HistogramPanel(type="histogram", id="h", grid=GRID, targets=[POINT], min=2, max=1)
+
+    @pytest.mark.parametrize("panel_type", ["state_timeline", "table", "heatmap", "histogram"])
+    def test_point_only_panels_refuse_site_functions(self, panel_type: str):
+        raw = {
+            "type": panel_type,
+            "id": "p",
+            "grid": GRID.model_dump(),
+            "targets": [{"kind": "site_function", "function": "site-poi-power"}],
+        }
+        with pytest.raises(ValidationError):
+            DashboardDefinition.model_validate({"panels": [raw]})
+
+    def test_data_freshness_stale_after_bounds(self):
+        assert DataFreshnessPanel(type="data_freshness", id="f", grid=GRID).stale_after_seconds == 60
+        with pytest.raises(ValidationError):
+            DataFreshnessPanel(type="data_freshness", id="f", grid=GRID, stale_after_seconds=5)
+
+    def test_all_new_types_round_trip(self):
+        definition = DashboardDefinition(panels=[
+            HeatmapPanel(type="heatmap", id="a", grid=GRID, targets=[POINT]),
+            BarGaugePanel(type="bar_gauge", id="b", grid=GRID, targets=[POINT], orientation="vertical"),
+            StateTimelinePanel(type="state_timeline", id="c", grid=GRID, targets=[POINT]),
+            TablePanel(type="table", id="d", grid=GRID, targets=[POINT], newest_first=False),
+            HistogramPanel(type="histogram", id="e", grid=GRID, targets=[POINT], bins=10),
+            DataFreshnessPanel(type="data_freshness", id="f", grid=GRID, device_ids=[3]),
+        ])
+        assert DashboardDefinition.model_validate(definition.model_dump(mode="json")) == definition
