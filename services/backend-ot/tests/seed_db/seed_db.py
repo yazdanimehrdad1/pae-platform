@@ -19,6 +19,7 @@ from __future__ import annotations
 import argparse
 import asyncio
 import sys
+from dataclasses import dataclass
 from pathlib import Path
 
 from sqlalchemy import delete, func, select, text
@@ -27,6 +28,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "src"))
 
+from dashboards.validation import definition_problems  # noqa: E402
 from db.session import get_session  # noqa: E402
 from helpers.alarms.definitions import new_user_alarm  # noqa: E402
 from helpers.alarms.profile_sync import sync_site_profile_alarms  # noqa: E402
@@ -43,6 +45,7 @@ from logger import get_logger  # noqa: E402
 from reports.backend_ot_source import BackendOtReportSource  # noqa: E402
 from reports.validation import definition_errors  # noqa: E402
 from schemas.api_models.responses import DevicePointResponse  # noqa: E402
+from schemas.dashboards.api import MAX_DASHBOARD_RANK  # noqa: E402
 from schemas.db_models.orm_models import (  # noqa: E402
     AlarmDefinition,
     Base,
@@ -51,6 +54,7 @@ from schemas.db_models.orm_models import (  # noqa: E402
     PvArrayConfigRecord,
     ReportTemplate,
     Site,
+    SiteDashboard,
     SiteSldRecord,
 )
 from schemas.tests_models import SeedData  # noqa: E402
@@ -84,6 +88,10 @@ logger = get_logger(__name__)
 
 class NotAPowerflowSiteError(Exception):
     """--replace was asked for a site this seeder didn't create."""
+
+
+class InvalidSeedDashboardError(Exception):
+    """A seeded dashboard doesn't fit its site (e.g. a point or function it names is missing)."""
 
 
 class InvalidSeedReportTemplateError(Exception):
@@ -326,29 +334,49 @@ async def seed(data: SeedData | None = None, replace: bool = False) -> None:
     # 10. Report templates: after the profile sync, so they can use profile virtual points; only
     # where the site has no template of that name, so edits saved through the API survive a re-seed.
     await _seed_report_templates(data, seeded_site_ids)
+    # 11. Dashboards: the same way (by name, so edits survive a re-seed), on the site's free ranks.
+    await _seed_dashboards(data, seeded_site_ids)
     logger.info("Seeding complete.")
+
+
+@dataclass(frozen=True)
+class _SeededIds:
+    """The seeded sites' ids by name, and resolvers from device / point names to ids."""
+
+    site_ids_by_name: dict[str, int]
+    device_ids: dict[str, int]
+    point_ids: dict[tuple[str, str], int]
+
+    def point_id(self, device_name: str, point_name: str) -> int:
+        return self.point_ids[(device_name, point_name)]
+
+    def device_id(self, device_name: str) -> int:
+        return self.device_ids[device_name]
+
+
+async def _seeded_ids(session: AsyncSession, site_ids: list[int]) -> _SeededIds:
+    devices = (await session.execute(select(Device).where(Device.site_id.in_(site_ids)))).scalars().all()
+    device_names = {device.device_id: device.name for device in devices}
+    points = (
+        await session.execute(
+            select(DevicePoint).where(DevicePoint.site_id.in_(site_ids), DevicePoint.deleted_at.is_(None))
+        )
+    ).scalars().all()
+    return _SeededIds(
+        site_ids_by_name=dict(
+            (await session.execute(select(Site.name, Site.id).where(Site.id.in_(site_ids)))).tuples().all()
+        ),
+        device_ids={device.name: device.device_id for device in devices},
+        point_ids={(device_names[point.device_id], point.name): point.id for point in points},
+    )
 
 
 async def _seed_report_templates(data: SeedData, site_ids: list[int]) -> None:
     async with get_session() as session:
-        devices = (await session.execute(select(Device).where(Device.site_id.in_(site_ids)))).scalars().all()
-        device_ids = {device.name: device.device_id for device in devices}
-        device_names = {device.device_id: device.name for device in devices}
-        points = (
-            await session.execute(
-                select(DevicePoint).where(DevicePoint.site_id.in_(site_ids), DevicePoint.deleted_at.is_(None))
-            )
-        ).scalars().all()
-        point_ids = {(device_names[point.device_id], point.name): point.id for point in points}
-        site_ids_by_name = dict(
-            (await session.execute(select(Site.name, Site.id).where(Site.id.in_(site_ids)))).tuples().all()
-        )
-
+        ids = await _seeded_ids(session, site_ids)
+        site_ids_by_name = ids.site_ids_by_name
         report_source = BackendOtReportSource()
-        for seed_template in data.report_templates(
-            lambda device_name, point_name: point_ids[(device_name, point_name)],
-            lambda device_name: device_ids[device_name],
-        ):
+        for seed_template in data.report_templates(ids.point_id, ids.device_id):
             site_id = site_ids_by_name[seed_template.site_name]
             template = seed_template.template
             existing = await session.execute(
@@ -370,6 +398,52 @@ async def _seed_report_templates(data: SeedData, site_ids: list[int]) -> None:
                 site_id=site_id, name=template.name, description=template.description, definition=template.definition
             ))
             logger.info("Created report template '%s.%s'", seed_template.site_name, template.name)
+        await session.commit()
+
+
+async def _seed_dashboards(data: SeedData, site_ids: list[int]) -> None:
+    """Each seed dashboard the site has none of that name of, checked against the site (a problem
+    stops the seed), after the site's other dashboards, on its lowest free rank (none when all
+    MAX_DASHBOARD_RANK are taken). Writes rows directly, so it mirrors repository.create_dashboard."""
+    async with get_session() as session:
+        ids = await _seeded_ids(session, site_ids)
+        report_source = BackendOtReportSource()
+        for seed_dashboard in data.dashboards(ids.point_id, ids.device_id):
+            site_id = ids.site_ids_by_name[seed_dashboard.site_name]
+            dashboard = seed_dashboard.dashboard
+            label = f"'{seed_dashboard.site_name}.{dashboard.name}'"
+            existing = await session.execute(
+                select(SiteDashboard.id).where(
+                    SiteDashboard.site_id == site_id, func.lower(SiteDashboard.name) == dashboard.name.lower()
+                )
+            )
+            if existing.first() is not None:
+                logger.info("Dashboard already exists %s", label)
+                continue
+            context = await report_source.get_site_context(site_id)
+            assert context is not None
+            problems = definition_problems(dashboard.definition, context)
+            if problems:
+                raise InvalidSeedDashboardError(f"dashboard {label}: {'; '.join(problems)}")
+            last_position = await session.scalar(
+                select(func.max(SiteDashboard.position)).where(SiteDashboard.site_id == site_id)
+            )
+            taken_ranks = set(
+                (await session.execute(
+                    select(SiteDashboard.rank).where(SiteDashboard.site_id == site_id, SiteDashboard.rank.is_not(None))
+                )).scalars().all()
+            )
+            free_ranks = [rank for rank in range(1, MAX_DASHBOARD_RANK + 1) if rank not in taken_ranks]
+            session.add(SiteDashboard(
+                site_id=site_id,
+                name=dashboard.name,
+                description=dashboard.description,
+                position=0 if last_position is None else last_position + 1,
+                rank=free_ranks[0] if free_ranks else None,
+                definition=dashboard.definition,
+            ))
+            await session.flush()
+            logger.info("Created dashboard %s", label)
         await session.commit()
 
 

@@ -7,7 +7,8 @@ resolve; the seeded devices carry the same STANDARDIZED points as API-created on
 their served registers as the link endpoint would (a link changed through the API survives a
 reseed); reseeding adds nothing; --replace deletes the site (only one powerflow seeded) and
 seeds it fresh with only the demo points; the PV inverter gets its PV array config and the site its dev
-location; and it coexists with the mock-modbus site (devices are matched within their site).
+location; it seeds three dashboards that fit the site, ranked 1-3 (re-seeding adds none, and
+one deleted comes back on the lowest free rank, after the others); and it coexists with the mock-modbus site (devices are matched within their site).
 """
 
 import pytest
@@ -24,11 +25,13 @@ from schemas.api_models import (
     SiteSldResponse,
     StandardizedPointLinkRequest,
 )
+from schemas.dashboards.api import SiteDashboardResponse
 
 SITE_LIST = TypeAdapter(list[SiteResponse])
 DEVICE_LIST = TypeAdapter(list[DeviceWithPoints])
 POINT_LIST = TypeAdapter(list[DevicePointResponse])
 PV_ARRAY_LIST = TypeAdapter(list[PvArrayConfigResponse])
+DASHBOARD_LIST = TypeAdapter(list[SiteDashboardResponse])
 POWERFLOW_SITE = "2bess_1pv"
 
 
@@ -189,6 +192,39 @@ class TestPowerflowSeed:
         await seed(data)
         after = PvArrayConfigResponse.model_validate((await client.get(url)).json())
         assert after.tilt_deg == 5.0
+
+
+async def dashboards_of(client, site: SiteResponse) -> list[SiteDashboardResponse]:
+    response = await client.get(f"/api/site-dashboards/site/{site.site_id}")
+    assert response.status_code == 200, response.text
+    return DASHBOARD_LIST.validate_python(response.json())
+
+
+class TestDashboards:
+    async def test_three_ranked_dashboards_that_fit_the_site(self, client):
+        data = powerflow_seed_data(POWERFLOW_SITE)
+        await seed(data)
+        dashboards = await dashboards_of(client, await site_named(client, data.sites[0].name))
+        assert [(dashboard.name, dashboard.rank, dashboard.position) for dashboard in dashboards] == [
+            ("Site Overview", 1, 0), ("BESS Fleet", 2, 1), ("POI & Power Quality", 3, 2),
+        ]
+        assert all(dashboard.problems == [] and dashboard.version == 1 for dashboard in dashboards)
+
+    async def test_reseeding_adds_none_and_restores_a_deleted_one_on_a_free_rank(self, client):
+        data = powerflow_seed_data(POWERFLOW_SITE)
+        await seed(data)
+        site = await site_named(client, data.sites[0].name)
+        (overview,) = [dashboard for dashboard in await dashboards_of(client, site) if dashboard.name == "Site Overview"]
+        response = await client.delete(f"/api/site-dashboards/site/{site.site_id}/{overview.id}")
+        assert response.status_code == 200, response.text
+
+        await seed(powerflow_seed_data(POWERFLOW_SITE))
+
+        dashboards = await dashboards_of(client, site)
+        assert [(dashboard.name, dashboard.rank) for dashboard in dashboards] == [
+            ("BESS Fleet", 1), ("POI & Power Quality", 2), ("Site Overview", 3),
+        ]
+        assert dashboards[2].problems == []
 
 
 class TestReplace:
