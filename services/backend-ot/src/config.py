@@ -77,7 +77,6 @@ class Settings(BaseSettings):
     scheduler_enabled: bool = Field(default=True, alias="SCHEDULER_ENABLED")
     scheduler_leader_lock_ttl: int = Field(default=30, alias="SCHEDULER_LEADER_LOCK_TTL")
     scheduler_heartbeat_interval: int = Field(default=10, alias="SCHEDULER_HEARTBEAT_INTERVAL")
-    scheduler_job_lock_ttl: int = Field(default=300, alias="SCHEDULER_JOB_LOCK_TTL")
     scheduler_leader_retry_interval: int = Field(default=5, alias="SCHEDULER_LEADER_RETRY_INTERVAL")
 
     # Polling Job Configuration

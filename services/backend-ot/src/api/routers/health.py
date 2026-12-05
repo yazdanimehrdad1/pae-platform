@@ -12,6 +12,7 @@ from api.controllers.devices import get_all_devices, get_device_by_id
 from cache.connection import check_redis_health, get_redis_client
 from config import settings
 from db.connection import check_db_health, get_async_engine, get_db_pool
+from scheduler.engine import scheduler_ready
 from schemas.api_models import (
     DeviceHealthStatus,
     DeviceListItem,
@@ -48,16 +49,21 @@ async def readiness_check(response: Response) -> dict[str, Any]:
     HTTP 503 if either is unreachable so k8s stops routing traffic to the pod.
     Kept intentionally cheap; the detailed /db_health and /redis_health endpoints
     are too heavy to run on every probe interval.
+
+    Also 503 while the scheduler isn't running (still waiting for Redis, or it failed to
+    start): polling, alarms and reports would silently be off. SCHEDULER_ENABLED=false counts
+    as ready.
     """
     db_ok = await check_db_health()
     redis_ok = await check_redis_health()
+    scheduler_ok = scheduler_ready()
 
-    ready = db_ok and redis_ok
+    ready = db_ok and redis_ok and scheduler_ok
     if not ready:
         response.status_code = status.HTTP_503_SERVICE_UNAVAILABLE
     return {
         "ready": ready,
-        "checks": {"database": db_ok, "redis": redis_ok},
+        "checks": {"database": db_ok, "redis": redis_ok, "scheduler": scheduler_ok},
     }
 
 

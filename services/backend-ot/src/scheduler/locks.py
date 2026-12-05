@@ -1,9 +1,15 @@
 """
-Redis-based distributed locking for scheduler leader election and job execution.
+Redis-based leader election for the scheduler: only the replica holding the leader lock runs
+the scheduled jobs.
+
+Every check-and-change on the lock is one atomic Redis script (compare the holder, then act),
+so a replica can never renew or delete a lock that another replica has taken in between.
+Jobs need no lock of their own: APScheduler's max_instances=1 (scheduler.engine.add_job)
+already keeps one job from overlapping itself, and only the leader runs jobs at all.
 """
 
 import asyncio
-import os
+import socket
 
 from cache.connection import check_redis_health, get_redis_client
 from config import settings
@@ -11,28 +17,58 @@ from logger import get_logger
 
 logger = get_logger(__name__)
 
-# Leader lock key
-LEADER_LOCK_KEY = "scheduler:leader"
-JOB_LOCK_PREFIX = "scheduler:job"
+# Renew (re-set the TTL) only if this pod still holds the lock. Returns 1 if renewed, else 0.
+RENEW_IF_HOLDER_SCRIPT = """
+if redis.call('get', KEYS[1]) == ARGV[1] then
+    return redis.call('expire', KEYS[1], ARGV[2])
+end
+return 0
+"""
+
+# Delete only if this pod still holds the lock. Returns 1 if deleted, else 0.
+RELEASE_IF_HOLDER_SCRIPT = """
+if redis.call('get', KEYS[1]) == ARGV[1] then
+    return redis.call('del', KEYS[1])
+end
+return 0
+"""
+
+
+class SchedulerIdentityError(RuntimeError):
+    """The replica has no name, so leader election can't tell it apart from the others."""
+
+
+def leader_lock_key() -> str:
+    """
+    The leader lock's Redis key, scoped by CACHE_KEY_PREFIX so environments sharing a Redis
+    don't compete for one leader. It is deliberately outside the `<prefix>:*` cache namespace,
+    which the cache admin API clears.
+    """
+    return f"scheduler:{settings.cache_key_prefix}:leader"
 
 
 def get_pod_identifier() -> str:
     """
-    Get unique pod identifier for leader election.
+    This replica's name in leader election: POD_NAME if set, else the host name (the container
+    id under Docker). Never a shared placeholder: two replicas with the same name would both
+    believe they lead.
 
-    Uses POD_NAME env var if set, otherwise falls back to HOSTNAME.
+    Raises:
+        SchedulerIdentityError: neither POD_NAME nor a host name is available.
     """
-    pod_name = settings.pod_name or os.getenv("HOSTNAME", "unknown")
-    return pod_name
+    pod_id = settings.pod_name or socket.gethostname()
+    if not pod_id:
+        raise SchedulerIdentityError("No POD_NAME and no host name: set POD_NAME")
+    return pod_id
 
 
 class SchedulerLockManager:
     """
-    Manages distributed locks for scheduler leader election and job execution.
+    Manages the leader lock for scheduler leader election.
     """
 
-    def __init__(self):
-        self.pod_id = get_pod_identifier()
+    def __init__(self, pod_id: str | None = None):
+        self.pod_id = pod_id or get_pod_identifier()
         self._is_leader = False
         self._heartbeat_task: asyncio.Task | None = None
 
@@ -48,7 +84,7 @@ class SchedulerLockManager:
 
             # Use SET NX EX for atomic lock acquisition
             result = await redis_client.set(
-                LEADER_LOCK_KEY,
+                leader_lock_key(),
                 self.pod_id,
                 nx=True,  # Only set if not exists
                 ex=settings.scheduler_leader_lock_ttl  # Expiration in seconds
@@ -60,7 +96,7 @@ class SchedulerLockManager:
                 return True
             else:
                 # Check if we're already the leader (lock exists with our ID)
-                current_leader = await redis_client.get(LEADER_LOCK_KEY)
+                current_leader = await redis_client.get(leader_lock_key())
                 if current_leader == self.pod_id:
                     self._is_leader = True
                     logger.debug(f"Already leader (pod: {self.pod_id})")
@@ -77,35 +113,30 @@ class SchedulerLockManager:
 
     async def renew_leader_lock(self) -> bool:
         """
-        Renew the leader lock TTL if we're still the leader.
+        Renew the leader lock TTL, atomically and only if this pod still holds it.
 
         Returns:
-            True if renewal successful, False otherwise
+            True if renewed, False if the lock expired or another pod holds it
         """
         try:
             redis_client = await get_redis_client()
-
-            # Verify we still own the lock before renewing
-            current_leader = await redis_client.get(LEADER_LOCK_KEY)
-            if current_leader != self.pod_id:
-                self._is_leader = False
-                logger.warning(f"Lost leadership - current leader: {current_leader}")
-                return False
-
-            # Renew the lock TTL
-            result = await redis_client.expire(
-                LEADER_LOCK_KEY,
-                settings.scheduler_leader_lock_ttl
+            renewed = await redis_client.eval(
+                RENEW_IF_HOLDER_SCRIPT,
+                1,
+                leader_lock_key(),
+                self.pod_id,
+                settings.scheduler_leader_lock_ttl,
             )
 
-            if result:
+            if renewed == 1:
                 logger.debug(f"Renewed scheduler leadership (pod: {self.pod_id})")
                 return True
-            else:
-                # Lock doesn't exist anymore
-                self._is_leader = False
-                logger.warning("Leader lock expired, attempting reacquisition")
-                return False
+
+            self._is_leader = False
+            logger.warning(
+                f"Lost scheduler leadership (pod: {self.pod_id}): the lock expired or another pod holds it"
+            )
+            return False
 
         except Exception as e:
             logger.error(f"Error renewing leader lock: {e}")
@@ -124,7 +155,7 @@ class SchedulerLockManager:
 
         try:
             redis_client = await get_redis_client()
-            current_leader = await redis_client.get(LEADER_LOCK_KEY)
+            current_leader = await redis_client.get(leader_lock_key())
 
             if current_leader == self.pod_id:
                 return True
@@ -139,54 +170,23 @@ class SchedulerLockManager:
 
     async def release_leader_lock(self) -> None:
         """
-        Release the leader lock (called on shutdown).
+        Release the leader lock (called on shutdown), atomically and only if this pod holds it.
         """
         try:
             redis_client = await get_redis_client()
-            current_leader = await redis_client.get(LEADER_LOCK_KEY)
-
-            if current_leader == self.pod_id:
-                await redis_client.delete(LEADER_LOCK_KEY)
+            released = await redis_client.eval(
+                RELEASE_IF_HOLDER_SCRIPT,
+                1,
+                leader_lock_key(),
+                self.pod_id,
+            )
+            if released == 1:
                 logger.info(f"Released scheduler leadership (pod: {self.pod_id})")
 
             self._is_leader = False
 
         except Exception as e:
             logger.error(f"Error releasing leader lock: {e}")
-
-    async def acquire_job_lock(self, job_id: str, execution_timestamp: int) -> bool:
-        """
-        Acquire a per-job execution lock.
-
-        Args:
-            job_id: Unique job identifier
-            execution_timestamp: Timestamp of this execution
-
-        Returns:
-            True if lock acquired, False otherwise
-        """
-        try:
-            redis_client = await get_redis_client()
-            job_lock_key = f"{JOB_LOCK_PREFIX}:{job_id}:{execution_timestamp}"
-
-            # Use SET NX EX for atomic lock acquisition
-            result = await redis_client.set(
-                job_lock_key,
-                self.pod_id,
-                nx=True,
-                ex=settings.scheduler_job_lock_ttl
-            )
-
-            if result:
-                logger.debug(f"Acquired job lock: {job_lock_key}")
-                return True
-            else:
-                logger.debug(f"Failed to acquire job lock: {job_lock_key} (already executing)")
-                return False
-
-        except Exception as e:
-            logger.error(f"Error acquiring job lock: {e}")
-            return False
 
     async def start_heartbeat(self) -> None:
         """
@@ -245,4 +245,3 @@ class SchedulerLockManager:
 
 # Global lock manager instance
 lock_manager = SchedulerLockManager()
-

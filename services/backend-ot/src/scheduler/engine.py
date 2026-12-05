@@ -1,12 +1,18 @@
-"""APScheduler engine initialization and lifecycle management."""
+"""APScheduler engine initialization and lifecycle management.
 
-import time
+The scheduler starts with the app. If Redis (needed for leader election) is unreachable at
+startup, it keeps retrying in the background with backoff instead of giving up for the life of
+the process; /readyz reports it as not running until it starts.
+"""
+
+import asyncio
 from collections.abc import Callable
 from typing import Any
 
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
 from apscheduler.triggers.interval import IntervalTrigger
 
+from cache.connection import check_redis_health
 from config import settings
 from logger import get_logger
 from reports.jobs import register_report_jobs
@@ -19,31 +25,62 @@ from scheduler.locks import lock_manager
 
 logger = get_logger(__name__)
 
+# Longest wait between two attempts to start the scheduler while Redis is unreachable.
+MAX_START_RETRY_DELAY_S = 60.0
+
 # Global scheduler instance
 _scheduler: AsyncIOScheduler | None = None
+# Background task retrying the start while Redis is unreachable (None when not waiting).
+_start_retry_task: asyncio.Task | None = None
+
+
+def scheduler_ready() -> bool:
+    """
+    Whether the scheduler is where it should be: running, or deliberately disabled
+    (SCHEDULER_ENABLED=false). False while it waits for Redis or after it failed to start.
+    """
+    return not settings.scheduler_enabled or _scheduler is not None
 
 
 async def start_scheduler() -> None:
     """
-    Initialize and start the APScheduler.
-
-    Only starts if scheduler is enabled and Redis is available.
+    Start the APScheduler, or, if Redis is unreachable, keep retrying in the background.
     """
-    # Initialize the scheduler
-    global _scheduler
+    global _start_retry_task
 
     if not settings.scheduler_enabled:
         logger.info("Scheduler is disabled")
         return
 
-    try:
-        from cache.connection import check_redis_health
+    if await check_redis_health():
+        await _start()
+        return
 
-        # Check Redis availability
-        if not await check_redis_health():
-            logger.warning("Redis unavailable, scheduler will not start")
+    logger.warning("Redis unavailable, scheduler will start once it is reachable")
+    _start_retry_task = asyncio.create_task(_start_when_redis_is_reachable())
+
+
+async def _start_when_redis_is_reachable() -> None:
+    """Retry the start with exponential backoff until Redis answers."""
+    global _start_retry_task
+
+    retry_delay_s = float(settings.scheduler_leader_retry_interval)
+    while True:
+        await asyncio.sleep(retry_delay_s)
+        if await check_redis_health():
+            logger.info("Redis reachable again, starting the scheduler")
+            await _start()
+            _start_retry_task = None
             return
+        retry_delay_s = min(retry_delay_s * 2, MAX_START_RETRY_DELAY_S)
+        logger.warning(f"Redis still unavailable, retrying the scheduler start in {retry_delay_s:.0f}s")
 
+
+async def _start() -> None:
+    """Create and start the scheduler, join leader election and register the jobs."""
+    global _scheduler
+
+    try:
         # Initialize scheduler
         _scheduler = AsyncIOScheduler()
 
@@ -67,13 +104,20 @@ async def start_scheduler() -> None:
 
 async def stop_scheduler() -> None:
     """
-    Stop the APScheduler and cleanup resources.
+    Stop the APScheduler (or a pending start retry) and cleanup resources.
     """
-    global _scheduler
+    global _scheduler, _start_retry_task
+
+    if _start_retry_task is not None:
+        _start_retry_task.cancel()
+        try:
+            await _start_retry_task
+        except asyncio.CancelledError:
+            pass
+        _start_retry_task = None
 
     if _scheduler is None:
         return
-
     try:
         # Stop heartbeat
         await lock_manager.stop_heartbeat()
@@ -111,18 +155,12 @@ def _wrap_job_with_locks(job_func: Callable, job_id: str) -> Callable:
             return
 
         # Check Redis connectivity
-        from cache.connection import check_redis_health
         if not await check_redis_health():
             logger.warning(f"Skipping job {job_id} - Redis unavailable")
             return
 
-        # Acquire per-job lock
-        execution_timestamp = int(time.time())
-        if not await lock_manager.acquire_job_lock(job_id, execution_timestamp):
-            logger.warning(f"Skipping job {job_id} - per-job lock acquisition failed")
-            return
-
-        # Execute job
+        # Execute job (no per-job lock: only the leader gets here, and max_instances=1 keeps
+        # a run from overlapping the previous one)
         try:
             logger.info(f"Executing scheduled job: {job_id} (pod: {lock_manager.pod_id})")
             await job_func()
@@ -155,6 +193,10 @@ def add_job(
 
     # Wrap job function with lock checks
     wrapped_job = _wrap_job_with_locks(job_func, job_id)
+
+    # One run of a job at a time (APScheduler's default, made explicit: it replaces the old
+    # per-job Redis lock). A run still going at the next tick makes APScheduler skip that tick.
+    kwargs.setdefault("max_instances", 1)
 
     _scheduler.add_job(
         wrapped_job,

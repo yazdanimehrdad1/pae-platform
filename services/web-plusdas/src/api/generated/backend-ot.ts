@@ -1024,6 +1024,10 @@ export interface paths {
          *     HTTP 503 if either is unreachable so k8s stops routing traffic to the pod.
          *     Kept intentionally cheap; the detailed /db_health and /redis_health endpoints
          *     are too heavy to run on every probe interval.
+         *
+         *     Also 503 while the scheduler isn't running (still waiting for Redis, or it failed to
+         *     start): polling, alarms and reports would silently be off. SCHEDULER_ENABLED=false counts
+         *     as ready.
          */
         get: operations["readiness_check_api_readyz_get"];
         put?: never;

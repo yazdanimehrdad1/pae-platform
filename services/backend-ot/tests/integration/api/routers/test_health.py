@@ -28,7 +28,7 @@ class TestLivenessAndReadiness:
         response = await client.get("/api/readyz")
         assert response.status_code == 200
         assert ReadinessResponse.model_validate(response.json()) == ReadinessResponse(
-            ready=True, checks=ReadinessChecks(database=True, redis=True)
+            ready=True, checks=ReadinessChecks(database=True, redis=True, scheduler=True)
         )
 
 

@@ -96,6 +96,7 @@ class CacheClearResult(BaseModel):
 class ReadinessChecks(BaseModel):
     database: bool
     redis: bool
+    scheduler: bool
 
 
 class ReadinessResponse(BaseModel):

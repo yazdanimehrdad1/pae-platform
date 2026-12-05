@@ -13736,7 +13736,7 @@
     },
     "/api/readyz": {
       "get": {
-        "description": "Readiness probe for Kubernetes.\n\nGates on the hard runtime dependencies — Postgres and Redis — using the\nlightweight shared health checks (a `SELECT 1` and a Redis PING). Returns\nHTTP 503 if either is unreachable so k8s stops routing traffic to the pod.\nKept intentionally cheap; the detailed /db_health and /redis_health endpoints\nare too heavy to run on every probe interval.",
+        "description": "Readiness probe for Kubernetes.\n\nGates on the hard runtime dependencies — Postgres and Redis — using the\nlightweight shared health checks (a `SELECT 1` and a Redis PING). Returns\nHTTP 503 if either is unreachable so k8s stops routing traffic to the pod.\nKept intentionally cheap; the detailed /db_health and /redis_health endpoints\nare too heavy to run on every probe interval.\n\nAlso 503 while the scheduler isn't running (still waiting for Redis, or it failed to\nstart): polling, alarms and reports would silently be off. SCHEDULER_ENABLED=false counts\nas ready.",
         "operationId": "readiness_check_api_readyz_get",
         "responses": {
           "200": {
