@@ -38,6 +38,7 @@ from helpers.alarms.profile_sync import sync_all_sites_profile_alarms
 from helpers.profile_points.sync import sync_all_sites_profile_points
 from logger import get_logger, setup_logging
 from scheduler.engine import start_scheduler, stop_scheduler
+from services.modbus.client import shutdown_modbus_executor
 
 # Setup logging
 setup_logging(log_level=settings.log_level)
@@ -89,6 +90,7 @@ async def lifespan(_: FastAPI):
     # --- shutdown ---
     logger.info("Shutting down PAE Backend OT")
     await stop_scheduler()
+    shutdown_modbus_executor()
     await close_redis_client()
     await close_all_db_connections()
 

@@ -32,6 +32,9 @@ class Settings(BaseSettings):
     modbus_device_id: int = Field(default=1, alias="AGGREGATOR_SERVER_ID")
     modbus_timeout_s: float = Field(default=5.0, alias="MODBUS_TIMEOUT_S")
     modbus_retries: int = Field(default=3, alias="MODBUS_RETRIES")
+    # Threads for blocking Modbus reads (polling and the Modbus health check), kept off the
+    # event loop so a slow or dead device never stalls the API.
+    modbus_poll_workers: int = Field(default=8, ge=1, alias="MODBUS_POLL_WORKERS")
 
     # Server Configuration
     api_host: str = Field(default="0.0.0.0", alias="API_HOST")

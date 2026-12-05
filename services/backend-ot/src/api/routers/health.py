@@ -64,7 +64,7 @@ async def readiness_check(response: Response) -> dict[str, Any]:
 @router.get("/health_modbus_client", response_model=HealthResponse)
 async def health_modbus_client():
     """Connects to the Modbus server and reads a single register to confirm end-to-end communication."""
-    ok, detail = modbus_client.modbus_server_health_check()
+    ok, detail = await modbus_client.modbus_server_health_check_async()
     return HealthResponse(
         ok=ok,
         host=settings.modbus_host,
