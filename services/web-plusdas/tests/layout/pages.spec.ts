@@ -35,11 +35,11 @@ const LOGIN = {
   password: process.env.LAYOUT_PASSWORD ?? "admin-password",
 };
 
-// The report builder needs a site id from the running backend.
+// The report builder and a site's page (its dashboards) need a site id from the running backend.
 async function seededRoutes(page: Page): Promise<string[]> {
   const sites = await (await page.request.get("/api/sites")).json();
   if (!Array.isArray(sites) || sites.length === 0) return [];
-  return [`/reports/${sites[0].site_id}/builder`];
+  return [`/reports/${sites[0].site_id}/builder`, `/sites/${sites[0].site_id}`];
 }
 
 // Fails when the page scrolls sideways, or when any visible element sticks out past the page's

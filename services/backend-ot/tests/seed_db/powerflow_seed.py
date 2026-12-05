@@ -20,6 +20,9 @@ Mapping (one backend-ot device per point-standard device of the site):
     topology                -> the site (its profile from PROFILE_BY_SITE) and its single line diagram
     report templates        -> prebuilt technical reports, for the sites in REPORT_TEMPLATE_SITES
                                (they use that site profile's functions)
+    dashboards              -> six prebuilt dashboards (overview, BESS fleet, POI power quality, daily
+                               patterns, equipment status, readings log; together every panel
+                               type), for the sites in DASHBOARD_SITES; the first five get ranks
     standardized points     -> linked to the device's served register: active power to W (the
                                load's IED_ACTIVE_POWER too), a BESS's state of charge to SoC,
                                the POI meter's reactive power to VAR
@@ -50,6 +53,30 @@ from schemas.api_models.requests import (
 )
 from schemas.api_models.single_line_diagram import SldRole
 from schemas.api_models.types import DeviceType, PointClass, register_size
+from schemas.dashboards import (
+    AlarmsPanel,
+    BarGaugePanel,
+    DashboardDefinition,
+    DashboardPanel,
+    DashboardTime,
+    DataFreshnessPanel,
+    GaugePanel,
+    GridPosition,
+    HeatmapPanel,
+    HistogramPanel,
+    LatestTablePanel,
+    LoadForecastTarget,
+    PointTarget,
+    PvForecastTarget,
+    SiteFunctionTarget,
+    StateTimelinePanel,
+    StatPanel,
+    TablePanel,
+    TextPanel,
+    Threshold,
+    TimeseriesPanel,
+)
+from schemas.dashboards.api import SiteDashboardCreateRequest
 from schemas.reports import (
     AlarmEventsTableBlock,
     CalendarWindow,
@@ -73,6 +100,7 @@ from schemas.tests_models import (
     PowerflowRegistersContract,
     PowerflowSite,
     PowerflowSitesContract,
+    SeedDashboard,
     SeedData,
     SeedDevice,
     SeedPointLink,
@@ -167,6 +195,8 @@ PROFILE_BY_SITE: dict[str, str] = {"2bess_1pv": "powerflow_2bess_1pv"}
 # The sites that get prebuilt report templates (build_report_templates): their templates use the
 # site profile's functions, so a site needs that profile.
 REPORT_TEMPLATE_SITES: frozenset[str] = frozenset({"2bess_1pv"})
+# The sites that get prebuilt dashboards (build_dashboards); they use the profile's functions too.
+DASHBOARD_SITES: frozenset[str] = frozenset({"2bess_1pv"})
 
 
 def default_contract_path(parts: tuple[str, str]) -> Path:
@@ -648,6 +678,392 @@ def build_report_templates(site_key: str, site_name: str, point_id: PointIdResol
     ]
 
 
+# One colour per asset across the dashboards, so a series reads the same everywhere.
+POI_COLOR, PV_COLOR, BESS_COLOR, BESS2_COLOR, LOAD_COLOR, FORECAST_COLOR, LIMIT_COLOR = (
+    "#2563eb", "#f59e0b", "#10b981", "#0ea5e9", "#8b5cf6", "#94a3b8", "#64748b",
+)
+RED, AMBER, GREEN = "#ef4444", "#f59e0b", "#22c55e"
+# Fleet / BESS state of charge: low below 15 %, watch 15-25 % and above 90 %.
+SOC_THRESHOLDS = [Threshold(value=0, color=RED), Threshold(value=15, color=AMBER),
+                  Threshold(value=25, color=GREEN), Threshold(value=90, color=AMBER)]
+# A 60 Hz grid: within +-0.05 Hz green, +-0.2 Hz amber, beyond red.
+FREQUENCY_THRESHOLDS = [Threshold(value=0, color=RED), Threshold(value=59.8, color=AMBER),
+                        Threshold(value=59.95, color=GREEN), Threshold(value=60.05, color=AMBER),
+                        Threshold(value=60.2, color=RED)]
+
+
+def status_codes(registers: PowerflowRegistersContract, kind: PowerflowDeviceKind, point: str) -> str:
+    """An enum point's codes as the contract labels them: "0 off · 1 sleeping · ..." (the latest
+    value tables show the number)."""
+    (register,) = [register for register in registers.device_types[kind].registers if register.point == point]
+    labels = register.enum_detail or {}
+    return " · ".join(f"{code} {labels[code].lower().replace('_', ' ')}" for code in sorted(labels, key=int))
+
+
+def build_dashboards(site_key: str, site: PowerflowSite, registers: PowerflowRegistersContract, site_name: str,
+                     point_id: PointIdResolver, device_id: DeviceIdResolver) -> list[SeedDashboard]:
+    """Prebuilt dashboards (on the Sites page, on the site's free ranks): a site overview for the operator, the
+    BESS fleet, the POI's power quality, then daily patterns, equipment status and a readings log (together they
+    use every panel type). For the sites in DASHBOARD_SITES; none for the others."""
+    if site_key not in DASHBOARD_SITES:
+        return []
+
+    def device(name: str) -> str:
+        return f"{site_key}-{name}"
+
+    def point(device_suffix: str, point_name: str, label: str | None = None,
+              color: str | None = None) -> PointTarget:
+        return PointTarget(kind="point", point_id=point_id(device(device_suffix), point_name),
+                           label=label, color=color)
+
+    def function(name: str, label: str, color: str | None = None) -> SiteFunctionTarget:
+        return SiteFunctionTarget(kind="site_function", function=name, label=label, color=color)
+
+    def at(x: int, y: int, w: int, h: int) -> GridPosition:
+        return GridPosition(x=x, y=y, w=w, h=h)
+
+    def text(panel_id: str, title: str, grid: GridPosition, *lines: str) -> TextPanel:
+        return TextPanel(id=panel_id, type="text", title=title, grid=grid, body="\n".join(lines))
+
+    inverter_codes = status_codes(registers, "bess", "InvSt")
+    soc_bands = "red below 15 %, amber 15-25 % and above 90 %, green in between"
+
+    def dashboard(name: str, description: str, time: DashboardTime,
+                  panels: list[DashboardPanel]) -> SeedDashboard:
+        return SeedDashboard(
+            site_name=site_name,
+            dashboard=SiteDashboardCreateRequest(
+                name=name, description=description,
+                definition=DashboardDefinition(time=time, panels=panels),
+            ),
+        )
+
+    overview = dashboard(
+        "Site Overview",
+        "The site at a glance: power at the POI, PV and BESS, fleet state of charge, PV and load "
+        "against their forecasts, status and active alarms.",
+        DashboardTime(range="1D", refresh_seconds=30),
+        [
+            StatPanel(id="poi_power", type="stat", title="POI active power", grid=at(0, 0, 6, 5),
+                      targets=[point("poi_meter", "W", "POI", POI_COLOR)], decimals=0),
+            StatPanel(id="pv_power", type="stat", title="PV output", grid=at(6, 0, 6, 5),
+                      targets=[point("plant_controller", "PvW", "PV", PV_COLOR)], decimals=0),
+            StatPanel(id="bess_power", type="stat", title="BESS power", grid=at(12, 0, 6, 5),
+                      targets=[point("plant_controller", "BessW", "BESS", BESS_COLOR)], decimals=0),
+            GaugePanel(id="fleet_soc", type="gauge", title="Fleet state of charge", grid=at(18, 0, 6, 5),
+                       targets=[point("plant_controller", "BessSoC", "Fleet SoC")], min=0, max=100,
+                       decimals=1, unit="%", thresholds=SOC_THRESHOLDS),
+            TimeseriesPanel(
+                id="power_flow", type="timeseries", title="Power flow", grid=at(0, 5, 15, 10),
+                targets=[
+                    point("poi_meter", "W", "POI", POI_COLOR),
+                    point("plant_controller", "PvW", "PV", PV_COLOR),
+                    point("plant_controller", "BessW", "BESS", BESS_COLOR),
+                    point("load1", "W", "Load", LOAD_COLOR),
+                ],
+            ),
+            LatestTablePanel(
+                id="status", type="latest_table", title="Site status", grid=at(15, 5, 9, 10),
+                show_device=False, show_time=False,
+                targets=[
+                    point("plant_controller", "GridMode", "Grid mode"),
+                    point("plant_controller", "SiteHz", "Frequency"),
+                    point("plant_controller", "SiteV", "Voltage"),
+                    point("plant_controller", "SitePF", "Power factor"),
+                    point("plant_controller", "NInvFlt", "Inverters in fault"),
+                    point("bess1", "InvSt", "BESS 1 state"),
+                    point("bess2", "InvSt", "BESS 2 state"),
+                    point("pv1", "InvSt", "PV state"),
+                    point("load1", "SupplySt", "Load supply"),
+                ],
+            ),
+            TimeseriesPanel(
+                id="pv_vs_forecast", type="timeseries", title="PV: actual, available and forecast",
+                grid=at(0, 15, 12, 8),
+                targets=[
+                    point("pv1", "W", "Actual", PV_COLOR),
+                    point("pv1", "WAvail", "Available", LIMIT_COLOR),
+                    PvForecastTarget(kind="pv_forecast", variable="pv_ac_kw", label="Forecast", color=FORECAST_COLOR),
+                ],
+            ),
+            TimeseriesPanel(
+                id="load_vs_forecast", type="timeseries", title="Load: actual and forecast",
+                grid=at(12, 15, 12, 8),
+                targets=[
+                    point("load1", "W", "Actual", LOAD_COLOR),
+                    LoadForecastTarget(kind="load_forecast", variable="load_kw", label="Forecast",
+                                       color=FORECAST_COLOR),
+                ],
+            ),
+            AlarmsPanel(id="alarms", type="alarms", title="Alarms", grid=at(0, 23, 15, 11)),
+            text(
+                "guide", "Reading this dashboard", at(15, 23, 9, 11),
+                "**Tiles** show the latest reading; the faint line behind it is the time range.",
+                "",
+                f"**Fleet state of charge**: {soc_bands}.",
+                "",
+                "**Grey lines** are forecasts: PV from the weather, load from similar past days.",
+                "",
+                "**Status codes**",
+                f"- Grid mode: {status_codes(registers, 'site', 'GridMode')}",
+                f"- Inverter state: {inverter_codes}",
+                f"- Load supply: {status_codes(registers, 'load', 'SupplySt')}",
+                "",
+                "More detail on the *BESS Fleet* and *POI & Power Quality* dashboards.",
+            ),
+        ],
+    )
+
+    bess_fleet = dashboard(
+        "BESS Fleet",
+        "Both batteries side by side: state of charge, power, headroom to charge and discharge, "
+        "inverter state and their alarms.",
+        DashboardTime(range="1D", refresh_seconds=60),
+        [
+            GaugePanel(id="bess1_soc", type="gauge", title="BESS 1 state of charge", grid=at(0, 0, 6, 6),
+                       targets=[point("bess1", "SoC", "BESS 1")], min=0, max=100, decimals=1, unit="%",
+                       thresholds=SOC_THRESHOLDS),
+            GaugePanel(id="bess2_soc", type="gauge", title="BESS 2 state of charge", grid=at(6, 0, 6, 6),
+                       targets=[point("bess2", "SoC", "BESS 2")], min=0, max=100, decimals=1, unit="%",
+                       thresholds=SOC_THRESHOLDS),
+            StatPanel(
+                id="headroom", type="stat", title="Fleet headroom", grid=at(12, 0, 12, 6), decimals=0,
+                targets=[
+                    point("plant_controller", "BessWAvailDisCha", "Can discharge", BESS_COLOR),
+                    point("plant_controller", "BessWAvailCha", "Can charge", BESS2_COLOR),
+                ],
+            ),
+            TimeseriesPanel(
+                id="bess_power", type="timeseries", title="Active power", grid=at(0, 6, 12, 8),
+                targets=[point("bess1", "W", "BESS 1", BESS_COLOR), point("bess2", "W", "BESS 2", BESS2_COLOR)],
+            ),
+            TimeseriesPanel(
+                id="bess_soc", type="timeseries", title="State of charge", grid=at(12, 6, 12, 8),
+                style="step", y_min=0, y_max=100,
+                targets=[point("bess1", "SoC", "BESS 1", BESS_COLOR), point("bess2", "SoC", "BESS 2", BESS2_COLOR)],
+            ),
+            text(
+                "guide", "Reading the fleet", at(0, 14, 12, 10),
+                f"- **State of charge**: {soc_bands}.",
+                "- **Headroom**: how much more power the fleet can discharge or charge right now, as the "
+                "plant controller reports it.",
+                "- **Active power** and **state of charge** are per battery; each has its own colour on "
+                "every chart.",
+                "",
+                "**Status codes**",
+                f"- Inverter state: {inverter_codes}",
+                f"- Charge state: {status_codes(registers, 'bess', 'ChaSt')}",
+            ),
+            LatestTablePanel(
+                id="bess_status", type="latest_table", title="Inverters", grid=at(12, 14, 12, 10),
+                show_device=False, show_time=False,
+                targets=[
+                    point(bess, name, f"{asset} {quantity}")
+                    for bess, asset in (("bess1", "BESS 1"), ("bess2", "BESS 2"))
+                    for name, quantity in (("InvSt", "inverter state"), ("ChaSt", "charge state"),
+                                           ("Var", "reactive power"), ("PF", "power factor"))
+                ],
+            ),
+            AlarmsPanel(
+                id="bess_alarms", type="alarms", title="BESS alarms", grid=at(0, 24, 24, 6),
+                device_ids=[device_id(device(name)) for name in ("bess1", "bess2", "m_bess1", "m_bess2")],
+            ),
+        ],
+    )
+
+    power_quality = dashboard(
+        "POI & Power Quality",
+        "The grid connection: frequency, power factor, reactive power and losses, the POI's power "
+        "against the assets', its voltages and currents, and each feeder's power.",
+        DashboardTime(range="1D", refresh_seconds=60),
+        [
+            StatPanel(id="frequency", type="stat", title="Frequency", grid=at(0, 0, 6, 5), decimals=3,
+                      targets=[point("poi_meter", "Hz", "POI")], thresholds=FREQUENCY_THRESHOLDS),
+            StatPanel(id="power_factor", type="stat", title="Power factor", grid=at(6, 0, 6, 5), decimals=3,
+                      targets=[point("poi_meter", "PF", "POI")]),
+            StatPanel(id="reactive_power", type="stat", title="Reactive power", grid=at(12, 0, 6, 5), decimals=0,
+                      targets=[point("poi_meter", "VAR", "POI", POI_COLOR)]),
+            StatPanel(id="losses", type="stat", title="Site losses", grid=at(18, 0, 6, 5), decimals=1,
+                      targets=[point("plant_controller", "WLoss", "Losses", LIMIT_COLOR)]),
+            TimeseriesPanel(
+                id="poi_vs_assets", type="timeseries", title="Active power: POI and assets", grid=at(0, 5, 12, 8),
+                targets=[
+                    function("site-poi-active-power", "POI", POI_COLOR),
+                    function("site-assets-active-power", "Assets", BESS_COLOR),
+                ],
+            ),
+            TimeseriesPanel(
+                id="reactive", type="timeseries", title="Reactive power: POI and assets", grid=at(12, 5, 12, 8),
+                targets=[
+                    function("site-poi-reactive-power", "POI", POI_COLOR),
+                    function("site-assets-reactive-power", "Assets", BESS_COLOR),
+                ],
+            ),
+            TimeseriesPanel(
+                id="voltages", type="timeseries", title="POI line-to-line voltages", grid=at(0, 13, 12, 8),
+                y_min=round(site.grid.vn_kv * 0.9, 2), y_max=round(site.grid.vn_kv * 1.1, 2),  # nominal +-10 %
+                targets=[point("poi_meter", name, label) for name, label in
+                         (("PhVphAB", "AB"), ("PhVphBC", "BC"), ("PhVphCA", "CA"))],
+            ),
+            TimeseriesPanel(
+                id="currents", type="timeseries", title="POI phase currents", grid=at(12, 13, 12, 8),
+                targets=[point("poi_meter", name, label) for name, label in
+                         (("AphA", "A"), ("AphB", "B"), ("AphC", "C"), ("AN", "Neutral"))],
+            ),
+            TimeseriesPanel(
+                id="poi_frequency", type="timeseries", title="POI frequency", grid=at(0, 21, 12, 10),
+                y_min=59.5, y_max=60.5,
+                targets=[point("poi_meter", "Hz", "Frequency", POI_COLOR)],
+            ),
+            LatestTablePanel(
+                id="feeders", type="latest_table", title="Feeders", grid=at(12, 21, 12, 10),
+                show_device=False, show_time=False,
+                targets=[
+                    point(meter, name, f"{feeder} {quantity}")
+                    for meter, feeder in (("m_bess1", "BESS 1"), ("m_bess2", "BESS 2"), ("m_pv1", "PV"))
+                    for name, quantity in (("W", "active power"), ("VAR", "reactive power"), ("PF", "power factor"))
+                ],
+            ),
+            text(
+                "limits", "Limits used here", at(0, 31, 24, 5),
+                "- **Frequency** (60 Hz): green within ±0.05 Hz, amber to ±0.2 Hz, red beyond; the chart "
+                "shows 59.5-60.5 Hz.",
+                f"- **Voltage**: nominal {site.grid.vn_kv:g} kV line to line; the chart shows ±10 %.",
+                "- **Assets** is the sum of BESS 1, BESS 2 and PV, measured at their inverters.",
+                "- **Feeders**: one meter per asset, between the asset and its collector bus.",
+            ),
+        ],
+    )
+    bess_discharge_kw = max(bess.p_discharge_max_kw for bess in site.bess)
+    bess_charge_kw = max(bess.p_charge_max_kw for bess in site.bess)
+    pv_max_kw = max(pv.p_max_kw for pv in site.pv)
+
+    patterns = dashboard(
+        "Daily Patterns",
+        "A week by hour of day and how readings spread: when the site imports and exports, when PV "
+        "produces and the load peaks, how tightly frequency holds and where the batteries sit.",
+        DashboardTime(range="1W", refresh_seconds=300),
+        [
+            HeatmapPanel(id="poi_heatmap", type="heatmap", title="POI active power by hour", grid=at(0, 0, 12, 9),
+                         targets=[point("poi_meter", "W", "POI", POI_COLOR)], decimals=0),
+            HeatmapPanel(id="pv_heatmap", type="heatmap", title="PV output by hour", grid=at(12, 0, 12, 9),
+                         targets=[point("pv1", "W", "PV", PV_COLOR)], decimals=0, color_min=0, color_max=pv_max_kw),
+            HeatmapPanel(id="load_heatmap", type="heatmap", title="Load by hour", grid=at(0, 9, 12, 9),
+                         targets=[point("load1", "W", "Load", LOAD_COLOR)], decimals=0),
+            HistogramPanel(id="frequency_spread", type="histogram", title="POI frequency spread", grid=at(12, 9, 12, 9),
+                           targets=[point("poi_meter", "Hz", "Frequency", POI_COLOR)], bins=40,
+                           min=59.9, max=60.1, decimals=3),
+            HistogramPanel(
+                id="soc_spread", type="histogram", title="State of charge spread", grid=at(0, 18, 12, 9),
+                bins=20, min=0, max=100, decimals=0, unit="%",
+                targets=[point("bess1", "SoC", "BESS 1", BESS_COLOR), point("bess2", "SoC", "BESS 2", BESS2_COLOR)],
+            ),
+            HistogramPanel(
+                id="power_factor_spread", type="histogram", title="Power factor spread", grid=at(12, 18, 12, 9),
+                bins=25, decimals=2,
+                targets=[point("poi_meter", "PF", "POI", POI_COLOR), point("pv1", "PF", "PV", PV_COLOR)],
+            ),
+            text(
+                "guide", "Reading these patterns", at(0, 27, 24, 5),
+                "- **Heatmaps**: one row per day, one column per hour of the day (site time); darker is a "
+                "higher hourly average. PV is shaded from 0 to its rating "
+                f"({pv_max_kw:g} kW), the others from their lowest to highest hour.",
+                "- **Histograms** count every reading of the week in equal buckets; frequency is shown "
+                "within ±0.1 Hz of 60 Hz, state of charge from 0 to 100 %. Readings outside are counted "
+                "below or above.",
+            ),
+        ],
+    )
+
+    equipment = dashboard(
+        "Equipment Status",
+        "What each piece of equipment is doing and has done today: inverter, charge and grid states "
+        "over time, the plant controller's alarm bits, each asset's power and charge against its "
+        "rating, and whether every device is still being read.",
+        DashboardTime(range="1D", refresh_seconds=30),
+        [
+            StateTimelinePanel(
+                id="states", type="state_timeline", title="Operating states", grid=at(0, 0, 16, 10),
+                targets=[
+                    point("plant_controller", "GridMode", "Grid mode"),
+                    point("bess1", "InvSt", "BESS 1 inverter"),
+                    point("bess1", "ChaSt", "BESS 1 charge"),
+                    point("bess2", "InvSt", "BESS 2 inverter"),
+                    point("bess2", "ChaSt", "BESS 2 charge"),
+                    point("pv1", "InvSt", "PV inverter"),
+                    point("pv1", "ConnSt", "PV connection"),
+                    point("load1", "SupplySt", "Load supply"),
+                ],
+            ),
+            DataFreshnessPanel(id="freshness", type="data_freshness", title="Device communication",
+                               grid=at(16, 0, 8, 10), stale_after_seconds=60),
+            StateTimelinePanel(
+                id="controller_alarms", type="state_timeline", title="Plant controller alarms", grid=at(0, 10, 16, 7),
+                targets=[
+                    PointTarget(kind="point", point_id=point_id(device("plant_controller"), "Alrm"), bit=bit,
+                                label=label)
+                    for bit, label in ((0, "Device comm loss"), (2, "POI meter fail"), (4, "Export limit active"),
+                                       (5, "Control disabled"))
+                ],
+            ),
+            BarGaugePanel(
+                id="soc_bars", type="bar_gauge", title="State of charge", grid=at(16, 10, 8, 7),
+                orientation="vertical", min=0, max=100, decimals=0, unit="%", thresholds=SOC_THRESHOLDS,
+                targets=[point("bess1", "SoC", "BESS 1"), point("bess2", "SoC", "BESS 2"),
+                         point("plant_controller", "BessSoC", "Fleet")],
+            ),
+            BarGaugePanel(
+                id="asset_power", type="bar_gauge", title="Asset power now", grid=at(0, 17, 16, 6),
+                min=-bess_charge_kw, max=max(bess_discharge_kw, pv_max_kw), decimals=0,
+                targets=[point("bess1", "W", "BESS 1", BESS_COLOR), point("bess2", "W", "BESS 2", BESS2_COLOR),
+                         point("pv1", "W", "PV", PV_COLOR), point("load1", "W", "Load", LOAD_COLOR)],
+            ),
+            text(
+                "guide", "Reading equipment status", at(16, 17, 8, 6),
+                "- **Bands** show each state as it changed through the day; hover for the time.",
+                "- **Alarm lanes** are single bits of the plant controller's alarm word.",
+                f"- **Asset power**: -{bess_charge_kw:g} kW (charging) to {max(bess_discharge_kw, pv_max_kw):g} kW.",
+                "- **Stale**: no reading in the last minute.",
+            ),
+        ],
+    )
+
+    readings_log = dashboard(
+        "Readings Log",
+        "The raw readings behind the charts, newest first, ready to download as CSV: the POI meter, "
+        "BESS 1 and the PV inverter over the last six hours.",
+        DashboardTime(range="6H", refresh_seconds=60),
+        [
+            TablePanel(
+                id="poi_log", type="table", title="POI meter", grid=at(0, 0, 12, 12), max_rows=2000,
+                targets=[point("poi_meter", name, label) for name, label in
+                         (("W", "Active power"), ("VAR", "Reactive power"), ("PF", "Power factor"), ("Hz", "Frequency"))],
+            ),
+            TablePanel(
+                id="bess_log", type="table", title="BESS 1", grid=at(12, 0, 12, 12), max_rows=2000,
+                targets=[point("bess1", name, label) for name, label in
+                         (("W", "Active power"), ("SoC", "State of charge"), ("ChaSt", "Charge state"))],
+            ),
+            TablePanel(
+                id="pv_log", type="table", title="PV inverter", grid=at(0, 12, 16, 10), newest_first=False, max_rows=500,
+                targets=[point("pv1", name, label) for name, label in
+                         (("W", "Active power"), ("WAvail", "Available"), ("InvSt", "State"))],
+            ),
+            DataFreshnessPanel(
+                id="meter_freshness", type="data_freshness", title="Meters", grid=at(16, 12, 8, 6),
+                stale_after_seconds=30,
+                device_ids=[device_id(device(name)) for name in ("poi_meter", "m_bess1", "m_bess2", "m_pv1")],
+            ),
+            text(
+                "guide", "Using the log", at(16, 18, 8, 4),
+                "Each table is one device, one row per reading time. **Download CSV** saves every row of the time range "
+                "(up to the table's row limit). The PV table runs oldest first.",
+            ),
+        ],
+    )
+    return [overview, bess_fleet, power_quality, patterns, equipment, readings_log]
+
+
 def build_seed(site_key: str, registers: PowerflowRegistersContract,
                sites: PowerflowSitesContract) -> SeedData:
     """The seed for one of powerflow's default sites (e.g. "2bess_1pv")."""
@@ -678,6 +1094,9 @@ def build_seed(site_key: str, registers: PowerflowRegistersContract,
         },
         report_templates=lambda point_id, device_id: build_report_templates(
             site_key, site_request.name, point_id, device_id
+        ),
+        dashboards=lambda point_id, device_id: build_dashboards(
+            site_key, site, registers, site_request.name, point_id, device_id
         ),
     )
 

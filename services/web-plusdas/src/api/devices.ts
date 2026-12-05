@@ -106,6 +106,11 @@ export const devicesApi = {
     }
   },
 
+  /** The site's devices with their points, soft-deleted devices and points included: only for
+   * naming what was deleted (never to offer it for picking). */
+  getBySiteWithPointsIncludingDeleted: async (siteId: string): Promise<DevicePointsEntry[]> =>
+    (await devicesApi.list(siteId)).map(toPointsEntry),
+
   /** The site's active devices as backend-ot sends them, with their points. */
   getRecords: async (siteId: string): Promise<DeviceRecord[]> => {
     try {

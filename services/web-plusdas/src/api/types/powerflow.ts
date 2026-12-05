@@ -84,6 +84,15 @@ export type AutoDispatchPhase = Schemas['AutoDispatchPhase'];
 // Site-wide defaults, or one BESS's overrides (every field optional; omitted = fall back).
 export type AutoDispatchBessSettings = Schemas['AutoDispatchBessSettings'];
 
+// Run modes: a run preset sets auto dispatch and the batteries in one click (null = manual), and
+// random events start the site's event scenarios at random times, a few per sim day.
+export type RunPreset = Schemas['RunPreset'];
+export type RunPresetRequest = Schemas['RunPresetRequest'];
+export type RunPresetStatus = Schemas['RunPresetStatus'];
+export type RandomEventsRequest = Schemas['RandomEventsRequest'];
+export type RandomEventsReport = Schemas['RandomEventsReport'];
+export type PlannedEvent = Schemas['PlannedEvent'];
+
 // Measurements: the native snapshot, and the PAE point-standard device view
 export type Snapshot = Schemas['Snapshot'];
 export type DevicesSnapshot = Schemas['DevicesSnapshot'];

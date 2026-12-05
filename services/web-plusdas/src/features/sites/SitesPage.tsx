@@ -1,24 +1,56 @@
-import { useState } from "react";
-import { useBreakpoint } from "@/shared/hooks/use-mobile";
+import { Suspense, useState, type ComponentType } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Card, CardContent } from "@/components/ui/card";
 import type { Site } from "@/api/types/sites";
 import { sitesApi } from "@/api";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Collapsible, CollapsibleContent } from "@/components/ui/collapsible";
 import {
-  Building2, Search, MapPin, Filter, Settings,
-  AlertTriangle, CheckCircle, ChevronRight, Clock, List, Network
+  ArrowDown, ArrowUp, ArrowUpToLine, Building2, Check, ListOrdered, MapPin, RotateCcw, Settings,
+  AlertTriangle, CheckCircle, ChevronRight, Clock, LayoutDashboard, List, Network
 } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { SiteHealthCounts } from "./components/SiteHealthCounts";
-import { SiteHealthPanel } from "./components/SiteHealthPanel";
 import { SITE_STATS_REFRESH_MS } from "./hooks/useSiteHealth";
+import { isSiteIdList, movedOrder, orderSites, type SiteMove } from "./lib/siteOrder";
+import { PREFERENCE_KEYS, usePreference } from "@/shared/hooks/usePreference";
 
-function SiteListItem({ site, onSelect }: { site: Site; onSelect: (site: Site) => void }) {
+/** What an expanded site card shows (the site's ranked dashboards); app/ provides it, since a
+ * feature doesn't import another. */
+export type SiteDetailComponent = ComponentType<{ siteId: string; siteTimeZone?: string | null }>;
+
+interface SiteListItemProps {
+  site: Site;
+  onSelect: (site: Site) => void;
+  SiteDetail?: SiteDetailComponent;
+  /** Set while the user reorders the sites: the arrows to move this one. */
+  reorder?: { canMoveUp: boolean; canMoveDown: boolean; onMove: (move: SiteMove) => void };
+}
+
+const NO_SITE_ORDER: string[] = [];
+
+function ReorderArrows({ siteName, reorder }: { siteName: string; reorder: NonNullable<SiteListItemProps["reorder"]> }) {
+  const arrows: { move: SiteMove; label: string; icon: typeof ArrowUp; enabled: boolean }[] = [
+    { move: "top", label: `Move ${siteName} to the top`, icon: ArrowUpToLine, enabled: reorder.canMoveUp },
+    { move: "up", label: `Move ${siteName} up`, icon: ArrowUp, enabled: reorder.canMoveUp },
+    { move: "down", label: `Move ${siteName} down`, icon: ArrowDown, enabled: reorder.canMoveDown },
+  ];
+  return (
+    <div className="flex shrink-0 flex-col justify-center gap-1 border-r border-border bg-muted/30 px-2 py-2">
+      {arrows.map(({ move, label, icon: Icon, enabled }) => (
+        <Button
+          key={move} variant="ghost" size="icon" className="h-8 w-8" aria-label={label} title={label}
+          disabled={!enabled} onClick={() => reorder.onMove(move)}
+        >
+          <Icon className="h-4 w-4" />
+        </Button>
+      ))}
+    </div>
+  );
+}
+
+function SiteListItem({ site, onSelect, SiteDetail, reorder }: SiteListItemProps) {
   const navigate = useNavigate();
   const [open, setOpen] = useState(false);
 
@@ -45,6 +77,11 @@ function SiteListItem({ site, onSelect }: { site: Site; onSelect: (site: Site) =
     navigate(`/sld?siteId=${encodeURIComponent(site.id)}`);
   };
 
+  const handleOpenSite = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    navigate(`/sites/${encodeURIComponent(site.id)}`);
+  };
+
   const handleViewDevices = (e: React.MouseEvent) => {
     e.stopPropagation();
     onSelect(site);
@@ -63,6 +100,8 @@ function SiteListItem({ site, onSelect }: { site: Site; onSelect: (site: Site) =
     <Card>
       <Collapsible open={open} onOpenChange={setOpen}>
         <CardContent className="p-0">
+          <div className="flex">
+          {reorder && <ReorderArrows siteName={site.name} reorder={reorder} />}
           <div
             role="button"
             tabIndex={0}
@@ -70,7 +109,7 @@ function SiteListItem({ site, onSelect }: { site: Site; onSelect: (site: Site) =
             aria-label={`${open ? "Collapse" : "Expand"} ${site.name}`}
             onClick={() => setOpen((isOpen) => !isOpen)}
             onKeyDown={handleToggleKey}
-            className="flex flex-wrap items-center gap-x-6 gap-y-3 p-4 cursor-pointer rounded-lg hover:bg-muted/30 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="flex min-w-0 flex-1 flex-wrap items-center gap-x-6 gap-y-3 p-4 cursor-pointer rounded-lg hover:bg-muted/30 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             {/* Left: the site and its alarm counts. Right: operator, status and actions, wrapping
                 under the left part (still right-aligned) when the card is too narrow for one line. */}
@@ -109,6 +148,14 @@ function SiteListItem({ site, onSelect }: { site: Site; onSelect: (site: Site) =
               </Badge>
               <div className="flex gap-2">
                 <Button
+                  size="sm"
+                  onClick={handleOpenSite}
+                  className="gap-2"
+                >
+                  <LayoutDashboard className="w-4 h-4" />
+                  Dashboards
+                </Button>
+                <Button
                   variant="outline"
                   size="sm"
                   onClick={handleViewDevices}
@@ -129,8 +176,13 @@ function SiteListItem({ site, onSelect }: { site: Site; onSelect: (site: Site) =
               </div>
             </div>
           </div>
+          </div>
           <CollapsibleContent className="border-t border-border px-4 py-3">
-            <SiteHealthPanel siteId={site.id} />
+            {SiteDetail && (
+              <Suspense fallback={<p className="text-sm text-muted-foreground" role="status">Loading…</p>}>
+                <SiteDetail siteId={site.id} siteTimeZone={site.timezone} />
+              </Suspense>
+            )}
           </CollapsibleContent>
         </CardContent>
       </Collapsible>
@@ -138,30 +190,19 @@ function SiteListItem({ site, onSelect }: { site: Site; onSelect: (site: Site) =
   );
 }
 
-export default function Sites() {
+export default function Sites({ SiteDetail }: { SiteDetail?: SiteDetailComponent }) {
   const { data: sites = [], isLoading, isError } = useQuery<Site[]>({
     queryKey: ['sites'],
     queryFn: sitesApi.getAll,
     refetchInterval: SITE_STATS_REFRESH_MS,
   });
-  const [searchQuery, setSearchQuery] = useState("");
-  const [statusFilter, setStatusFilter] = useState<string>("all");
-  const [typeFilter, setTypeFilter] = useState<string>("all");
-
   const navigate = useNavigate();
-  // By breakpoint, not width: a phone turned sideways is still a phone.
-  const isPhone = useBreakpoint() === "phone";
-
-  const filteredSites = sites.filter(site => {
-    const matchesSearch = site.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      site.location.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      site.operator.toLowerCase().includes(searchQuery.toLowerCase());
-
-    const matchesStatus = statusFilter === 'all' || site.status === statusFilter;
-    const matchesType = typeFilter === 'all' || site.type === typeFilter;
-
-    return matchesSearch && matchesStatus && matchesType;
-  });
+  // The user's own order (saved for them in intelli-gateway); new sites follow, newest first.
+  const [siteOrder, setSiteOrder] = usePreference<string[]>(PREFERENCE_KEYS.siteOrder, NO_SITE_ORDER, isSiteIdList);
+  const [reordering, setReordering] = useState(false);
+  const orderedSites = orderSites(sites, siteOrder);
+  const orderedIds = orderedSites.map(site => site.id);
+  const moveSite = (siteId: string, move: SiteMove) => setSiteOrder(movedOrder(orderedIds, siteId, move));
 
   const handleSiteSelect = (site: Site) => {
     navigate(`/site-devices?siteId=${encodeURIComponent(site.id)}`, { state: { selectedSite: site } });
@@ -194,10 +235,29 @@ export default function Sites() {
           <div>
             <h1 className="text-2xl md:text-3xl font-bold text-foreground">Sites</h1>
             <p className="text-muted-foreground mt-1">
-              Expand a site to see its active alarms
+              Expand a site to see its dashboards
             </p>
           </div>
-          <div className="flex space-x-2">
+          <div className="flex flex-wrap gap-2">
+            {reordering ? (
+              <>
+                <Button variant="outline" size="sm" className="gap-2" disabled={siteOrder.length === 0} onClick={() => setSiteOrder([])}>
+                  <RotateCcw className="w-4 h-4" />
+                  Reset order
+                </Button>
+                <Button size="sm" className="gap-2" onClick={() => setReordering(false)}>
+                  <Check className="w-4 h-4" />
+                  Done
+                </Button>
+              </>
+            ) : (
+              sites.length > 1 && (
+                <Button variant="outline" size="sm" className="gap-2" onClick={() => setReordering(true)}>
+                  <ListOrdered className="w-4 h-4" />
+                  Reorder
+                </Button>
+              )
+            )}
             <Button variant="outline" size="sm" onClick={() => navigate('/sites/manage')}>
               <Settings className="w-4 h-4 mr-2" />
               Manage
@@ -206,67 +266,26 @@ export default function Sites() {
         </div>
       </div>
 
-      {/* Search and filters: tablets and laptops only; phones list every site. */}
-      {!isPhone && (
-      <div className="border-b border-border p-4 md:p-6">
-        <div className="flex flex-col sm:flex-row gap-4 items-start sm:items-center justify-between">
-          <div className="flex flex-1 flex-wrap gap-4 items-center">
-            <div className="relative w-full sm:w-auto sm:flex-1 sm:min-w-[14rem] max-w-md">
-              <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 w-4 h-4 text-muted-foreground" />
-              <Input
-                placeholder="Search sites, locations, or operators..."
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                className="pl-10"
-              />
-            </div>
-
-            <Select value={statusFilter} onValueChange={setStatusFilter}>
-              <SelectTrigger className="w-32">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">All Status</SelectItem>
-                <SelectItem value="online">Online</SelectItem>
-                <SelectItem value="warning">Warning</SelectItem>
-                <SelectItem value="offline">Offline</SelectItem>
-              </SelectContent>
-            </Select>
-
-            <Select value={typeFilter} onValueChange={setTypeFilter}>
-              <SelectTrigger className="w-32">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">All Types</SelectItem>
-                <SelectItem value="substation">Substation</SelectItem>
-                <SelectItem value="plant">Plant</SelectItem>
-                <SelectItem value="facility">Facility</SelectItem>
-              </SelectContent>
-            </Select>
-
-            <Button variant="outline" size="sm">
-              <Filter className="w-4 h-4 mr-2" />
-              More Filters
-            </Button>
-          </div>
-        </div>
-      </div>
-      )}
-
       <div className="flex-1 overflow-auto p-4 md:p-6">
-        {filteredSites.length === 0 ? (
+        {sites.length === 0 ? (
           <div className="text-center py-12">
             <Building2 className="w-12 h-12 text-muted-foreground mx-auto mb-4" />
-            <h3 className="text-lg font-semibold mb-2">No sites found</h3>
+            <h3 className="text-lg font-semibold mb-2">No sites yet</h3>
             <p className="text-muted-foreground">
-              Try adjusting your search criteria or filters
+              Add one with Manage
             </p>
           </div>
         ) : (
           <div className="space-y-3">
-            {filteredSites.map((site) => (
-              <SiteListItem key={site.id} site={site} onSelect={handleSiteSelect} />
+            {orderedSites.map((site, index) => (
+              <SiteListItem
+                key={site.id} site={site} onSelect={handleSiteSelect} SiteDetail={SiteDetail}
+                reorder={reordering ? {
+                  canMoveUp: index > 0,
+                  canMoveDown: index < orderedSites.length - 1,
+                  onMove: move => moveSite(site.id, move),
+                } : undefined}
+              />
             ))}
           </div>
         )}

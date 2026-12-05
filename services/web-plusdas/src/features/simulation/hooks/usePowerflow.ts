@@ -19,6 +19,9 @@ export const powerflowKeys = {
   conditions: ["powerflow", "conditions"] as const,
   faultCauses: ["powerflow", "fault-causes"] as const,
   autoDispatch: ["powerflow", "auto-dispatch"] as const,
+  runPresets: ["powerflow", "run-presets"] as const,
+  runPreset: ["powerflow", "run-preset"] as const,
+  randomEvents: ["powerflow", "random-events"] as const,
   bessBattery: (ids: string[]) => ["powerflow", "bess-battery", ...ids] as const,
   devices: ["powerflow", "devices"] as const,
   deviceHistory: (device: string, points: string[]) => ["powerflow", "device-history", device, ...points] as const,
@@ -129,6 +132,33 @@ export function useAutoDispatch(enabled = true) {
   return useQuery({
     queryKey: powerflowKeys.autoDispatch,
     queryFn: powerflowApi.getAutoDispatch,
+    enabled,
+    refetchInterval: STATUS_POLL_MS,
+    retry: false,
+  });
+}
+
+/** The run presets powerflow offers (they don't change while it runs). */
+export function useRunPresets() {
+  return useQuery({ queryKey: powerflowKeys.runPresets, queryFn: powerflowApi.listRunPresets, staleTime: Infinity, retry: false });
+}
+
+/** The run preset in effect, null = manual (polled while shown: a change by hand ends it). */
+export function useRunPreset(enabled = true) {
+  return useQuery({
+    queryKey: powerflowKeys.runPreset,
+    queryFn: powerflowApi.getRunPreset,
+    enabled,
+    refetchInterval: STATUS_POLL_MS,
+    retry: false,
+  });
+}
+
+/** Random events of the active site: on/off, what they draw from and the day's plan (polled while shown). */
+export function useRandomEvents(enabled = true) {
+  return useQuery({
+    queryKey: powerflowKeys.randomEvents,
+    queryFn: powerflowApi.getRandomEvents,
     enabled,
     refetchInterval: STATUS_POLL_MS,
     retry: false,

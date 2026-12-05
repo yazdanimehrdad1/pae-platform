@@ -26,6 +26,7 @@ class TestSiteCascadeTables:
             "report_runs",
             "report_schedules",
             "report_templates",
+            "site_dashboards",
             "site_slds",
             "sites",
         ]

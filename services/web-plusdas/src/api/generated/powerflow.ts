@@ -541,6 +541,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/sim/random-events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Random events now: on or off, what they draw from and the day's plan */
+        get: operations["get_random_events_api_sim_random_events_get"];
+        /**
+         * Turn random events on or off
+         * @description On: every sim day, `events_per_day` of the site's event scenarios start at random times (seeded by the site's seed and the day). A scenario still running at its time is skipped. Turning it on again plans afresh from the next step; activate and reset turn it off. Works in any run state.
+         */
+        put: operations["put_random_events_api_sim_random_events_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/sim/reset": {
         parameters: {
             query?: never;
@@ -552,6 +573,44 @@ export interface paths {
         put?: never;
         /** Stop and return to the initial state */
         post: operations["reset_api_sim_reset_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sim/run-preset": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The run preset in effect; null = manual */
+        get: operations["get_run_preset_api_sim_run_preset_get"];
+        /**
+         * Apply a run preset, or go back to manual
+         * @description A preset: each BESS jumps to a random SOC in its range at its round-trip efficiency, then auto dispatch starts fresh with its settings. null: manual (nothing in the run changes). Changing auto dispatch or a battery by hand also returns to manual; activate and reset do too. Works in any run state.
+         */
+        put: operations["put_run_preset_api_sim_run_preset_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sim/run-presets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The run presets, in the order to offer */
+        get: operations["list_run_presets_api_sim_run_presets_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -2141,6 +2200,21 @@ export interface components {
              */
             q_std_pct: number;
         };
+        /** PlannedEvent */
+        PlannedEvent: {
+            /** Scenario */
+            scenario: string;
+            /**
+             * Sim Time
+             * Format: date-time
+             */
+            sim_time: string;
+            /**
+             * Step
+             * @description The engine step it starts at (its step 1).
+             */
+            step: number;
+        };
         /** PoiConfig */
         PoiConfig: {
             /** @description The POI breaker. Open = the whole site is de-energised (no islanding). */
@@ -2563,6 +2637,90 @@ export interface components {
              */
             q_mode: string;
         };
+        /** RandomEventsReport */
+        RandomEventsReport: {
+            /** Enabled */
+            enabled: boolean;
+            /** Events Per Day */
+            events_per_day: number | null;
+            /**
+             * Scenarios
+             * @description The scenarios drawn from.
+             */
+            scenarios: string[];
+            /**
+             * Skipped
+             * @description Events skipped: their scenario was still running.
+             */
+            skipped: number;
+            /**
+             * Started
+             * @description Events started since random events were turned on.
+             */
+            started: number;
+            /**
+             * Upcoming
+             * @description Planned for the current sim day, in order.
+             */
+            upcoming: components["schemas"]["PlannedEvent"][];
+        };
+        /** RandomEventsRequest */
+        RandomEventsRequest: {
+            /** Enabled */
+            enabled: boolean;
+            /**
+             * Events Per Day
+             * @default 3
+             */
+            events_per_day: number;
+            /**
+             * Scenarios
+             * @description Draw from these event scenarios of the active site; null = every valid one.
+             */
+            scenarios?: string[] | null;
+        };
+        /** RunPreset */
+        RunPreset: {
+            /** @description % of the charge rating. */
+            charge_pct: components["schemas"]["Span"];
+            /** Description */
+            description: string;
+            /** @description % of the discharge rating. */
+            discharge_pct: components["schemas"]["Span"];
+            /** @description The SOC each BESS jumps to. */
+            initial_soc_pct: components["schemas"]["Span"];
+            /** Label */
+            label: string;
+            /** Name */
+            name: string;
+            /** @description Power noise std, % of the target. */
+            p_noise_std_pct: components["schemas"]["Span"];
+            /** @description null: no extra ramp limit. */
+            ramp_kw_per_s?: components["schemas"]["Span"] | null;
+            /** @description Rest at each edge, sim s. */
+            rest_s: components["schemas"]["Span"];
+            round_trip_efficiency_pct: components["schemas"]["Span"];
+            /** @description Window high edge (its min above soc_low_pct's max). */
+            soc_high_pct: components["schemas"]["Span"];
+            /** @description Window low edge. */
+            soc_low_pct: components["schemas"]["Span"];
+        };
+        /** RunPresetRequest */
+        RunPresetRequest: {
+            /**
+             * Name
+             * @description The preset to apply now (fresh draws each time); null = manual (nothing changes, the run is left as it is).
+             */
+            name: string | null;
+        };
+        /** RunPresetStatus */
+        RunPresetStatus: {
+            /**
+             * Name
+             * @description The preset applied last; null = manual (none applied, or auto dispatch or a battery was changed by hand since).
+             */
+            name: string | null;
+        };
         /**
          * RunState
          * @enum {string}
@@ -2804,6 +2962,16 @@ export interface components {
             step_id: number;
             /** Transformers */
             transformers: components["schemas"]["TransformerMeasurement"][];
+        };
+        /**
+         * Span
+         * @description A range to draw from, uniformly; min = max for a fixed value.
+         */
+        Span: {
+            /** Max */
+            max: number;
+            /** Min */
+            min: number;
         };
         /** SpeedRequest */
         SpeedRequest: {
@@ -4151,6 +4319,68 @@ export interface operations {
             };
         };
     };
+    get_random_events_api_sim_random_events_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RandomEventsReport"];
+                };
+            };
+        };
+    };
+    put_random_events_api_sim_random_events_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RandomEventsRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RandomEventsReport"];
+                };
+            };
+            /** @description A named event scenario isn't on the site. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description A named scenario doesn't fit the running site, or none is left to draw. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     reset_api_sim_reset_post: {
         parameters: {
             query?: never;
@@ -4167,6 +4397,88 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["EngineStatus"];
+                };
+            };
+        };
+    };
+    get_run_preset_api_sim_run_preset_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RunPresetStatus"];
+                };
+            };
+        };
+    };
+    put_run_preset_api_sim_run_preset_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RunPresetRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RunPresetStatus"];
+                };
+            };
+            /** @description No such run preset. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Its SOC window doesn't fit a battery. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    list_run_presets_api_sim_run_presets_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RunPreset"][];
                 };
             };
         };

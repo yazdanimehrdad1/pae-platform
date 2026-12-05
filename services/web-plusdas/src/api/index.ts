@@ -7,6 +7,7 @@ export { alarmsApi } from './alarms';
 export { sldApi } from './sld';
 export { powerflowApi } from './powerflow';
 export { reportsApi } from './reports';
+export { siteDashboardsApi } from './siteDashboards';
 export { forecastApi } from './forecast';
 export { loadForecastApi } from './loadForecast';
 export { authApi, meApi, usersApi } from './me';

@@ -19,6 +19,7 @@ from schemas.api_models.requests import (
     VirtualPointCreateRequest,
 )
 from schemas.api_models.single_line_diagram import SiteSld
+from schemas.dashboards.api import SiteDashboardCreateRequest
 from schemas.reports.api import ReportTemplateCreateRequest
 
 # Resolve a seeded point / device to its id once the rows exist: (device_name, point_name) -> id,
@@ -63,6 +64,14 @@ class SeedReportTemplate(BaseModel):
     template: ReportTemplateCreateRequest
 
 
+class SeedDashboard(BaseModel):
+    """A dashboard to seed on a site (by name); its point/device ids are resolved first. Seeded
+    dashboards get the site's free ranks (1-5) in order, so the Sites page shows them."""
+
+    site_name: str = Field(..., min_length=1)
+    dashboard: SiteDashboardCreateRequest
+
+
 def _no_virtual_points(_point_id: PointIdResolver) -> list[SeedVirtualPoint]:
     return []
 
@@ -85,10 +94,14 @@ def _no_report_templates(
     return []
 
 
+def _no_dashboards(_point_id: PointIdResolver, _device_id: DeviceIdResolver) -> list[SeedDashboard]:
+    return []
+
+
 class SeedData(BaseModel):
     """One seed: its sites, devices (with their NATIVE points, keyed by device name), and the
     parts that reference ids, built once those exist (virtual points, standardized point links,
-    user alarms, SLDs, report templates)."""
+    user alarms, SLDs, report templates, dashboards)."""
 
     model_config = ConfigDict(arbitrary_types_allowed=True)
 
@@ -102,5 +115,6 @@ class SeedData(BaseModel):
     report_templates: Callable[[PointIdResolver, DeviceIdResolver], list[SeedReportTemplate]] = (
         _no_report_templates
     )
+    dashboards: Callable[[PointIdResolver, DeviceIdResolver], list[SeedDashboard]] = _no_dashboards
     # PV array configs, keyed by device name (PV or INVERTER devices only).
     pv_arrays: dict[str, PvArrayConfigUpsertRequest] = Field(default_factory=dict)

@@ -9,6 +9,9 @@ const LiveData = lazy(() => import("@/features/live-data/LiveDataPage"));
 const Alarms = lazy(() => import("@/features/alarms/AlarmsPage"));
 const Sites = lazy(() => import("@/features/sites/SitesPage"));
 const ManageSites = lazy(() => import("@/features/sites/ManageSitesPage"));
+const SiteDashboard = lazy(() => import("@/features/site-dashboard/SiteDashboardPage"));
+// The ranked dashboards an expanded site card steps through on the Sites page (app/ joins the two features).
+const SiteRankedDashboards = lazy(() => import("@/features/site-dashboard/SiteRankedDashboards"));
 const SiteDevices = lazy(() => import("@/features/sites/SiteDevicesPage"));
 const ManageDevices = lazy(() => import("@/features/sites/ManageDevicesPage"));
 const DeviceDetails = lazy(() => import("@/features/devices/DeviceDetailsPage"));
@@ -47,8 +50,9 @@ export const AppRoutes = () => {
           <Route path="/health" element={<Navigate to="/alarms" replace />} />
           <Route path="/historian" element={<DashboardLayout><Historian /></DashboardLayout>} />
           <Route path="/live-data" element={<DashboardLayout><LiveData /></DashboardLayout>} />
-          <Route path="/sites" element={<DashboardLayout><Sites /></DashboardLayout>} />
+          <Route path="/sites" element={<DashboardLayout><Sites SiteDetail={SiteRankedDashboards} /></DashboardLayout>} />
           <Route path="/sites/manage" element={<DashboardLayout><ManageSites /></DashboardLayout>} />
+          <Route path="/sites/:siteId" element={<DashboardLayout><SiteDashboard /></DashboardLayout>} />
           <Route path="/site-devices" element={<DashboardLayout><SiteDevices /></DashboardLayout>} />
           <Route path="/site-devices/manage" element={<DashboardLayout><ManageDevices /></DashboardLayout>} />
           <Route path="/devices/:deviceId" element={<DashboardLayout><DeviceDetails /></DashboardLayout>} />

@@ -38,6 +38,16 @@ class ApiValidationErrorResponse(BaseModel):
     detail: ApiValidationErrorDetail
 
 
+class ApiVersionConflictDetail(ApiErrorDetail):
+    """A 409 for a save made on an outdated version (e.g. a site dashboard)."""
+
+    current_version: int
+
+
+class ApiVersionConflictResponse(BaseModel):
+    detail: ApiVersionConflictDetail
+
+
 # --- /api/cache/* --------------------------------------------------------------------------
 
 

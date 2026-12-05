@@ -22,6 +22,7 @@ from api.routers import (
     live_stream_raw_registers,
     live_stream_register_snapshot,
     reports,
+    site_dashboards,
     site_functions,
     site_profiles,
     sites,
@@ -37,6 +38,7 @@ from helpers.alarms.profile_sync import sync_all_sites_profile_alarms
 from helpers.profile_points.sync import sync_all_sites_profile_points
 from logger import get_logger, setup_logging
 from scheduler.engine import start_scheduler, stop_scheduler
+from services.modbus.client import shutdown_modbus_executor
 
 # Setup logging
 setup_logging(log_level=settings.log_level)
@@ -88,6 +90,7 @@ async def lifespan(_: FastAPI):
     # --- shutdown ---
     logger.info("Shutting down PAE Backend OT")
     await stop_scheduler()
+    shutdown_modbus_executor()
     await close_redis_client()
     await close_all_db_connections()
 
@@ -122,6 +125,7 @@ def create_app() -> FastAPI:
     app.include_router(site_functions.router, prefix="/api", tags=["site-functions"])
     app.include_router(site_profiles.router, prefix="/api", tags=["site-profiles"])
     app.include_router(reports.router, prefix="/api", tags=["reports"])
+    app.include_router(site_dashboards.router, prefix="/api", tags=["site-dashboards"])
 
     logger.info("FastAPI application created")
     return app
