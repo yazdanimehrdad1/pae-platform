@@ -51,6 +51,12 @@ class Settings(BaseSettings):
     redis_max_connections: int = Field(default=50, alias="REDIS_MAX_CONNECTIONS")
     redis_decode_responses: bool = Field(default=True, alias="REDIS_DECODE_RESPONSES")
     redis_health_check_interval: int = Field(default=30, alias="REDIS_HEALTH_CHECK_INTERVAL")
+    # Retries after a failed Redis command (connection/timeout errors), with exponential backoff
+    # capped at REDIS_RETRY_BACKOFF_CAP_S. Kept small on purpose: redis-py's own default (10
+    # retries) makes every call wait ~30 s while Redis is down, which stalled startup, /readyz
+    # and the scheduler. Most of the API doesn't need Redis, so failing fast keeps it serving.
+    redis_retries: int = Field(default=1, ge=0, alias="REDIS_RETRIES")
+    redis_retry_backoff_cap_s: float = Field(default=0.5, gt=0, alias="REDIS_RETRY_BACKOFF_CAP_S")
 
     # Cache Configuration
     cache_default_ttl: int = Field(default=3600, alias="CACHE_DEFAULT_TTL")  # 1 hour default

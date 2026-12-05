@@ -4,15 +4,53 @@ A FastAPI-based REST API service for communicating with Modbus TCP servers using
 
 ## Features
 
-- **GET /api/healthz**: Liveness check (no I/O; the Docker HEALTHCHECK and production health checks hit it). `/api/readyz` checks postgres and redis
+- **GET /api/healthz**: Liveness check (no I/O; the Docker HEALTHCHECK and production health checks hit it). `/api/readyz` checks postgres, redis and that the scheduler is running
 - Robust error handling with proper HTTP status codes
 - Environment variable configuration
 - Clean connection management (no socket leaks)
 - **Distributed Scheduler**: APScheduler with Redis-based leader election so only one instance polls, even with several replicas
 
-## Scheduler Implementation
+## Scheduler and Redis
 
-The service includes a distributed scheduler system for periodic Modbus polling and data storage jobs. **Step 1**: Added the APScheduler dependency to pyproject.toml for async job scheduling. **Step 2**: Configured scheduler settings in config.py including leader lock TTL, heartbeat interval, and pod identification. **Step 3**: Implemented Redis-based distributed locking system with leader election and per-job execution locks in scheduler/locks.py. **Step 4**: Created scheduler engine in scheduler/engine.py that wraps all jobs with lock verification before execution. **Step 5**: Integrated scheduler lifecycle into FastAPI app startup/shutdown hooks for automatic initialization and cleanup.
+APScheduler runs the jobs (Modbus polling, alarm evaluation, profile virtual points, reports)
+inside the API process (`src/scheduler/engine.py`). Redis is used for leader election only
+(plus the `/api/cache` admin surface and live-stream sessions); the rest of the API doesn't
+need it.
+
+**Leader election** (`src/scheduler/locks.py`)
+- Only the replica holding the leader lock runs jobs. The key is
+  `scheduler:<CACHE_KEY_PREFIX>:leader`: scoped per environment, and outside the
+  `<CACHE_KEY_PREFIX>:*` namespace that `DELETE /api/cache/clear` empties.
+- A replica's name is `POD_NAME`, else its host name (the container id under Docker).
+- The lock is taken with `SET NX EX` (`SCHEDULER_LEADER_LOCK_TTL`, 30 s) and renewed by a
+  heartbeat every `SCHEDULER_HEARTBEAT_INTERVAL` (10 s). Renew and release are atomic Redis
+  scripts that act only if this replica still holds the lock, so a replica never extends or
+  deletes another replica's lock.
+- There is no per-job lock: only the leader runs jobs, and each job is added with
+  `max_instances=1`, so a run still going at the next tick makes APScheduler skip that tick.
+- A new replica (e.g. after a redeploy) may wait up to one lock TTL for the previous holder's
+  lock to expire before it leads.
+
+**When Redis is down**
+- The Redis client fails fast: `REDIS_RETRIES` (default 1) retries with exponential backoff
+  capped at `REDIS_RETRY_BACKOFF_CAP_S` (0.5 s), instead of redis-py's default of 10 retries
+  (about 30 s per call). Under Docker a call to a stopped Redis fails in about 2.6 s per
+  attempt (the name lookup), so about 5 s with the default.
+- Startup does one Redis check and carries on: the API serves without Redis.
+- If Redis is down at startup, the scheduler doesn't give up: it retries in the background,
+  first after `SCHEDULER_LEADER_RETRY_INTERVAL` (5 s), doubling up to 60 s, and starts as soon
+  as Redis answers.
+- `/api/readyz` returns 503 with `checks.redis` and/or `checks.scheduler` false until then
+  (`SCHEDULER_ENABLED=false` counts as ready). The cloud stack uses `/api/readyz` as the
+  container health check, so a scheduler that can't start shows as unhealthy instead of
+  polling being silently off.
+- A leader that loses Redis stops leading; the heartbeat takes the lock again once Redis is
+  back.
+
+**Modbus reads** never run on the event loop: the blocking pymodbus calls go to a dedicated
+thread pool (`MODBUS_POLL_WORKERS`, default 8), so a slow or dead device can't stall the API,
+and a site's devices are read in parallel. A device's own `timeout` applies to direct reads;
+aggregator reads use `MODBUS_TIMEOUT_S`.
 
 ## Installation
 

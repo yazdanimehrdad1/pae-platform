@@ -29,7 +29,7 @@ from api.routers import (
 )
 
 # Cache connection imports
-from cache.connection import check_redis_health, close_redis_client, get_redis_client
+from cache.connection import check_redis_health, close_redis_client
 from config import settings
 
 # Database connection imports
@@ -51,14 +51,12 @@ async def lifespan(_: FastAPI):
     # --- startup ---
     logger.info("Starting PAE Backend OT")
 
-    try:
-        await get_redis_client()
-        if await check_redis_health():
-            logger.info("Redis cache initialized successfully")
-        else:
-            logger.warning("Redis health check failed, but continuing startup")
-    except Exception as e:
-        logger.error(f"Failed to initialize Redis: {e}")
+    # One quick check (it creates the client): Redis is optional for most of the API, and the
+    # scheduler retries on its own until Redis answers.
+    if await check_redis_health():
+        logger.info("Redis cache initialized successfully")
+    else:
+        logger.warning("Redis unavailable at startup; continuing (the scheduler will retry)")
 
     try:
         await get_db_pool()
