@@ -49,6 +49,7 @@ from powerflow.conditions.scenario import (
     validate_scenario,
 )
 from powerflow.core.auto_dispatch import (
+    DEFAULT_POWER_PCT,
     AutoDispatchBess,
     AutoDispatchBessSettings,
     AutoDispatchReport,
@@ -61,6 +62,14 @@ from powerflow.core.battery import (
     BessBatteryState,
     with_round_trip,
 )
+from powerflow.core.random_events import (
+    PlannedEvent,
+    PlannedStart,
+    RandomEventsReport,
+    plan_day,
+    steps_per_day,
+)
+from powerflow.core.run_presets import BessDraw, RunPreset, RunPresetStatus
 from powerflow.core.runtime import SiteRuntime, load_load_profile, load_pv_profile
 from powerflow.core.snapshot import Snapshot
 from powerflow.core.state_store import ConditionStore, SetpointStore, StateStore
@@ -138,6 +147,20 @@ class AutoDispatchRun:
     states: dict[str, AutoDispatchBessState]
 
 
+@dataclass(frozen=True)
+class RandomEventsRun:
+    """Random events while on: what to draw from, the current sim day's plan (the starts not yet
+    due) and the counters."""
+
+    events_per_day: int
+    scenarios: dict[str, EventScenario]  # in draw order
+    day: int  # 0 = the day random events were turned on
+    day_start_step: int  # the first step of `day`
+    plan: list[PlannedStart]
+    started: int = 0
+    skipped: int = 0
+
+
 class Engine:
     def __init__(
         self,
@@ -163,6 +186,9 @@ class Engine:
         self.conditions = ConditionStore(initial_conditions(runtime.config))
         self._scenarios: list[ScenarioRun] = []  # in start order; they can overlap
         self._auto_dispatch: AutoDispatchRun | None = None  # None = off
+        self._run_preset: str | None = None  # the preset applied last; None = manual
+        self._preset_applications = 0  # part of the draw seed, so applying again draws afresh
+        self._random_events: RandomEventsRun | None = None  # None = off
         self._state: SimulationState = initial_state(runtime, wall_clock())
         self._round_trip_pct: dict[str, float | None] = {}  # None = the site config's
         self._apply_default_efficiency(runtime)
@@ -331,7 +357,12 @@ class Engine:
         keeps its direction and rest; one that leaves auto dispatch (excluded, or turned off)
         goes back to idle. UnknownAssetError for an override of no BESS; AutoDispatchError for a
         window that doesn't fit its battery. While a BESS is driven, SetpointService rejects its
-        writes."""
+        writes. A change by hand returns the run to manual (no run preset)."""
+        report = self._set_auto_dispatch(request)
+        self._run_preset = None
+        return report
+
+    def _set_auto_dispatch(self, request: AutoDispatchRequest) -> AutoDispatchReport:
         for asset_id in request.bess:
             self._runtime.bess_asset(asset_id)
         settings: dict[str, AutoDispatchSettings] = {}
@@ -376,7 +407,13 @@ class Engine:
 
     def set_battery(self, asset_id: str, request: BessBatteryRequest) -> BessBatteryState:
         """Set the SOC now (clamped to the battery's band) and/or the round-trip efficiency
-        (an explicit null = the site config's). Works in any run state, auto dispatch too."""
+        (an explicit null = the site config's). Works in any run state, auto dispatch too. A
+        change by hand returns the run to manual (no run preset)."""
+        state = self._set_battery(asset_id, request)
+        self._run_preset = None
+        return state
+
+    def _set_battery(self, asset_id: str, request: BessBatteryRequest) -> BessBatteryState:
         asset = self._runtime.bess_asset(asset_id)
         with self._compute_lock:
             if "round_trip_efficiency_pct" in request.model_fields_set:
@@ -389,6 +426,95 @@ class Engine:
                 bess[asset_id] = replace(bess[asset_id], soc_pct=soc_pct)
                 self._state = replace(self._state, bess=bess)
         return self.battery(asset_id)
+
+    # -- run presets -----------------------------------------------------------------------
+
+    def run_preset_status(self) -> RunPresetStatus:
+        return RunPresetStatus(name=self._run_preset)
+
+    def apply_run_preset(self, preset: RunPreset) -> RunPresetStatus:
+        """Set up the run from a preset, with values drawn separately for each BESS (seeded by the
+        site's seed, the current step, how many presets were applied before and the BESS id, so
+        applying again draws afresh): each jumps to its own SOC at its own round-trip efficiency,
+        then auto dispatch starts fresh with each BESS's own settings. AutoDispatchError (nothing
+        changed) when a drawn window doesn't fit a battery."""
+        simulation = self._runtime.config.simulation
+        draws: dict[str, BessDraw] = {}
+        for asset_id, asset in self._runtime.bess.items():
+            stream = zlib.crc32(f"run-preset:{asset_id}".encode())
+            seed = (simulation.seed, self._state.step_index, self._preset_applications, stream)
+            draws[asset_id] = preset.draw(np.random.default_rng(seed))
+            resolve(
+                asset_id,
+                asset.params,
+                AutoDispatchBessSettings(),
+                draws[asset_id].auto_dispatch,
+                DEFAULT_POWER_PCT,
+            )
+        self._preset_applications += 1
+        for asset_id, draw in draws.items():
+            self._set_battery(asset_id, draw.battery)
+        self._set_auto_dispatch(AutoDispatchRequest(enabled=False))
+        self._set_auto_dispatch(
+            AutoDispatchRequest(
+                enabled=True,
+                bess={asset_id: draw.auto_dispatch for asset_id, draw in draws.items()},
+            )
+        )
+        self._run_preset = preset.name
+        return self.run_preset_status()
+
+    def clear_run_preset(self) -> RunPresetStatus:
+        """Back to manual: the run is left as it is, it just isn't the preset's any more."""
+        self._run_preset = None
+        return self.run_preset_status()
+
+    # -- random events ---------------------------------------------------------------------
+
+    def random_events_status(self) -> RandomEventsReport:
+        run = self._random_events
+        if run is None:
+            return RandomEventsReport(
+                enabled=False, events_per_day=None, scenarios=[], upcoming=[], started=0, skipped=0
+            )
+        simulation = self._runtime.config.simulation
+        return RandomEventsReport(
+            enabled=True,
+            events_per_day=run.events_per_day,
+            scenarios=list(run.scenarios),
+            upcoming=[
+                PlannedEvent(
+                    scenario=start.scenario,
+                    step=start.step,
+                    sim_time=sim_time_at(self._state.origin, simulation.step_s, start.step),
+                )
+                for start in run.plan
+            ],
+            started=run.started,
+            skipped=run.skipped,
+        )
+
+    def set_random_events(
+        self, events_per_day: int | None, scenarios: dict[str, EventScenario]
+    ) -> RandomEventsReport:
+        """Turn random events on (`events_per_day` starts per sim day, drawn from `scenarios`,
+        planned from the next step) or off (None). ConditionError when on with no scenario."""
+        if events_per_day is not None and not scenarios:
+            raise ConditionError("random events need at least one event scenario to draw from")
+        with self._compute_lock:
+            if events_per_day is None:
+                self._random_events = None
+            else:
+                self._random_events = self._plan_random_day(
+                    RandomEventsRun(
+                        events_per_day=events_per_day,
+                        scenarios=dict(scenarios),
+                        day=0,
+                        day_start_step=self._state.step_index + 1,
+                        plan=[],
+                    )
+                )
+        return self.random_events_status()
 
     # -- control ---------------------------------------------------------------------------
 
@@ -560,17 +686,66 @@ class Engine:
     def _start_scenario_sync(self, name: str, scenario: EventScenario, at_step: int | None) -> None:
         with self._compute_lock:
             current = self._state.step_index
-            if any(run.name == name and run.pending for run in self._scenarios):
+            if self._scenario_pending(name):
                 raise InvalidStateError(
                     f"event scenario {name!r} is already scheduled or playing; stop it first"
                 )
             if at_step is not None and at_step <= current:
                 raise ConditionError(f"at_step must be after the current step {current}")
-            started_step = current if at_step is None else at_step - 1
-            step_s = self._runtime.config.simulation.step_s
-            run = schedule(name, scenario, started_step, self._state.origin, step_s)
-            # A finished run of the same scenario gives way to the new one.
-            self._scenarios = [item for item in self._scenarios if item.name != name] + [run]
+            self._schedule_scenario(name, scenario, current if at_step is None else at_step - 1)
+
+    def _scenario_pending(self, name: str) -> bool:
+        return any(run.name == name and run.pending for run in self._scenarios)
+
+    def _schedule_scenario(self, name: str, scenario: EventScenario, started_step: int) -> None:
+        """Add a run whose step 1 is `started_step` + 1 (under the compute lock)."""
+        step_s = self._runtime.config.simulation.step_s
+        run = schedule(name, scenario, started_step, self._state.origin, step_s)
+        # A finished run of the same scenario gives way to the new one.
+        self._scenarios = [item for item in self._scenarios if item.name != name] + [run]
+
+    def _plan_random_day(self, run: RandomEventsRun) -> RandomEventsRun:
+        simulation = self._runtime.config.simulation
+        plan = plan_day(
+            list(run.scenarios),
+            run.events_per_day,
+            run.day_start_step,
+            steps_per_day(simulation.step_s),
+            simulation.seed,
+            run.day,
+        )
+        return replace(run, plan=plan)
+
+    def _play_random_events(self, step_index: int) -> None:
+        """Start every planned random event due by `step_index` (its step 1 is this step), then
+        plan the next sim day once this one's last step has run (under the compute lock)."""
+        run = self._random_events
+        if run is None:
+            return
+        day_steps = steps_per_day(self._runtime.config.simulation.step_s)
+        while True:
+            due = [start for start in run.plan if start.step <= step_index]
+            started, skipped = run.started, run.skipped
+            for start in due:
+                if self._scenario_pending(start.scenario):
+                    skipped += 1
+                    continue
+                self._schedule_scenario(
+                    start.scenario, run.scenarios[start.scenario], step_index - 1
+                )
+                started += 1
+            run = replace(
+                run,
+                plan=[start for start in run.plan if start.step > step_index],
+                started=started,
+                skipped=skipped,
+            )
+            if step_index < run.day_start_step + day_steps - 1:  # the day's last step
+                break
+            run = self._plan_random_day(
+                replace(run, day=run.day + 1, day_start_step=run.day_start_step + day_steps)
+            )
+        self._random_events = run
 
     def _stop_scenario_sync(self, name: str | None) -> None:
         with self._compute_lock:
@@ -635,6 +810,7 @@ class Engine:
     def _advance_sync(self, step_index: int) -> Snapshot:
         with self._compute_lock:
             started = time.perf_counter()
+            self._play_random_events(step_index)
             self._play_scenario(step_index)
             # Auto-restore faults due by this step go (so the report shows them gone too).
             self.conditions.update(lambda current: expire_faults(current, step_index))
@@ -673,6 +849,8 @@ class Engine:
             self.conditions.replace_all(initial_conditions(runtime.config))
             self._scenarios = []
             self._auto_dispatch = None
+            self._run_preset = None
+            self._random_events = None
             self._overrun_count = 0
             self._nonconverged_count = 0
             self._last_step_duration_s = None

@@ -22,8 +22,9 @@ from powerflow.conditions.scenario import (
     validate_scenario,
 )
 from powerflow.core.engine import Engine
+from powerflow.core.random_events import RandomEventsReport, RandomEventsRequest
 from powerflow.core.site_library import SiteLibrary
-from powerflow.errors import ConditionError, ProtectedScenarioError
+from powerflow.errors import ConditionError, NotFoundError, ProtectedScenarioError
 from powerflow.site_config import SiteConfig
 from powerflow.storage import ConfigRepository, SiteCategory
 from powerflow.storage.names import check_event_scenario_name, check_site_name
@@ -131,6 +132,34 @@ class EventScenarioLibrary:
                 if await self._repository.sync_builtin_event_scenario(site.name, name, scenario):
                     changed += 1
         return changed
+
+    async def set_random_events(self, request: RandomEventsRequest) -> RandomEventsReport:
+        """Turn random events on or off for the active site. On: draw from the named scenarios
+        (NotFoundError for one the site doesn't have, ConditionError for one that doesn't fit
+        the running config), or from every scenario that fits when none are named."""
+        if not request.enabled:
+            return self._engine.set_random_events(None, {})
+        site = self._site_library.active_site
+        config = self._engine.config
+        stored = [item.name for item in await self._repository.list_event_scenarios(site)]
+        if request.scenarios is not None:
+            unknown = [name for name in request.scenarios if name not in stored]
+            if unknown:
+                raise NotFoundError(
+                    f"no event scenario {', '.join(map(repr, unknown))} on {site!r}"
+                )
+        names = request.scenarios if request.scenarios is not None else stored
+        chosen: dict[str, EventScenario] = {}
+        for name in dict.fromkeys(names):
+            scenario = await self._repository.get_event_scenario(site, name)
+            problems = self._problems(scenario, config)
+            if not problems:
+                chosen[name] = scenario
+            elif request.scenarios is not None:
+                raise ConditionError(
+                    f"{name!r} doesn't fit the running site: {'; '.join(problems)}"
+                )
+        return self._engine.set_random_events(request.events_per_day, chosen)
 
     async def start(self, name: str, at_step: int | None = None) -> ConditionsReport:
         """Play one of the active site's scenarios from the next step, or from engine step

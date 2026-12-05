@@ -34,6 +34,7 @@ from powerflow.interfaces.http import (
     routes_library,
     routes_measurements,
     routes_modbus,
+    routes_run_modes,
     routes_sim,
 )
 from powerflow.interfaces.http.dependencies import get_adapters, get_context
@@ -92,6 +93,7 @@ def build_router(api_version: str) -> APIRouter:
     router.include_router(routes_sim.router)
     router.include_router(routes_conditions.router)
     router.include_router(routes_auto_dispatch.router)
+    router.include_router(routes_run_modes.router)
     router.include_router(routes_config.router)
     router.include_router(routes_library.router)
     router.include_router(routes_event_scenarios.router)
