@@ -119,159 +119,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/cache/clear": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post?: never;
-        /**
-         * Cache Clear All
-         * @description Delete all cache keys and associated data.
-         *
-         *     WARNING: This is a destructive operation that will permanently delete
-         *     all cached data. Use with caution.
-         *
-         *     Returns:
-         *         Dictionary with number of keys deleted
-         */
-        delete: operations["cache_clear_all_api_cache_clear_delete"];
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/cache/delete/{key}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post?: never;
-        /**
-         * Cache Delete
-         * @description Delete a key from cache.
-         */
-        delete: operations["cache_delete_api_cache_delete__key__delete"];
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/cache/exists/{key}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Cache Exists
-         * @description Check if a key exists in cache.
-         */
-        get: operations["cache_exists_api_cache_exists__key__get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/cache/get/{key}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Cache Get
-         * @description Get a value from cache.
-         */
-        get: operations["cache_get_api_cache_get__key__get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/cache/health": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Cache Health
-         * @description Check Redis cache health.
-         */
-        get: operations["cache_health_api_cache_health_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/cache/keys": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Cache List Keys
-         * @description List all cached keys with TTL, optionally filtered by pattern.
-         *
-         *     Args:
-         *         pattern: Optional pattern to match (e.g., "poll:*").
-         *                 If not provided, returns all keys.
-         *
-         *     Returns:
-         *         Dictionary with list of keys (with TTL) and count
-         */
-        get: operations["cache_list_keys_api_cache_keys_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/cache/set": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Cache Set
-         * @description Set a value in cache.
-         */
-        post: operations["cache_set_api_cache_set_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/csv-exports/raw-register-map-csv": {
         parameters: {
             query?: never;
@@ -298,29 +145,6 @@ export interface paths {
          *         Empty CSV file with column headers only
          */
         get: operations["export_raw_register_map_csv_api_csv_exports_raw_register_map_csv_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/db_health": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Db Health
-         * @description Database health check endpoint with detailed information.
-         *
-         *     Returns:
-         *         Dictionary containing database connection status, configuration, and server information
-         */
-        get: operations["db_health_api_db_health_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -812,7 +636,8 @@ export interface paths {
         };
         /**
          * Health Check
-         * @description Health check endpoint that verifies API is running.
+         * @description Liveness: the API process is up. No I/O, and no configuration in the body: nginx serves
+         *     this without a login (Docker and deploy health checks use it).
          */
         get: operations["health_check_api_healthz_get"];
         put?: never;
@@ -1022,37 +847,13 @@ export interface paths {
          *     Gates on the hard runtime dependencies — Postgres and Redis — using the
          *     lightweight shared health checks (a `SELECT 1` and a Redis PING). Returns
          *     HTTP 503 if either is unreachable so k8s stops routing traffic to the pod.
-         *     Kept intentionally cheap; the detailed /db_health and /redis_health endpoints
-         *     are too heavy to run on every probe interval.
+         *     Kept intentionally cheap: it runs on every probe interval.
          *
          *     Also 503 while the scheduler isn't running (still waiting for Redis, or it failed to
          *     start): polling, alarms and reports would silently be off. SCHEDULER_ENABLED=false counts
          *     as ready.
          */
         get: operations["readiness_check_api_readyz_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/redis_health": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Redis Health
-         * @description Redis health check endpoint with detailed information.
-         *
-         *     Returns:
-         *         Dictionary containing Redis connection status, configuration, and server information
-         */
-        get: operations["redis_health_api_redis_health_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2310,48 +2111,6 @@ export interface components {
             start_time: string;
         };
         /**
-         * CacheGetResponse
-         * @description Response model for retrieving a value from the cache.
-         */
-        CacheGetResponse: {
-            /**
-             * Exists
-             * @description Whether the key exists in the cache
-             */
-            exists: boolean;
-            /**
-             * Key
-             * @description Cache key
-             */
-            key: string;
-            /**
-             * Value
-             * @description Cached value, or None if the key is absent
-             */
-            value: unknown;
-        };
-        /**
-         * CacheSetRequest
-         * @description Request model for setting a value in the cache.
-         */
-        CacheSetRequest: {
-            /**
-             * Key
-             * @description Cache key
-             */
-            key: string;
-            /**
-             * Ttl
-             * @description Time-to-live in seconds; None means no expiry
-             */
-            ttl?: number | null;
-            /**
-             * Value
-             * @description Value to cache
-             */
-            value: unknown;
-        };
-        /**
          * CalendarWindow
          * @description A whole day, week (Monday to Monday) or month in the site's time zone. offset -1 is the
          *     previous one (yesterday, last week, last month); 0 is the current one, up to now.
@@ -2699,13 +2458,13 @@ export interface components {
             scan_ranges?: components["schemas"]["DeviceScanRanges"] | null;
             /**
              * Server Address
-             * @description Server address (default: 1)
+             * @description Modbus unit id, 1-255 (default: 1)
              * @default 1
              */
             server_address: number;
             /**
              * Timeout
-             * @description Optional timeout (seconds)
+             * @description Optional timeout (seconds); must be > 0, unset = MODBUS_TIMEOUT_S
              */
             timeout?: number | null;
             /**
@@ -3134,12 +2893,12 @@ export interface components {
             scan_ranges?: components["schemas"]["DeviceScanRanges"] | null;
             /**
              * Server Address
-             * @description Server address
+             * @description Modbus unit id, 1-255
              */
             server_address?: number | null;
             /**
              * Timeout
-             * @description Optional timeout (seconds)
+             * @description Optional timeout (seconds); must be > 0, unset = MODBUS_TIMEOUT_S
              */
             timeout?: number | null;
             /**
@@ -3398,7 +3157,7 @@ export interface components {
         };
         /**
          * HealthResponse
-         * @description Response model for health check.
+         * @description Response model for the Modbus health check (GET /health_modbus_client).
          */
         HealthResponse: {
             /** Detail */
@@ -3933,6 +3692,16 @@ export interface components {
         LiveStreamStopSessionResponse: {
             /** Stopped */
             stopped: string;
+        };
+        /**
+         * LivenessResponse
+         * @description GET /healthz: the process is up. Served without a login, so it carries no configuration.
+         */
+        LivenessResponse: {
+            /** Detail */
+            detail?: string | null;
+            /** Ok */
+            ok: boolean;
         };
         /**
          * LoadForecastTarget
@@ -6748,205 +6517,6 @@ export interface operations {
             };
         };
     };
-    cache_clear_all_api_cache_clear_delete: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": unknown;
-                };
-            };
-        };
-    };
-    cache_delete_api_cache_delete__key__delete: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                key: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": unknown;
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    cache_exists_api_cache_exists__key__get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                key: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": unknown;
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    cache_get_api_cache_get__key__get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                key: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["CacheGetResponse"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    cache_health_api_cache_health_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": unknown;
-                };
-            };
-        };
-    };
-    cache_list_keys_api_cache_keys_get: {
-        parameters: {
-            query?: {
-                pattern?: string | null;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": unknown;
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    cache_set_api_cache_set_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["CacheSetRequest"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
     export_raw_register_map_csv_api_csv_exports_raw_register_map_csv_get: {
         parameters: {
             query: {
@@ -6975,28 +6545,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    db_health_api_db_health_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
                 };
             };
         };
@@ -8080,7 +7628,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HealthResponse"];
+                    "application/json": components["schemas"]["LivenessResponse"];
                 };
             };
         };
@@ -8355,28 +7903,6 @@ export interface operations {
         };
     };
     readiness_check_api_readyz_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-        };
-    };
-    redis_health_api_redis_health_get: {
         parameters: {
             query?: never;
             header?: never;

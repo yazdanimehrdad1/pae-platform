@@ -17,7 +17,7 @@ if __name__ == "__main__":
         "app:app",
         host=settings.api_host,
         port=settings.api_port,
-        reload=True,  # TODO: Disable in production
+        reload=settings.api_reload,  # API_RELOAD=true only for host development (`make run`)
         log_level=settings.log_level.lower()
     )
 

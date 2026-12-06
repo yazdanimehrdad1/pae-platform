@@ -48,7 +48,7 @@ const formSchema = z.object({
   host: z.string().min(1, "Required"),
   port: z.coerce.number().int().min(1).max(65535),
   timeout: z.string(),
-  server_address: z.coerce.number().int().min(1),
+  server_address: z.coerce.number().int().min(1, "Enter 1 to 255").max(255, "Enter 1 to 255"),
   description: z.string(),
   poll_enabled: z.boolean(),
   read_from_aggregator: z.boolean(),
@@ -61,6 +61,11 @@ const formSchema = z.object({
   pv_system_loss_pct: z.string(),
   pv_temp_coefficient_pct_per_c: z.string(),
 }).superRefine((values, ctx) => {
+  // Blank means the server's default timeout; otherwise it must be more than 0 seconds.
+  const timeout = values.timeout.trim();
+  if (timeout !== "" && !(Number(timeout) > 0)) {
+    ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["timeout"], message: "Enter more than 0, or leave blank" });
+  }
   if (!supportsPvArray(values.type) || !hasPvArray(values)) return;
   for (const field of PV_FIELDS) {
     const { min, max, required } = PV_FIELD_RULES[field];
@@ -300,6 +305,7 @@ export function DeviceFormDialog({ open, onOpenChange, device, pvArray, onSubmit
             <div className="space-y-1">
               <Label htmlFor="timeout">Timeout (s)</Label>
               <Input id="timeout" type="number" step="any" {...register("timeout")} />
+              {errors.timeout && <p className="text-xs text-destructive">{errors.timeout.message}</p>}
             </div>
           </div>
 

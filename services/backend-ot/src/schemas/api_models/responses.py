@@ -1,7 +1,7 @@
 """API response models."""
 
 from datetime import datetime
-from typing import Any, Literal
+from typing import Literal
 
 from pydantic import AliasChoices, BaseModel, Field
 
@@ -11,8 +11,14 @@ from schemas.api_models.types import DeviceType, PointClass, Severity
 from schemas.api_models.virtual_points import VirtualPointDefinition
 
 
+class LivenessResponse(BaseModel):
+    """GET /healthz: the process is up. Served without a login, so it carries no configuration."""
+    ok: bool
+    detail: str | None = None
+
+
 class HealthResponse(BaseModel):
-    """Response model for health check."""
+    """Response model for the Modbus health check (GET /health_modbus_client)."""
     ok: bool
     host: str
     port: int
@@ -53,7 +59,6 @@ class DeviceDeleteResponse(BaseModel):
     device_id: int = Field(..., description="Deleted device ID")
     site_id: int = Field(..., description="Site ID for the deleted device")
     mode: Literal["soft", "hard"] = Field(..., description="soft: device_id preserved and restorable; hard: permanently removed")
-
 
 
 class DevicePointsCategoryGrouped(BaseModel):
@@ -126,7 +131,6 @@ class SiteComprehensiveResponse(BaseModel):
         "from_attributes": True,
         "populate_by_name": True,
     }
-
 
 
 class DevicePointResponse(BaseModel):
@@ -287,13 +291,6 @@ class SiteDevicesHealthResponse(BaseModel):
     reachable: int
     unreachable: int
     devices: list[DeviceHealthStatus]
-
-
-class CacheGetResponse(BaseModel):
-    """Response model for retrieving a value from the cache."""
-    key: str = Field(..., description="Cache key")
-    value: Any = Field(..., description="Cached value, or None if the key is absent")
-    exists: bool = Field(..., description="Whether the key exists in the cache")
 
 
 class SiteSldResponse(BaseModel):

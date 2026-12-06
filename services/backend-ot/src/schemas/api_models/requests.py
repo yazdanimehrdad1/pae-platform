@@ -1,6 +1,8 @@
 """API request models."""
 
-from typing import Any, Literal, Optional
+import ipaddress
+import re
+from typing import Literal, Optional
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
@@ -13,6 +15,30 @@ from schemas.api_models.virtual_points import VirtualPointDefinition
 def _normalize_device_type(device_type: object) -> object:
     """Accept any casing for device type; canonical storage form is UPPERCASE."""
     return device_type.upper() if isinstance(device_type, str) else device_type
+
+
+# One hostname label: letters, digits, '-' and '_' (Docker names), not starting or ending with '-'.
+_HOSTNAME_LABEL = re.compile(r"^(?!-)[A-Za-z0-9_-]{1,63}(?<!-)$")
+
+
+def _validate_device_host(host: str | None) -> str | None:
+    """A device host must be an IP address (v4 or v6) or a hostname (RFC 1123 labels).
+
+    The poller and /healthz/site open TCP connections to it, so free text (URLs, spaces,
+    'host:port') is rejected up front instead of failing on every poll.
+    """
+    if host is None:
+        return None
+    host = host.strip()
+    try:
+        ipaddress.ip_address(host)
+        return host
+    except ValueError:
+        pass
+    labels = host.rstrip(".").split(".")
+    if len(host) <= 253 and all(_HOSTNAME_LABEL.match(label) for label in labels):
+        return host
+    raise ValueError("host must be an IP address or a hostname (e.g. 10.0.0.5 or rtac-1.site.local)")
 
 
 def _normalize_uppercase(value: object) -> object:
@@ -53,7 +79,6 @@ class Location(BaseModel):
     zip_code: int = Field(..., ge=0, description="Zip/postal code")
 
 
-
 class DeviceCreateRequest(BaseModel):
     """Request model for creating a new device."""
     name: str = Field(..., min_length=1, max_length=255, description="Unique device name/identifier")
@@ -67,8 +92,12 @@ class DeviceCreateRequest(BaseModel):
     model: str | None = Field(default=None, max_length=255, description="Device model")
     host: str = Field(..., min_length=1, max_length=255, description="Device hostname or IP address")
     port: int = Field(default=502, ge=1, le=65535, description="Device port (default: 502)")
-    timeout: float | None = Field(default=None, ge=0, description="Optional timeout (seconds)")
-    server_address: int = Field(default=1, ge=1, description="Server address (default: 1)")
+    timeout: float | None = Field(
+        default=None, gt=0, description="Optional timeout (seconds); must be > 0, unset = MODBUS_TIMEOUT_S"
+    )
+    server_address: int = Field(
+        default=1, ge=1, le=255, description="Modbus unit id, 1-255 (default: 1)"
+    )
     description: str | None = Field(default=None, description="Optional device description")
     poll_enabled: bool = Field(True, description="Whether polling is enabled for this device")
     read_from_aggregator: bool = Field(True, description="Whether to read from edge aggregator")
@@ -79,6 +108,7 @@ class DeviceCreateRequest(BaseModel):
     scan_ranges: Optional["DeviceScanRanges"] = Field(None, description="Initial scan ranges (optional)")
 
     _normalize_type = field_validator("type", mode="before")(_normalize_device_type)
+    _validate_host = field_validator("host")(_validate_device_host)
 
 
 class DeviceUpdate(BaseModel):
@@ -96,8 +126,10 @@ class DeviceUpdate(BaseModel):
         None, min_length=1, max_length=255, description="Device hostname or IP address"
     )
     port: int | None = Field(None, ge=1, le=65535, description="Device port")
-    timeout: float | None = Field(default=None, ge=0, description="Optional timeout (seconds)")
-    server_address: int | None = Field(None, ge=1, description="Server address")
+    timeout: float | None = Field(
+        default=None, gt=0, description="Optional timeout (seconds); must be > 0, unset = MODBUS_TIMEOUT_S"
+    )
+    server_address: int | None = Field(None, ge=1, le=255, description="Modbus unit id, 1-255")
     description: str | None = Field(None, description="Device description")
     poll_enabled: bool | None = Field(None, description="Whether polling is enabled for this device")
     read_from_aggregator: bool | None = Field(
@@ -110,6 +142,7 @@ class DeviceUpdate(BaseModel):
     scan_ranges: Optional["DeviceScanRanges"] = Field(None, description="Updated scan ranges (does not lock)")
 
     _normalize_type = field_validator("type", mode="before")(_normalize_device_type)
+    _validate_host = field_validator("host")(_validate_device_host)
 
 
 class SiteCreateRequest(BaseModel):
@@ -163,7 +196,6 @@ class SiteUpdateRequest(BaseModel):
     )
 
     _normalize_timezone = field_validator("timezone")(_canonical_timezone)
-
 
 
 class PollingConfig(BaseModel):
@@ -340,13 +372,6 @@ class StandardizedPointLinkRequest(BaseModel):
         allow_inf_nan=False,
         description="Source value x scale_factor = the standardized value; any finite number the user chooses",
     )
-
-
-class CacheSetRequest(BaseModel):
-    """Request model for setting a value in the cache."""
-    key: str = Field(..., description="Cache key")
-    value: Any = Field(..., description="Value to cache")
-    ttl: int | None = Field(None, description="Time-to-live in seconds; None means no expiry")
 
 
 class SiteSldUpsertRequest(BaseModel):

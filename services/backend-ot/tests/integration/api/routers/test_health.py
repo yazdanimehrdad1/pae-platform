@@ -2,27 +2,30 @@
 Integration tests for the health endpoints that don't need a Modbus server.
 
 /healthz must stay unauthenticated and dependency-free (Docker HEALTHCHECK and health probes
-hit it); /readyz, /db_health and /redis_health must report real connectivity. The Modbus
-probes (/health_modbus_client and a *reachable* device) wait for the mock Modbus server;
-an unreachable device is covered here because it needs no server.
+hit it), and nginx serves it without a login, so its body carries no configuration (no
+aggregator host/port). /readyz must report real connectivity. /db_health, /redis_health and
+/cache/* were removed: nothing may expose them again. The Modbus probes
+(/health_modbus_client and a *reachable* device) wait for the mock Modbus server; an
+unreachable device is covered here because it needs no server.
 """
+
+import pytest
 
 from config import settings
 from integration.factories import create_device, create_site
-from schemas.api_models import DeviceHealthStatus, HealthResponse, SiteDevicesHealthResponse
-from schemas.tests_models import (
-    DbHealthResponse,
-    ReadinessChecks,
-    ReadinessResponse,
-    RedisHealthResponse,
-)
+from schemas.api_models import DeviceHealthStatus, LivenessResponse, SiteDevicesHealthResponse
+from schemas.tests_models import ReadinessChecks, ReadinessResponse
 
 
 class TestLivenessAndReadiness:
     async def test_healthz_is_ok(self, client):
         response = await client.get("/api/healthz")
         assert response.status_code == 200
-        assert HealthResponse.model_validate(response.json()).ok is True
+        assert LivenessResponse.model_validate(response.json()).ok is True
+
+    async def test_healthz_exposes_no_configuration(self, client):
+        body = (await client.get("/api/healthz")).json()
+        assert set(body) == {"ok", "detail"}
 
     async def test_readyz_reports_db_and_redis(self, client):
         response = await client.get("/api/readyz")
@@ -32,17 +35,21 @@ class TestLivenessAndReadiness:
         )
 
 
-class TestDependencyHealth:
-    async def test_db_health_is_healthy(self, client):
-        health = DbHealthResponse.model_validate((await client.get("/api/db_health")).json())
-        assert health.status == "healthy", health.error
-        assert health.server_info is not None
-        assert health.server_info.database_name == settings.postgres_db
-
-    async def test_redis_health_is_healthy(self, client):
-        health = RedisHealthResponse.model_validate((await client.get("/api/redis_health")).json())
-        assert health.status == "healthy", health.error
-        assert health.connected is True
+class TestRemovedEndpoints:
+    @pytest.mark.parametrize(
+        ("method", "path"),
+        [
+            ("GET", "/api/db_health"),
+            ("GET", "/api/redis_health"),
+            ("GET", "/api/cache/health"),
+            ("GET", "/api/cache/keys"),
+            ("POST", "/api/cache/set"),
+            ("DELETE", "/api/cache/clear"),
+        ],
+    )
+    async def test_is_gone(self, client, method: str, path: str):
+        response = await client.request(method, path)
+        assert response.status_code in (404, 405)
 
 
 class TestDeviceReachability:

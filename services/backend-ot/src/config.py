@@ -39,6 +39,8 @@ class Settings(BaseSettings):
     # Server Configuration
     api_host: str = Field(default="0.0.0.0", alias="API_HOST")
     api_port: int = Field(default=8000, alias="API_PORT")
+    # Auto-reload on code changes: host development only (`make run` sets it). Never in images.
+    api_reload: bool = Field(default=False, alias="API_RELOAD")
     log_level: str = Field(default="INFO", alias="LOG_LEVEL")
 
     # Redis Configuration
@@ -59,7 +61,6 @@ class Settings(BaseSettings):
     redis_retry_backoff_cap_s: float = Field(default=0.5, gt=0, alias="REDIS_RETRY_BACKOFF_CAP_S")
 
     # Cache Configuration
-    cache_default_ttl: int = Field(default=3600, alias="CACHE_DEFAULT_TTL")  # 1 hour default
     cache_key_prefix: str = Field(default="pae_backend_ot", alias="CACHE_KEY_PREFIX")
 
     # Database Configuration

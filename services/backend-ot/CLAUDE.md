@@ -100,9 +100,8 @@ integration tests, and seed/mock data alike.
   model to `schemas/api_models/` and delete the test-only copy.
 - **No `Any`, no bare `dict`/`list`** for structured data. Precise generics are fine only
   for true lookup maps (e.g. `dict[str, Site]`, `dict[str, str]` enum labels).
-- **Every route declares a `response_model`.** (Legacy exceptions today: `/cache/*` except
-  get, `/readyz`, `/redis_health`, `/db_health` — their test-only mirrors are in
-  `schemas/tests_models/api_responses.py`.)
+- **Every route declares a `response_model`.** (Legacy exception today: `/readyz` — its
+  test-only mirror is in `schemas/tests_models/api_responses.py`.)
 - **In tests:** build requests with the model (`SiteCreateRequest(...)`, the
   `integration.factories` builders) and send `model.model_dump(mode="json")`
   (`exclude_unset=True` for partial updates); parse every response with
@@ -200,8 +199,9 @@ Concretely, write code that already satisfies these:
   partial unique index): the Sites page shows them in that order. The first created gets rank 1;
   `PUT .../ranking` sets them all at once and doesn't bump versions. Anyone logged in may edit them for now; role-based
   permissions come later, as one dependency on that router (every write goes through it).
-- Redis: APScheduler leader-election / job locks, plus a `/api/cache` admin CRUD surface
-  (not a message bus). The poll and read paths do NOT use the cache — it is not read-through.
+- Redis: APScheduler leader election and live-stream sessions only (not a message bus, not a
+  cache). The `/api/cache/*`, `/db_health` and `/redis_health` endpoints were removed
+  (2026-12): they exposed internals with no login; don't bring them back.
 - Publishes no events to any broker; there is no DAS API integration.
 
 ## Gotchas
@@ -211,11 +211,13 @@ Concretely, write code that already satisfies these:
 - Migrations are raw numbered SQL in `src/db/migrations/NNN_*.sql`, applied and tracked in
   `schema_migrations` by `scripts/migrate_db.py`. No Alembic — add a new `NNN_*.sql` to change schema.
 - Scheduler uses Redis leader election: only ONE replica polls (job `modbus_poll`, every
-  `POLL_INTERVAL_SECONDS`, default 10). It won't start if Redis is down; `SCHEDULER_ENABLED=false`
+  `POLL_INTERVAL_SECONDS`, default 10). If Redis is down it retries in the background and
+  `/readyz` is 503 until it runs (README "Scheduler and Redis"); `SCHEDULER_ENABLED=false`
   disables it. Polling targets are read from the DB (sites → devices → device-points).
 - A global `validate_time_range` middleware (`src/api/middleware/`) runs on every request
   and rejects bad start/end query params.
-- `main.py` hardcodes `reload=True`; the Dockerfile runs a single uvicorn process.
+- `main.py` auto-reloads only with `API_RELOAD=true` (`make run` sets it); the Dockerfile runs a
+  single uvicorn process.
   There is no gunicorn config in this repo.
 
 ## Output style (keep token usage down)

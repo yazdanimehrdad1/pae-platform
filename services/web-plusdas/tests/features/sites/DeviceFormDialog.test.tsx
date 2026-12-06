@@ -138,4 +138,38 @@ describe('DeviceFormDialog PV array', () => {
     await waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(1));
     expect(onSubmit.mock.calls[0][1]).toBeNull();
   });
+
+  // backend-ot rejects these (422); the form says so before sending.
+  it.each([['0'], ['-1']])('refuses a timeout of %s seconds', async (timeout) => {
+    const onSubmit = vi.fn().mockResolvedValue(undefined);
+    render(<DeviceFormDialog open onOpenChange={() => {}} device={pvDevice} onSubmit={onSubmit} />);
+
+    fireEvent.change(screen.getByLabelText('Timeout (s)'), { target: { value: timeout } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+
+    expect(await screen.findByText('Enter more than 0, or leave blank')).toBeTruthy();
+    expect(onSubmit).not.toHaveBeenCalled();
+  });
+
+  it('sends a positive timeout', async () => {
+    const onSubmit = vi.fn().mockResolvedValue(undefined);
+    render(<DeviceFormDialog open onOpenChange={() => {}} device={pvDevice} onSubmit={onSubmit} />);
+
+    fireEvent.change(screen.getByLabelText('Timeout (s)'), { target: { value: '1.5' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+
+    await waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(1));
+    expect(onSubmit.mock.calls[0][0]).toMatchObject({ timeout: 1.5 });
+  });
+
+  it.each([['0'], ['256']])('refuses a server address of %s', async (serverAddress) => {
+    const onSubmit = vi.fn().mockResolvedValue(undefined);
+    render(<DeviceFormDialog open onOpenChange={() => {}} device={pvDevice} onSubmit={onSubmit} />);
+
+    fireEvent.change(screen.getByLabelText(/Server Address/), { target: { value: serverAddress } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+
+    expect(await screen.findByText('Enter 1 to 255')).toBeTruthy();
+    expect(onSubmit).not.toHaveBeenCalled();
+  });
 });

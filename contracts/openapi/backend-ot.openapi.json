@@ -1138,64 +1138,6 @@
         "title": "BessRoundTripEfficiencyResult",
         "type": "object"
       },
-      "CacheGetResponse": {
-        "description": "Response model for retrieving a value from the cache.",
-        "properties": {
-          "exists": {
-            "description": "Whether the key exists in the cache",
-            "title": "Exists",
-            "type": "boolean"
-          },
-          "key": {
-            "description": "Cache key",
-            "title": "Key",
-            "type": "string"
-          },
-          "value": {
-            "description": "Cached value, or None if the key is absent",
-            "title": "Value"
-          }
-        },
-        "required": [
-          "key",
-          "value",
-          "exists"
-        ],
-        "title": "CacheGetResponse",
-        "type": "object"
-      },
-      "CacheSetRequest": {
-        "description": "Request model for setting a value in the cache.",
-        "properties": {
-          "key": {
-            "description": "Cache key",
-            "title": "Key",
-            "type": "string"
-          },
-          "ttl": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "Time-to-live in seconds; None means no expiry",
-            "title": "Ttl"
-          },
-          "value": {
-            "description": "Value to cache",
-            "title": "Value"
-          }
-        },
-        "required": [
-          "key",
-          "value"
-        ],
-        "title": "CacheSetRequest",
-        "type": "object"
-      },
       "CalendarWindow": {
         "additionalProperties": false,
         "description": "A whole day, week (Monday to Monday) or month in the site's time zone. offset -1 is the\nprevious one (yesterday, last week, last month); 0 is the current one, up to now.",
@@ -1837,7 +1779,8 @@
           },
           "server_address": {
             "default": 1,
-            "description": "Server address (default: 1)",
+            "description": "Modbus unit id, 1-255 (default: 1)",
+            "maximum": 255.0,
             "minimum": 1.0,
             "title": "Server Address",
             "type": "integer"
@@ -1845,14 +1788,14 @@
           "timeout": {
             "anyOf": [
               {
-                "minimum": 0.0,
+                "exclusiveMinimum": 0.0,
                 "type": "number"
               },
               {
                 "type": "null"
               }
             ],
-            "description": "Optional timeout (seconds)",
+            "description": "Optional timeout (seconds); must be > 0, unset = MODBUS_TIMEOUT_S",
             "title": "Timeout"
           },
           "type": {
@@ -2929,6 +2872,7 @@
           "server_address": {
             "anyOf": [
               {
+                "maximum": 255.0,
                 "minimum": 1.0,
                 "type": "integer"
               },
@@ -2936,20 +2880,20 @@
                 "type": "null"
               }
             ],
-            "description": "Server address",
+            "description": "Modbus unit id, 1-255",
             "title": "Server Address"
           },
           "timeout": {
             "anyOf": [
               {
-                "minimum": 0.0,
+                "exclusiveMinimum": 0.0,
                 "type": "number"
               },
               {
                 "type": "null"
               }
             ],
-            "description": "Optional timeout (seconds)",
+            "description": "Optional timeout (seconds); must be > 0, unset = MODBUS_TIMEOUT_S",
             "title": "Timeout"
           },
           "type": {
@@ -3439,7 +3383,7 @@
         "type": "object"
       },
       "HealthResponse": {
-        "description": "Response model for health check.",
+        "description": "Response model for the Modbus health check (GET /health_modbus_client).",
         "properties": {
           "detail": {
             "anyOf": [
@@ -4599,6 +4543,31 @@
           "stopped"
         ],
         "title": "LiveStreamStopSessionResponse",
+        "type": "object"
+      },
+      "LivenessResponse": {
+        "description": "GET /healthz: the process is up. Served without a login, so it carries no configuration.",
+        "properties": {
+          "detail": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Detail"
+          },
+          "ok": {
+            "title": "Ok",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "ok"
+        ],
+        "title": "LivenessResponse",
         "type": "object"
       },
       "LoadForecastTarget": {
@@ -10769,263 +10738,6 @@
         ]
       }
     },
-    "/api/cache/clear": {
-      "delete": {
-        "description": "Delete all cache keys and associated data.\n\nWARNING: This is a destructive operation that will permanently delete\nall cached data. Use with caution.\n\nReturns:\n    Dictionary with number of keys deleted",
-        "operationId": "cache_clear_all_api_cache_clear_delete",
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            },
-            "description": "Successful Response"
-          }
-        },
-        "summary": "Cache Clear All",
-        "tags": [
-          "cache"
-        ]
-      }
-    },
-    "/api/cache/delete/{key}": {
-      "delete": {
-        "description": "Delete a key from cache.",
-        "operationId": "cache_delete_api_cache_delete__key__delete",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "key",
-            "required": true,
-            "schema": {
-              "title": "Key",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Cache Delete",
-        "tags": [
-          "cache"
-        ]
-      }
-    },
-    "/api/cache/exists/{key}": {
-      "get": {
-        "description": "Check if a key exists in cache.",
-        "operationId": "cache_exists_api_cache_exists__key__get",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "key",
-            "required": true,
-            "schema": {
-              "title": "Key",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Cache Exists",
-        "tags": [
-          "cache"
-        ]
-      }
-    },
-    "/api/cache/get/{key}": {
-      "get": {
-        "description": "Get a value from cache.",
-        "operationId": "cache_get_api_cache_get__key__get",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "key",
-            "required": true,
-            "schema": {
-              "title": "Key",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/CacheGetResponse"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Cache Get",
-        "tags": [
-          "cache"
-        ]
-      }
-    },
-    "/api/cache/health": {
-      "get": {
-        "description": "Check Redis cache health.",
-        "operationId": "cache_health_api_cache_health_get",
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            },
-            "description": "Successful Response"
-          }
-        },
-        "summary": "Cache Health",
-        "tags": [
-          "cache"
-        ]
-      }
-    },
-    "/api/cache/keys": {
-      "get": {
-        "description": "List all cached keys with TTL, optionally filtered by pattern.\n\nArgs:\n    pattern: Optional pattern to match (e.g., \"poll:*\").\n            If not provided, returns all keys.\n\nReturns:\n    Dictionary with list of keys (with TTL) and count",
-        "operationId": "cache_list_keys_api_cache_keys_get",
-        "parameters": [
-          {
-            "in": "query",
-            "name": "pattern",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Pattern"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Cache List Keys",
-        "tags": [
-          "cache"
-        ]
-      }
-    },
-    "/api/cache/set": {
-      "post": {
-        "description": "Set a value in cache.",
-        "operationId": "cache_set_api_cache_set_post",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/CacheSetRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "additionalProperties": true,
-                  "title": "Response Cache Set Api Cache Set Post",
-                  "type": "object"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Cache Set",
-        "tags": [
-          "cache"
-        ]
-      }
-    },
     "/api/csv-exports/raw-register-map-csv": {
       "get": {
         "description": "Export empty CSV file with register map column headers.\n\nIf type is 'modbus', exports an empty CSV file with the following columns:\n- register_address\n- register_name\n- size\n- data_type\n- scale_factor\n- unit\n\nArgs:\n    type: Export type (must be 'modbus' for now)\n\nReturns:\n    Empty CSV file with column headers only",
@@ -11067,30 +10779,6 @@
         "tags": [
           "csv-exports",
           "csv-exports"
-        ]
-      }
-    },
-    "/api/db_health": {
-      "get": {
-        "description": "Database health check endpoint with detailed information.\n\nReturns:\n    Dictionary containing database connection status, configuration, and server information",
-        "operationId": "db_health_api_db_health_get",
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "additionalProperties": true,
-                  "title": "Response Db Health Api Db Health Get",
-                  "type": "object"
-                }
-              }
-            },
-            "description": "Successful Response"
-          }
-        },
-        "summary": "Db Health",
-        "tags": [
-          "health"
         ]
       }
     },
@@ -13334,14 +13022,14 @@
     },
     "/api/healthz": {
       "get": {
-        "description": "Health check endpoint that verifies API is running.",
+        "description": "Liveness: the API process is up. No I/O, and no configuration in the body: nginx serves\nthis without a login (Docker and deploy health checks use it).",
         "operationId": "health_check_api_healthz_get",
         "responses": {
           "200": {
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/HealthResponse"
+                  "$ref": "#/components/schemas/LivenessResponse"
                 }
               }
             },
@@ -13736,7 +13424,7 @@
     },
     "/api/readyz": {
       "get": {
-        "description": "Readiness probe for Kubernetes.\n\nGates on the hard runtime dependencies — Postgres and Redis — using the\nlightweight shared health checks (a `SELECT 1` and a Redis PING). Returns\nHTTP 503 if either is unreachable so k8s stops routing traffic to the pod.\nKept intentionally cheap; the detailed /db_health and /redis_health endpoints\nare too heavy to run on every probe interval.\n\nAlso 503 while the scheduler isn't running (still waiting for Redis, or it failed to\nstart): polling, alarms and reports would silently be off. SCHEDULER_ENABLED=false counts\nas ready.",
+        "description": "Readiness probe for Kubernetes.\n\nGates on the hard runtime dependencies — Postgres and Redis — using the\nlightweight shared health checks (a `SELECT 1` and a Redis PING). Returns\nHTTP 503 if either is unreachable so k8s stops routing traffic to the pod.\nKept intentionally cheap: it runs on every probe interval.\n\nAlso 503 while the scheduler isn't running (still waiting for Redis, or it failed to\nstart): polling, alarms and reports would silently be off. SCHEDULER_ENABLED=false counts\nas ready.",
         "operationId": "readiness_check_api_readyz_get",
         "responses": {
           "200": {
@@ -13753,30 +13441,6 @@
           }
         },
         "summary": "Readiness Check",
-        "tags": [
-          "health"
-        ]
-      }
-    },
-    "/api/redis_health": {
-      "get": {
-        "description": "Redis health check endpoint with detailed information.\n\nReturns:\n    Dictionary containing Redis connection status, configuration, and server information",
-        "operationId": "redis_health_api_redis_health_get",
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "additionalProperties": true,
-                  "title": "Response Redis Health Api Redis Health Get",
-                  "type": "object"
-                }
-              }
-            },
-            "description": "Successful Response"
-          }
-        },
-        "summary": "Redis Health",
         "tags": [
           "health"
         ]

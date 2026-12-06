@@ -109,7 +109,7 @@ test-all: test test-integration
 
 # Runs from src/ like the container does; config.py finds ../.env regardless of CWD.
 run:
-	cd src && $(UV_RUN) python -m main
+	cd src && API_RELOAD=true $(UV_RUN) python -m main
 
 migrate:
 	$(UV_RUN) python scripts/migrate_db.py

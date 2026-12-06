@@ -6,7 +6,8 @@ that a point's size matches its data_type's register width, and that a point's o
 class / severity accept exactly their vocabulary in any casing, under the wire name "class",
 that a new point records by default while an update or upsert that leaves record_enabled out
 doesn't change it,
-and that a site's time zone is stored as its canonical IANA name (unknown zones rejected).
+that a site's time zone is stored as its canonical IANA name (unknown zones rejected),
+and that a device's host, timeout and Modbus unit id are valid connection values.
 """
 
 import pytest
@@ -16,6 +17,7 @@ from schemas.api_models.requests import (
     DeviceCreateRequest,
     DevicePointCreateRequest,
     DevicePointUpdateRequest,
+    DeviceUpdate,
     Location,
     SiteCreateRequest,
     SiteUpdateRequest,
@@ -179,3 +181,62 @@ class TestSiteTimezone:
         assert SiteUpdateRequest(timezone="et").timezone == "America/New_York"
         with pytest.raises(ValidationError, match="Unknown timezone"):
             SiteUpdateRequest(timezone="Nowhere/City")
+
+
+class TestDeviceConnectionFields:
+    """The poller and /healthz/site connect to host/port with this timeout and unit id, so
+    bad values are rejected on create and update instead of failing on every poll."""
+
+    def _create(self, **fields: object) -> DeviceCreateRequest:
+        return DeviceCreateRequest.model_validate(
+            {"name": "bess-1", "type": "BESS", "host": "127.0.0.1"} | fields
+        )
+
+    @pytest.mark.parametrize(
+        "host",
+        ["127.0.0.1", "10.0.0.5", "::1", "fe80::1", "powerflow", "mock-modbus",
+         "host.docker.internal", "rtac-1.site.local", "pae_dev-backend_1"],
+    )
+    def test_ip_addresses_and_hostnames_are_accepted(self, host: str):
+        assert self._create(host=host).host == host
+
+    def test_surrounding_whitespace_is_stripped(self):
+        assert self._create(host="  10.0.0.5 ").host == "10.0.0.5"
+
+    @pytest.mark.parametrize(
+        "host",
+        ["http://10.0.0.5", "10.0.0.5:502", "rtac 1", "-rtac", "rtac-", "a..b", "rtac/1",
+         "x" * 64, "   "],
+    )
+    def test_anything_else_is_rejected(self, host: str):
+        with pytest.raises(ValidationError):
+            self._create(host=host)
+
+    @pytest.mark.parametrize("host", ["http://10.0.0.5", "10.0.0.5:502"])
+    def test_an_update_checks_the_host_too(self, host: str):
+        with pytest.raises(ValidationError):
+            DeviceUpdate.model_validate({"host": host})
+
+    def test_an_update_without_a_host_is_fine(self):
+        assert DeviceUpdate.model_validate({"name": "renamed"}).host is None
+
+    @pytest.mark.parametrize("timeout", [0, -1])
+    def test_a_timeout_must_be_positive(self, timeout: float):
+        with pytest.raises(ValidationError):
+            self._create(timeout=timeout)
+        with pytest.raises(ValidationError):
+            DeviceUpdate.model_validate({"timeout": timeout})
+
+    def test_no_timeout_means_the_global_one(self):
+        assert self._create().timeout is None
+
+    @pytest.mark.parametrize("server_address", [1, 247, 255])
+    def test_a_unit_id_from_1_to_255_is_accepted(self, server_address: int):
+        assert self._create(server_address=server_address).server_address == server_address
+
+    @pytest.mark.parametrize("server_address", [0, 256, 70000])
+    def test_a_unit_id_outside_1_to_255_is_rejected(self, server_address: int):
+        with pytest.raises(ValidationError):
+            self._create(server_address=server_address)
+        with pytest.raises(ValidationError):
+            DeviceUpdate.model_validate({"server_address": server_address})

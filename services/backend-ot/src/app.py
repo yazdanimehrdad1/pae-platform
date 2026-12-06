@@ -13,7 +13,6 @@ from api.middleware.time_range import validate_time_range
 # Router imports
 from api.routers import (
     alarms,
-    cache,
     csv_exports,
     device_points,
     device_points_readings,
@@ -111,7 +110,6 @@ def create_app() -> FastAPI:
 
     # Mount routers with /api prefix
     app.include_router(health.router, prefix="/api", tags=["health"])
-    app.include_router(cache.router, prefix="/api", tags=["cache"])
     app.include_router(devices.router, prefix="/api", tags=["devices"])
     app.include_router(sites.router, prefix="/api", tags=["sites"])
     app.include_router(csv_exports.router, prefix="/api", tags=["csv-exports"])

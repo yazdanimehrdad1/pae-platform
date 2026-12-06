@@ -13,14 +13,13 @@ A FastAPI-based REST API service for communicating with Modbus TCP servers using
 ## Scheduler and Redis
 
 APScheduler runs the jobs (Modbus polling, alarm evaluation, profile virtual points, reports)
-inside the API process (`src/scheduler/engine.py`). Redis is used for leader election only
-(plus the `/api/cache` admin surface and live-stream sessions); the rest of the API doesn't
-need it.
+inside the API process (`src/scheduler/engine.py`). Redis is used for leader election and
+live-stream sessions only; the rest of the API doesn't need it.
 
 **Leader election** (`src/scheduler/locks.py`)
 - Only the replica holding the leader lock runs jobs. The key is
-  `scheduler:<CACHE_KEY_PREFIX>:leader`: scoped per environment, and outside the
-  `<CACHE_KEY_PREFIX>:*` namespace that `DELETE /api/cache/clear` empties.
+  `scheduler:<CACHE_KEY_PREFIX>:leader`: scoped per environment, so environments sharing a
+  Redis don't compete for one leader.
 - A replica's name is `POD_NAME`, else its host name (the container id under Docker).
 - The lock is taken with `SET NX EX` (`SCHEDULER_LEADER_LOCK_TTL`, 30 s) and renewed by a
   heartbeat every `SCHEDULER_HEARTBEAT_INTERVAL` (10 s). Renew and release are atomic Redis
@@ -161,10 +160,10 @@ The compose services are `backend-ot`, `backend-ot-postgres` and `backend-ot-red
 curl http://localhost:8000/api/healthz
 ```
 
-Response (from the dev stack; `host`/`port`/`device_id` echo the configured Modbus aggregator,
-nothing is contacted):
+Response (nothing is contacted; nginx serves it without a login, so it carries no
+configuration):
 ```json
-{"ok":true,"host":"mock-modbus","port":502,"device_id":1,"detail":"API is healthy"}
+{"ok":true,"detail":"API is healthy"}
 ```
 
 ## Error Handling
