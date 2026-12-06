@@ -46,3 +46,12 @@ class ProviderError(UpstreamUnavailableError):
 class InvalidRequestError(GatewayError):
     """A request that is well-formed but can't be served as asked (e.g. a resolution the stored
     forecast can't be resampled to). The API maps it to 422."""
+
+
+class RateLimitedError(GatewayError):
+    """The user asked too often (hourly quota) or already has an ask running: 429, with
+    Retry-After when `retry_after_s` is known."""
+
+    def __init__(self, message: str, retry_after_s: int | None = None) -> None:
+        super().__init__(message)
+        self.retry_after_s = retry_after_s

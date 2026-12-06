@@ -42,6 +42,11 @@ async def list_sites(
         401: {"model": ErrorResponse, "description": "Not logged in"},
         403: {"model": ErrorResponse},
         404: {"model": ErrorResponse},
+        429: {
+            "model": ErrorResponse,
+            "description": "Hourly question limit reached, or your previous question is still "
+            "being answered (Retry-After: seconds until it may be asked again)",
+        },
         503: {"model": ErrorResponse},
     },
 )

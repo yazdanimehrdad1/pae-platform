@@ -13,6 +13,12 @@ MCP-ready.
   automatic retention yet). Asking needs a real user (session,
   or a numeric `X-User-Id` in dev-header mode); a user sees only their own conversations, for
   the sites they can access. API `/api/v1/sites/{id}/ask`, `/api/v1/conversations`.
+- **per-user ask limits** (`interfaces/ask_limiter.py`, `services/postgres/ask_limiter.py`,
+  migration `010_ask_limits`): at most `ASK_QUOTA_PER_HOUR` (30) asks in any rolling hour and one
+  ask running at a time, kept in Postgres so every instance shares them; over it, `/ask` answers
+  429 with `Retry-After`. Only an ask that reaches Claude counts (failed ones too); `ask_events`
+  is kept as a usage log. A running ask holds a lease (`AGENT_TIMEOUT_S` + 60 s) that expires
+  on its own if its instance dies.
 - the tool layer and its authorization
 - engineer-written knowledge: site prompts (the admin's general information about the site, as
   named texts in order, first in the AI's site context, each optionally linked to points, site
@@ -139,5 +145,6 @@ Recipes run in Git for Windows' sh. `make help` lists every target.
 - **The tests' fictional sites are a plant model** (`tests/doubles/site_data.py::PlantModel`): derived points read other
   points (INV2 status from cabinet temperature, POI = sum). Tests assert on its values at
   `tests/fakes.py::FIXED_NOW`, so changing a signal can move many tests.
-- **Concurrent asks on the same conversation are not serialized:** both run on the same
-  history and the later save wins the history (both turns are recorded).
+- **One ask at a time per user** (the ask lease), so a user can't run two asks on the same
+  conversation at once. A lease that outlives its ask (instance crash) blocks that user's next
+  ask until it expires (`AGENT_TIMEOUT_S` + 60 s).

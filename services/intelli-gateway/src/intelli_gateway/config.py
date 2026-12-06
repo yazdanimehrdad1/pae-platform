@@ -42,6 +42,9 @@ class Settings(BaseSettings):
     # --- Agent loop ---
     agent_max_iterations: int = Field(default=10, ge=1, alias="AGENT_MAX_ITERATIONS")
     agent_timeout_s: float = Field(default=180.0, gt=0, alias="AGENT_TIMEOUT_S")
+    # Per user, shared by every instance (Postgres): at most this many asks in any rolling hour
+    # (0 = no hourly limit), and always one ask running at a time. Over it, /ask answers 429.
+    ask_quota_per_hour: int = Field(default=30, ge=0, alias="ASK_QUOTA_PER_HOUR")
 
     # --- Site knowledge ---
     # Above this many tokens, a warning is logged: the signal to add search/RAG.

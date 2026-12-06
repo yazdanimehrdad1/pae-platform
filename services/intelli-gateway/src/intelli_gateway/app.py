@@ -30,6 +30,7 @@ from intelli_gateway.utils.exceptions import (
     InvalidRequestError,
     LLMUnavailableError,
     NotFoundError,
+    RateLimitedError,
     UnauthorizedError,
     UpstreamUnavailableError,
 )
@@ -51,6 +52,14 @@ def _error(status_code: int) -> Callable[[Request, Exception], Awaitable[JSONRes
         return JSONResponse(status_code=status_code, content={"detail": str(error)})
 
     return handler
+
+
+async def _rate_limited(request: Request, error: Exception) -> JSONResponse:
+    del request
+    headers: dict[str, str] = {}
+    if isinstance(error, RateLimitedError) and error.retry_after_s is not None:
+        headers["Retry-After"] = str(error.retry_after_s)
+    return JSONResponse(status_code=429, content={"detail": str(error)}, headers=headers)
 
 
 def create_app(settings: Settings | None = None, services: Services | None = None) -> FastAPI:
@@ -90,6 +99,7 @@ def create_app(settings: Settings | None = None, services: Services | None = Non
     app.add_exception_handler(LLMUnavailableError, _error(503))
     app.add_exception_handler(UpstreamUnavailableError, _error(503))
     app.add_exception_handler(ConfigurationError, _error(503))
+    app.add_exception_handler(RateLimitedError, _rate_limited)
     app.include_router(health.router, prefix="/api")
     app.include_router(auth.router, prefix="/api")
     app.include_router(me.router, prefix="/api")

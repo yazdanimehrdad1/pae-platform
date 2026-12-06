@@ -1,5 +1,7 @@
 """The HTTP API end to end, in process, with fake data and a scripted Claude."""
 
+import asyncio
+
 import httpx
 from doubles.services import build_test_services
 from fakes import ScriptedLLMClient, fixed_clock, make_settings, response, text, tool_use
@@ -197,6 +199,80 @@ class TestAsk:
             response_ = await client.post("/api/v1/sites/1/ask", json={"question": "a"})
         assert response_.status_code == 503
         assert "busy" in response_.json()["detail"]
+
+
+class GatedLLMClient(ScriptedLLMClient):
+    """Answers only once `release` is set, so a test can ask again while an ask is running."""
+
+    def __init__(self) -> None:
+        super().__init__(response(text("first")), response(text("third")))
+        self.called = asyncio.Event()
+        self.release = asyncio.Event()
+
+    async def create(self, request: LLMRequest) -> LLMResponse:
+        self.called.set()
+        await self.release.wait()
+        return await super().create(request)
+
+
+class TestAskLimits:
+    """Per user: at most ASK_QUOTA_PER_HOUR asks in any rolling hour and one running at a time
+    (429 + Retry-After); only an ask that reaches Claude counts."""
+
+    async def test_over_the_hourly_quota(self) -> None:
+        settings = make_settings(AUTH_DEV_HEADERS="true", ASK_QUOTA_PER_HOUR="2")
+        llm = ScriptedLLMClient(response(text("a")), response(text("b")), response(text("c")))
+        async with make_client(settings, llm) as client:
+            for _ in range(2):
+                ok = await client.post("/api/v1/sites/1/ask", json={"question": "a"})
+                assert ok.status_code == 200
+            refused = await client.post("/api/v1/sites/1/ask", json={"question": "a"})
+            other_user = await client.post(
+                "/api/v1/sites/1/ask", json={"question": "a"}, headers={"X-User-Id": "2"}
+            )
+        assert refused.status_code == 429
+        # Both asks were at the (fixed) same moment: a slot frees in an hour.
+        assert refused.headers["Retry-After"] == "3600"
+        assert "2 questions in the last hour" in refused.json()["detail"]
+        # Another user has their own quota.
+        assert other_user.status_code == 200
+        assert len(llm.requests) == 3
+
+    async def test_one_ask_at_a_time(self, settings: Settings) -> None:
+        llm = GatedLLMClient()
+        async with make_client(settings, llm) as client:
+            first = asyncio.create_task(
+                client.post("/api/v1/sites/1/ask", json={"question": "first"})
+            )
+            await llm.called.wait()
+            busy = await client.post("/api/v1/sites/2/ask", json={"question": "second"})
+            llm.release.set()
+            assert (await first).status_code == 200
+            third = await client.post("/api/v1/sites/1/ask", json={"question": "third"})
+        assert busy.status_code == 429
+        assert "still being answered" in busy.json()["detail"]
+        assert int(busy.headers["Retry-After"]) > 0
+        assert third.status_code == 200
+
+    async def test_refused_asks_are_not_counted(self) -> None:
+        settings = make_settings(AUTH_DEV_HEADERS="true", ASK_QUOTA_PER_HOUR="1")
+        async with make_client(settings, ScriptedLLMClient(response(text("ok")))) as client:
+            missing = await client.post("/api/v1/sites/99/ask", json={"question": "a"})
+            forbidden = await client.post(
+                "/api/v1/sites/1/ask", json={"question": "a"}, headers={"X-Site-Ids": "2"}
+            )
+            ok = await client.post("/api/v1/sites/1/ask", json={"question": "a"})
+        assert [missing.status_code, forbidden.status_code, ok.status_code] == [404, 403, 200]
+
+    async def test_a_failed_ask_counts_and_frees_its_lease(self) -> None:
+        settings = make_settings(AUTH_DEV_HEADERS="true", ASK_QUOTA_PER_HOUR="2")
+        async with make_client(settings, FailingLLMClient()) as client:
+            statuses = [
+                (await client.post("/api/v1/sites/1/ask", json={"question": "a"})).status_code
+                for _ in range(3)
+            ]
+        # Not "busy" after a failure (the lease was freed); the failures used the quota.
+        assert statuses == [503, 503, 429]
 
 
 class TestConversations:

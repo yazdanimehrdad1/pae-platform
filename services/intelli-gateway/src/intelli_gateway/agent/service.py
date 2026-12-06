@@ -3,7 +3,12 @@ rename, delete) and their feedback, list sites, list tools.
 
 Conversations belong to a real user (the users table) and one site. A user only ever sees their
 own conversations, and only for the sites they can access; anything else looks missing (404).
-A conversation is kept until its user deletes it (for good: its turns go with it)."""
+A conversation is kept until its user deletes it (for good: its turns go with it).
+
+Asking is limited per user (`AskLimiter`, shared by every instance): at most
+`AskLimits.quota_per_hour` asks in any rolling hour and one running at a time; over it, a
+RateLimitedError (429). Only an ask that gets as far as Claude counts: a refused one (no access,
+missing site or conversation, over the limit) doesn't."""
 
 import time
 import uuid
@@ -13,6 +18,7 @@ from datetime import UTC, datetime
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from intelli_gateway.agent.loop import AgentLoop
+from intelli_gateway.interfaces.ask_limiter import AskLimiter
 from intelli_gateway.interfaces.conversation_store import ConversationStore
 from intelli_gateway.interfaces.site_data import SiteDataConnector
 from intelli_gateway.interfaces.tool_provider import ToolProvider
@@ -24,6 +30,7 @@ from intelli_gateway.prompts.system import (
     render_user_turn,
 )
 from intelli_gateway.schemas.agent import AgentResult, Conversation, SystemBlock
+from intelli_gateway.schemas.ask_limits import AskAdmission, AskLimits, retry_after_seconds
 from intelli_gateway.schemas.context import RequestContext
 from intelli_gateway.schemas.conversations import (
     ConversationSummary,
@@ -34,7 +41,12 @@ from intelli_gateway.schemas.conversations import (
 )
 from intelli_gateway.schemas.site_data import Site
 from intelli_gateway.schemas.tools import ToolSpec
-from intelli_gateway.utils.exceptions import ForbiddenError, NotFoundError, UnauthorizedError
+from intelli_gateway.utils.exceptions import (
+    ForbiddenError,
+    NotFoundError,
+    RateLimitedError,
+    UnauthorizedError,
+)
 
 TITLE_CHARS = 80
 
@@ -65,6 +77,21 @@ def title_of(question: str) -> str:
     return words if len(words) <= TITLE_CHARS else words[: TITLE_CHARS - 1].rstrip() + "…"
 
 
+def refusal_error(admission: AskAdmission, limits: AskLimits, now: datetime) -> RateLimitedError:
+    retry_after_s = retry_after_seconds(admission, now)
+    if admission.refusal == "busy":
+        return RateLimitedError(
+            "your previous question is still being answered: wait for its answer, then ask again",
+            retry_after_s,
+        )
+    minutes = max(1, -(-(retry_after_s or 60) // 60))
+    return RateLimitedError(
+        f"you have asked {limits.quota_per_hour} questions in the last hour, the most allowed: "
+        f"ask again in about {minutes} min",
+        retry_after_s,
+    )
+
+
 def site_local_time(now: datetime, timezone: str) -> str:
     """`now` at the site, ISO 8601 with its offset (UTC if the zone is unknown)."""
     try:
@@ -82,6 +109,8 @@ class GatewayService:
         conversations: ConversationStore,
         tools: ToolProvider,
         loop: AgentLoop,
+        ask_limiter: AskLimiter,
+        ask_limits: AskLimits,
         clock: Callable[[], datetime] = lambda: datetime.now(UTC),
     ) -> None:
         self._site_data = site_data
@@ -89,6 +118,8 @@ class GatewayService:
         self._conversations = conversations
         self._tools = tools
         self._loop = loop
+        self._ask_limiter = ask_limiter
+        self._ask_limits = ask_limits
         self._clock = clock
 
     async def list_sites(self, ctx: RequestContext) -> list[Site]:
@@ -127,7 +158,23 @@ class GatewayService:
                 raise NotFoundError("conversation not found")
             conversation = found
 
-        knowledge = await self._knowledge.load(site_id)
+        admission = await self._ask_limiter.start(user_id, site_id, now, self._ask_limits)
+        if not admission.allowed or admission.lease_token is None:
+            raise refusal_error(admission, self._ask_limits, now)
+        try:
+            return await self._answer(site_ctx, site, conversation, question, now)
+        finally:
+            await self._ask_limiter.finish(user_id, admission.lease_token)
+
+    async def _answer(
+        self,
+        site_ctx: RequestContext,
+        site: Site,
+        conversation: Conversation,
+        question: str,
+        now: datetime,
+    ) -> AskResult:
+        knowledge = await self._knowledge.load(site.site_id)
         system = [
             SystemBlock(STATIC_INSTRUCTIONS + "\n" + ANSWER_FORMAT),
             SystemBlock(render_site_block(site, knowledge.text), cache=True),

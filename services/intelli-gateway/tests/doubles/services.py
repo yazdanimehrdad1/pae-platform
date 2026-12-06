@@ -9,6 +9,7 @@ from typing import Any
 
 from fakes import fixed_clock
 
+from doubles.ask_limiter import InMemoryAskLimiter
 from doubles.conversation_store import InMemoryConversationStore
 from doubles.forecast import FakeSiteConfigSource, InMemoryForecastRepository
 from doubles.knowledge_authoring_store import InMemoryKnowledgeAuthoringStore
@@ -42,5 +43,6 @@ def build_test_services(
         "site_profile_store": InMemorySiteProfileStore.onboarded(sites, clock()),
         "knowledge_authoring_store": InMemoryKnowledgeAuthoringStore(),
         "conversation_store": InMemoryConversationStore(),
+        "ask_limiter": InMemoryAskLimiter(),
     }
     return build_services(settings, clock=clock, **(defaults | overrides))
