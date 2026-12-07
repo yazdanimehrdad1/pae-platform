@@ -17,7 +17,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
-from intelli_gateway.agent.loop import AgentLoop
+from intelli_gateway.agent.loop import AgentLoop, recent_history_start
 from intelli_gateway.interfaces.ask_limiter import AskLimiter
 from intelli_gateway.interfaces.conversation_store import ConversationStore
 from intelli_gateway.interfaces.site_data import SiteDataConnector
@@ -111,8 +111,10 @@ class GatewayService:
         loop: AgentLoop,
         ask_limiter: AskLimiter,
         ask_limits: AskLimits,
+        history_max_turns: int,
         clock: Callable[[], datetime] = lambda: datetime.now(UTC),
     ) -> None:
+        self._history_max_turns = history_max_turns
         self._site_data = site_data
         self._knowledge = knowledge
         self._conversations = conversations
@@ -180,14 +182,16 @@ class GatewayService:
             SystemBlock(render_site_block(site, knowledge.text), cache=True),
         ]
         started = time.perf_counter()
+        # Claude sees only the last questions; the older history stays saved, untouched.
+        history_start = recent_history_start(conversation.messages, self._history_max_turns)
         result = await self._loop.run(
             site_ctx,
             system,
-            conversation.messages,
+            conversation.messages[history_start:],
             render_user_turn(question, now, site.timezone),
         )
         duration_ms = (time.perf_counter() - started) * 1000
-        conversation.messages = result.messages
+        conversation.messages = conversation.messages[:history_start] + result.messages
         conversation.updated_at = now
         turn = await self._conversations.save(
             conversation,

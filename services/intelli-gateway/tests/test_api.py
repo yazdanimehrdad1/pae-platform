@@ -3,12 +3,13 @@
 import asyncio
 
 import httpx
+from doubles.conversation_store import InMemoryConversationStore
 from doubles.services import build_test_services
 from fakes import ScriptedLLMClient, fixed_clock, make_settings, response, text, tool_use
 
 from intelli_gateway.app import create_app
 from intelli_gateway.config import Settings
-from intelli_gateway.schemas.agent import LLMRequest, LLMResponse
+from intelli_gateway.schemas.agent import ChatMessage, LLMRequest, LLMResponse
 from intelli_gateway.schemas.api_models.responses import (
     AskResponse,
     ConversationResponse,
@@ -421,3 +422,40 @@ class TestConversations:
             client.headers.pop("X-User-Id")
             response_ = await client.get("/api/v1/conversations")
         assert response_.status_code == 401
+
+
+class TestHistoryCap:
+    """Claude sees only the last AGENT_HISTORY_MAX_TURNS questions of a conversation; the whole
+    history stays saved."""
+
+    async def test_older_questions_are_saved_but_not_sent(self, settings: Settings) -> None:
+        capped = settings.model_copy(update={"agent_history_max_turns": 1})
+        store = InMemoryConversationStore()
+        llm = ScriptedLLMClient(response(text("a1")), response(text("a2")), response(text("a3")))
+        services = build_test_services(capped, llm=llm, clock=fixed_clock, conversation_store=store)
+        transport = httpx.ASGITransport(app=create_app(capped, services))
+        async with httpx.AsyncClient(
+            transport=transport, base_url="http://test", headers=USER
+        ) as client:
+            first = AskResponse.model_validate(
+                (await client.post("/api/v1/sites/1/ask", json={"question": "q1"})).json()
+            )
+            for question in ("q2", "q3"):
+                answered = await client.post(
+                    "/api/v1/sites/1/ask",
+                    json={"question": question, "conversation_id": first.conversation_id},
+                )
+                assert answered.status_code == 200
+
+        def texts(messages: list[ChatMessage]) -> list[str]:
+            return [
+                str(block["text"]).rsplit("\n\n", 1)[-1]  # drop the time lines of a question
+                for message in messages
+                for block in message["content"]
+            ]
+
+        # The third ask sent the second question and answer, then the new question.
+        assert texts(llm.requests[2].messages) == ["q2", "a2", "q3"]
+        saved = await store.get(first.conversation_id)
+        assert saved is not None
+        assert texts(saved.messages) == ["q1", "a1", "q2", "a2", "q3", "a3"]

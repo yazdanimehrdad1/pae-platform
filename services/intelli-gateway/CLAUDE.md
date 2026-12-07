@@ -143,6 +143,11 @@ Recipes run in Git for Windows' sh. `make help` lists every target.
     turns are never edited
   - a stopped run (timeout, max iterations) closes dangling `tool_use` blocks with error results
   - the next question extends a trailing user turn rather than adding a second one
+  - Claude sees only the last `AGENT_HISTORY_MAX_TURNS` (10) questions, cut only where a
+    question starts (`agent/loop.py::recent_history_start`); the whole history stays saved.
+    Past the cap the cut moves every ask, so earlier messages are no longer a cache hit
+- **No URLs in logs:** `httpx`/`httpcore` are held at WARNING (`utils/logger.py`): Open-Meteo's
+  API key travels in the query string.
 - **Refusal fallback:** `fallbacks: "default"` is Claude API only. On Bedrock, Vertex or
   Foundry, switch to the SDK's client-side middleware in `services/claude/client.py`. After a mid-output
   fallback, `echo_content` drops the declined model's non-text blocks before the marker.

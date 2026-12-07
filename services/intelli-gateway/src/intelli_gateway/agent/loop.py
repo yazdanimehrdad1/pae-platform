@@ -43,6 +43,24 @@ def append_user_text(messages: list[ChatMessage], text: str) -> None:
         messages.append({"role": "user", "content": [block]})
 
 
+def starts_question(message: ChatMessage) -> bool:
+    """A user turn that opens a question: it starts with text, not with tool results (a turn
+    that continues an earlier tool call can't be the first message Claude sees)."""
+    content = message["content"]
+    return message["role"] == "user" and bool(content) and content[0].get("type") == "text"
+
+
+def recent_history_start(messages: list[ChatMessage], max_turns: int) -> int:
+    """Where the history Claude sees starts: at the last `max_turns` questions (each with its
+    answer and tool calls); 0 keeps it all, `len(messages)` sends none of it."""
+    question_starts = [index for index, message in enumerate(messages) if starts_question(message)]
+    if len(question_starts) <= max_turns:
+        return 0
+    if max_turns == 0:
+        return len(messages)
+    return question_starts[-max_turns]
+
+
 def close_dangling_tool_uses(messages: list[ChatMessage]) -> None:
     """If the last turn is an assistant turn with tool calls that never got results (timeout,
     iteration limit, max_tokens), add error results so the history stays valid."""

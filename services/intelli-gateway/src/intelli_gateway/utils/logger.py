@@ -29,6 +29,12 @@ class JsonFormatter(logging.Formatter):
         return json.dumps(entry, default=str)
 
 
+# HTTP client libraries log every request URL at INFO (httpx) or DEBUG (httpcore), and some URLs
+# carry an API key in the query string (Open-Meteo's `apikey`). Held at WARNING whatever
+# LOG_LEVEL says, so a URL never reaches the logs even if root logging is configured later.
+URL_LOGGING_LIBRARIES = ("httpx", "httpcore")
+
+
 def configure_logging(level: str) -> None:
     handler = logging.StreamHandler()
     handler.setFormatter(JsonFormatter())
@@ -36,3 +42,5 @@ def configure_logging(level: str) -> None:
     package_logger.handlers = [handler]
     package_logger.setLevel(level.upper())
     package_logger.propagate = False
+    for library in URL_LOGGING_LIBRARIES:
+        logging.getLogger(library).setLevel(logging.WARNING)

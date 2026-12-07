@@ -278,6 +278,7 @@ def build_services(
             # Longer than an ask can run (the agent timeout, plus loading knowledge and saving).
             lease=timedelta(seconds=settings.agent_timeout_s + ASK_LEASE_MARGIN_S),
         ),
+        history_max_turns=settings.agent_history_max_turns,
         clock=clock,
     )
     return Services(
