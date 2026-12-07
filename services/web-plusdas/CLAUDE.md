@@ -101,6 +101,11 @@ Dependencies point one way: `app` → `features` → `api` / `shared` / `compone
   Simulation page), and intelli-gateway at `/intelli-gateway-api/...` (`intelliGatewayClient`,
   forwarded to its `/api`; login, the user's data, the PV forecast, AI site profiles). Never an absolute URL, never CORS. Never put a trailing slash on an API path
   (backend-ot 307s it).
+- **Security headers** (CSP, nosniff, Referrer-Policy, X-Frame-Options) live in
+  `docker/nginx/security-headers.conf`, included at the server level and in every location that
+  sets its own `add_header` (nginx drops the inherited ones there): a new such location includes
+  it too. The CSP allows only same-origin scripts (no inline, no eval), connections and images
+  (plus data:/blob:); a new need shows as a CSP violation in the browser console.
 - A new **streaming** route needs its own nginx location with `proxy_buffering off` (like
   `/api/modbus-live-stream-raw-registers/`).
 - **Upstreams resolve per request** (`resolver ${NGINX_RESOLVER}`, default Docker's

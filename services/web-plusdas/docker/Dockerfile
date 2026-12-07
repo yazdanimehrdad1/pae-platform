@@ -21,6 +21,8 @@ FROM nginx:1.30-alpine
 # The official image renders /etc/nginx/templates/*.template into /etc/nginx/conf.d/ with
 # envsubst at start, substituting only variables that are set (so nginx's own $uri etc. survive).
 COPY docker/nginx/default.conf.template /etc/nginx/templates/default.conf.template
+# Included by the server block and its locations; outside conf.d, which nginx loads on its own.
+COPY docker/nginx/security-headers.conf /etc/nginx/snippets/security-headers.conf
 COPY docker/config.js.template /etc/nginx/app/config.js.template
 COPY --chmod=755 docker/40-app-config.sh /docker-entrypoint.d/40-app-config.sh
 COPY --from=builder /app/dist /usr/share/nginx/html
