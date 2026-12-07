@@ -129,6 +129,12 @@ Recipes run in Git for Windows' sh. `make help` lists every target.
 - **No real plant data** in the repo, tests included.
 
 ## Gotchas
+- **Error text a client sees:** 4xx errors show their message (write it for the user). Errors
+  about a system this service depends on (503: backend-ot, Claude, forecast sources, config)
+  show only the error's `public_message` (`utils/exceptions.py`, a class default or one given
+  at the raise); their detail is logged (`request_failed`) with the request id, which every
+  error body carries. A bug answers a JSON 500 (`api/middleware/request_id.py`). Never put
+  paths, status codes or setting names in a `public_message`.
 - **Prompt cache order:** tools (sorted), then the static system block, then the site block
   (`cache_control`), then messages. Anything that varies per request (the current time, ids)
   goes in the user turn, never in the system prompt. Check `usage.cache_read_input_tokens`.

@@ -84,7 +84,10 @@ class ForecastService:
         first, then each fallback in order. Every attempt goes to the fetch log; each success is
         stored as a new run. Then forecasts past retention are dropped."""
         if not self._settings.enabled:
-            raise ConfigurationError("the PV forecast is disabled (FORECAST_ENABLED=false)")
+            raise ConfigurationError(
+                "the PV forecast is disabled (FORECAST_ENABLED=false)",
+                public_message="The PV forecast is turned off on this server.",
+            )
         started_at = self._clock()
         if site_id is None:
             sites = await self._sites.list_sites()

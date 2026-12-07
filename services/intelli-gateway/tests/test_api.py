@@ -13,6 +13,7 @@ from intelli_gateway.schemas.api_models.responses import (
     AskResponse,
     ConversationResponse,
     ConversationSummaryResponse,
+    ErrorResponse,
     SiteResponse,
     ToolSpecResponse,
     TurnResponse,
@@ -33,7 +34,10 @@ def make_client(settings: Settings, llm: ScriptedLLMClient) -> httpx.AsyncClient
 
 class FailingLLMClient(ScriptedLLMClient):
     async def create(self, request: LLMRequest) -> LLMResponse:
-        raise LLMUnavailableError("Claude is busy (529); retry later")
+        raise LLMUnavailableError(
+            "Claude is busy (529); retry later",
+            public_message="The AI is busy right now. Try again in a minute.",
+        )
 
 
 class TestReadEndpoints:
@@ -198,7 +202,9 @@ class TestAsk:
         async with make_client(settings, FailingLLMClient()) as client:
             response_ = await client.post("/api/v1/sites/1/ask", json={"question": "a"})
         assert response_.status_code == 503
-        assert "busy" in response_.json()["detail"]
+        body = ErrorResponse.model_validate(response_.json())
+        assert body.detail == "The AI is busy right now. Try again in a minute."
+        assert body.request_id == response_.headers["X-Request-Id"]
 
 
 class GatedLLMClient(ScriptedLLMClient):

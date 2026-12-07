@@ -119,10 +119,14 @@ class AnthropicLLMClient:
                 message = await stream.get_final_message()
         except (anthropic.RateLimitError, anthropic.OverloadedError) as error:
             raise LLMUnavailableError(
-                f"Claude is busy ({error.status_code}); retry later"
+                f"Claude is busy ({error.status_code}); retry later",
+                public_message="The AI is busy right now. Try again in a minute.",
             ) from error
         except anthropic.AuthenticationError as error:
-            raise LLMUnavailableError("Claude rejected the API credentials") from error
+            raise LLMUnavailableError(
+                "Claude rejected the API credentials",
+                public_message="The AI is not set up on this server. Ask your administrator.",
+            ) from error
         except anthropic.APIStatusError as error:
             logger.error(
                 "claude_api_error",
@@ -134,7 +138,8 @@ class AnthropicLLMClient:
         except TypeError as error:
             # The SDK raises TypeError when no credential source resolves.
             raise LLMUnavailableError(
-                "Claude credentials are not configured (set ANTHROPIC_API_KEY)"
+                "Claude credentials are not configured (set ANTHROPIC_API_KEY)",
+                public_message="The AI is not set up on this server. Ask your administrator.",
             ) from error
 
         content: list[ContentBlock] = [

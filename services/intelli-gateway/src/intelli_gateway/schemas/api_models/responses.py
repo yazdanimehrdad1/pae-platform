@@ -93,6 +93,8 @@ class ToolSpecResponse(BaseModel):
 
 class ErrorResponse(BaseModel):
     detail: str
+    # The request's id (also the X-Request-Id header): quote it to find the server's log entry.
+    request_id: str | None = None
 
 
 class HealthResponse(BaseModel):

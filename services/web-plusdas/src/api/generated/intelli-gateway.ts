@@ -1129,6 +1129,8 @@ export interface components {
         ErrorResponse: {
             /** Detail */
             detail: string;
+            /** Request Id */
+            request_id?: string | null;
         };
         /** FeedbackRequest */
         FeedbackRequest: {

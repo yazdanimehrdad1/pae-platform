@@ -78,10 +78,20 @@ export const client = createClient(BASE_URL);
 export const powerflowClient = createClient(POWERFLOW_BASE_URL);
 export const intelliGatewayClient = createClient(INTELLI_GATEWAY_BASE_URL);
 
+// A server-side failure (5xx) that carries the request id (intelli-gateway): the message gets it
+// appended, so a user can quote it and the server's log entry can be found.
+function withRequestId(message: string, error: object): string {
+  const { status, request_id: requestId } = error as { status?: unknown; request_id?: unknown };
+  if (typeof status === 'number' && status >= 500 && typeof requestId === 'string' && requestId) {
+    return `${message} (request id ${requestId})`;
+  }
+  return message;
+}
+
 export function getErrorMessage(error: unknown, fallback = 'Something went wrong'): string {
   if (error && typeof error === 'object' && 'detail' in error) {
     const detail = (error as { detail: unknown }).detail;
-    if (typeof detail === 'string') return detail;
+    if (typeof detail === 'string') return withRequestId(detail, error);
     if (detail && typeof detail === 'object' && 'message' in detail) {
       return String((detail as { message: unknown }).message);
     }

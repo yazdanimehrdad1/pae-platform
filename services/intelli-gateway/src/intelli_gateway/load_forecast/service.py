@@ -104,7 +104,10 @@ class LoadForecastService:
     async def refresh(self, site_id: int | None = None) -> LoadRefreshResult:
         """Forecast one site or every site with a source, then drop runs past retention."""
         if not self._settings.enabled:
-            raise ConfigurationError("the load forecast is disabled (LOAD_FORECAST_ENABLED=false)")
+            raise ConfigurationError(
+                "the load forecast is disabled (LOAD_FORECAST_ENABLED=false)",
+                public_message="The load forecast is turned off on this server.",
+            )
         started_at = self._clock()
         if site_id is None:
             sources = await self._repository.list_sources()

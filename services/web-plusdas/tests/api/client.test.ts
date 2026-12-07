@@ -57,6 +57,15 @@ describe('getErrorMessage', () => {
       .toBe('Set confirm=true');
   });
 
+  it('adds the request id to a server-side failure', () => {
+    expect(getErrorMessage({ detail: 'Site data is unavailable right now.', request_id: 'abc123', status: 503 }))
+      .toBe('Site data is unavailable right now. (request id abc123)');
+  });
+
+  it('leaves the request id out of a 4xx message', () => {
+    expect(getErrorMessage({ detail: 'site not found', request_id: 'abc123', status: 404 })).toBe('site not found');
+  });
+
   it('falls back when the error has no usable message', () => {
     expect(getErrorMessage({ something: 'else' }, 'Save failed')).toBe('Save failed');
   });

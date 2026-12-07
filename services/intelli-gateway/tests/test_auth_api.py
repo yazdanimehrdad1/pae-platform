@@ -82,7 +82,7 @@ class TestLogin:
             "/api/v1/auth/login", json={"email": "ana@example.com", "password": "wrong password"}
         )
         assert response.status_code == 401
-        assert response.json() == {"detail": "wrong email or password"}
+        assert response.json()["detail"] == "wrong email or password"
         assert "set-cookie" not in response.headers
 
 
