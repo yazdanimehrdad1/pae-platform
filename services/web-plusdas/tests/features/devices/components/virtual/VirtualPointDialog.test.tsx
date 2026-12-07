@@ -5,9 +5,9 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { devicesApi } from '@/api/devices';
 import type { DevicePoint } from '@/api/types/devicePoints';
-import { VirtualPointDialog } from '@/features/devices/virtual/VirtualPointDialog';
+import { VirtualPointDialog } from '@/features/devices/components/virtual/VirtualPointDialog';
 
-vi.mock('@/shared/hooks/use-toast', () => ({ toast: vi.fn() }));
+vi.mock('@/shared/hooks/useToast', () => ({ toast: vi.fn() }));
 
 const calculationPoint = {
   id: 9, name: 'SITE_POWER', category: 'VIRTUAL', data_type: 'float32', unit: 'W',

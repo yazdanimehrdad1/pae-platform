@@ -70,18 +70,20 @@ Dependencies point one way: `app` → `features` → `api` / `shared` / `compone
   `ErrorBoundary` keyed on the path). Also `layout/` (`DashboardLayout`, `AppSidebar`) and
   `NotFoundPage.tsx`. Only `app/` may import across features.
 - `src/api/`: the only place that calls the backend. `client.ts` (`request`, `client.get/post/put/
-  delete/action`, `getErrorMessage` for FastAPI `detail`), one module per resource (`sites.ts`,
+  delete/action`, a failed call throws `ApiError` with FastAPI's `detail` and `status`, `getErrorMessage`
+  reads it; React Query never retries a 4xx, `app/queryClient.ts`), one module per resource (`sites.ts`,
   `devices.ts`, `historian.ts`, `modbusStream.ts`, `alarms.ts`, `sld.ts`, `reports.ts`), `sse.ts` (fetch-based server-sent events),
   `types/<resource>.ts` (wire aliases, view models, SSE payloads), `generated/backend-ot.ts`
   (generated, don't edit). Pages use them through React Query. To add or change a call, use the
   `add-api-call` skill.
-- `src/features/<feature>/`: page(s) plus their `components/`, `hooks/`, `lib/` and `types.ts`
-  (types only that feature uses). A type used by one file stays in that file.
+- `src/features/<feature>/`: page(s) plus their `components/` (dialogs too), `hooks/`, `lib/` (pure
+  logic, no React) and `types.ts` (types only that feature uses). A type used by one file stays in that file.
 - `src/mocks/`: **all** fake data and fake behavior (tasks).
   `grep -r "@/mocks" src` shows what is still mocked, and `src/mocks/README.md` lists each mock
   with the backend gap it waits on. ESLint blocks `@/mocks` in `src/api` and `src/components`.
-- `src/shared/`: what 2+ features use: `components/` (asset tree, spreadsheet grid, theme, severity indicator, time zone toggle), `lib/` (alarm severity, site time, zoned wall time),
-  `contexts/` (auth, notes sidebar), `hooks/`, `config/` (runtime config, device-type icons).
+- `src/shared/`: what 2+ features use: `components/` (asset tree, spreadsheet grid, theme, severity indicator, time zone toggle), `lib/` (alarm severity, site time, zoned wall time,
+  number/date formats `format.ts`, the chart palette `chartPalette.ts`, time ranges),
+  `contexts/` (auth, notes sidebar), `hooks/`, `config/` (runtime config, device-type icons, every polling interval `polling.ts`).
   It never imports features.
 - `src/components/ui/`: shadcn components (generated, keep edits minimal; `components.json`
   hooks alias is `@/shared/hooks`). `src/lib/utils.ts`: shadcn's `cn`.
@@ -133,7 +135,7 @@ Mostly used on laptops and tablets; phones must stay organized. Three layouts on
 default breakpoints: phone `< md` (768px), tablet `md` to `< xl` (1280px, so 1024 landscape is a
 tablet), laptop `xl` and up. A phone turned sideways (height < 500px, width < 1024px) is a phone
 too, which `md:` alone can't see: phone-only behaviour that must hold sideways uses
-`useBreakpoint()` (`src/shared/hooks/use-mobile.tsx`) or the
+`useBreakpoint()` (`src/shared/hooks/useBreakpoint.tsx`) or the
 `[@media(max-height:499px)_and_(max-width:1023px)]:` variant. Otherwise prefer `md:`/`xl:` classes.
 - The shell (`DashboardLayout`, `data-shell` attribute): laptop = nav column + Notes column; tablet
   = icon rail + drawers (nav, Notes); phone = `MobileTopBar` + drawers. Side panels inside pages
@@ -163,7 +165,7 @@ too, which `md:` alone can't see: phone-only behaviour that must hold sideways u
   may see of each site. Review the changes it read from backend-ot and approve them; the first approval
   onboards a site. Reading backend-ot changes nothing for the AI; only an approval does. Approve sends the
   reviewed `fetched_at`, and a 409 means backend-ot was read again: refetch and review.
-  Its Knowledge tab (`features/site-profiles/knowledge/`, `knowledgeApi`) edits the site's engineer
+  Its Knowledge tab (`features/site-profiles/components/knowledge/`, `knowledgeApi`) edits the site's engineer
   knowledge (point guides, documents, device ratings) as a draft; "Review & publish" makes the whole
   draft what the AI uses. Every edit sends `draft_revision` and gets the whole new state back; a 409
   reloads the draft (`useKnowledgeEdit`). "What the AI knows" also lists the approved site functions

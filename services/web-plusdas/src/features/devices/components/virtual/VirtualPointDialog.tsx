@@ -12,7 +12,7 @@ import { getErrorMessage } from "@/api/client";
 import type { DevicePoint, VirtualCalculationFunction } from "@/api/types/devicePoints";
 import { ConditionGroup } from "@/shared/components/conditions/ConditionGroup";
 import { PointCombobox } from "@/shared/components/conditions/PointCombobox";
-import { toast } from "@/shared/hooks/use-toast";
+import { toast } from "@/shared/hooks/useToast";
 import { devicePointOptions } from "@/shared/components/conditions/devicePointOptions";
 import {
   CALCULATION_FUNCTION_LABELS,
@@ -29,7 +29,7 @@ import {
   type CaseDraft,
   type VirtualKind,
   type VirtualPointDraft,
-} from "./lib/virtualDefinition";
+} from "../../lib/virtualDefinition";
 
 function FieldError({ id, message }: { id: string; message?: string }) {
   return message ? <p id={id} role="alert" className="text-xs text-alarm-high">{message}</p> : null;

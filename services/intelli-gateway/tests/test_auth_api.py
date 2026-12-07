@@ -12,8 +12,8 @@ from datetime import datetime, timedelta
 
 import httpx
 import pytest
+from doubles.fakes import FIXED_NOW, ScriptedLLMClient, make_settings
 from doubles.services import build_test_services
-from fakes import FIXED_NOW, ScriptedLLMClient, make_settings
 
 from intelli_gateway.app import create_app
 from intelli_gateway.schemas.api_models.responses import MeResponse

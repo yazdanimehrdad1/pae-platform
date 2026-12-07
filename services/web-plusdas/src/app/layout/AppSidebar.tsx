@@ -22,22 +22,23 @@ import {
   ExternalLink,
   type LucideIcon,
 } from "lucide-react";
+import type { UserRole } from "@/api/types/me";
 import { useAuth } from "@/shared/contexts/auth";
 import { activeAlarmsText, useActiveAlarms, worstActiveSeverity } from "@/shared/hooks/useActiveAlarms";
 import { SEVERITY } from "@/shared/lib/alarmSeverity";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { ModeToggle } from "@/shared/components/mode-toggle";
+import { ModeToggle } from "@/shared/components/ModeToggle";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
-import { useBreakpoint } from "@/shared/hooks/use-mobile";
+import { useBreakpoint } from "@/shared/hooks/useBreakpoint";
 
 interface NavigationItem {
   id: string;
   title: string;
   icon: LucideIcon;
   path: string;
-  roles: string[];
+  roles: UserRole[];
   newTabOption?: boolean; // also offers a button that opens it in a new browser tab
   activePrefixes?: string[]; // also active on paths starting with these (exact match otherwise)
 }

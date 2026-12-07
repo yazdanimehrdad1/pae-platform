@@ -24,13 +24,11 @@ from schemas.api_models import (
     PollResult,
 )
 from schemas.internal_models import DevicePollResult, FailedScanRange, RegisterMap
-from services.modbus.client import ModbusClient
+from services.modbus.client import ModbusClient, require_readable_register_kind
 
 logger = get_logger(__name__)
 
 modbus_client = ModbusClient()
-
-VALID_POLL_KINDS = frozenset({"holding", "input", "coils"})
 
 
 async def get_enabled_devices_to_poll(
@@ -82,8 +80,7 @@ async def read_device_registers(
     count = polling_config.poll_count
     kind = polling_config.poll_kind
 
-    if kind not in VALID_POLL_KINDS:
-        raise ValueError(f"Invalid register kind: {kind}. Must be 'holding', 'input', or 'coils'")
+    require_readable_register_kind(kind)
 
     logger.debug(
         f"site_name='{site_name}', device_name='{device.name}': "

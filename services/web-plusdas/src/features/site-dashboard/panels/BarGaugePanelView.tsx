@@ -2,8 +2,9 @@ import type { BarGaugePanel } from "@/api/types/siteDashboards";
 import { cn } from "@/lib/utils";
 import { useDashboardView } from "../context";
 import { usePanelSeries } from "../hooks/usePanelSeries";
-import { describeTarget, formatValue, reduceSamples, targetSelectionId, thresholdColor } from "../lib/targets";
-import { seriesColor } from "./palette";
+import { formatStatValue } from "@/shared/lib/format";
+import { describeTarget, reduceSamples, targetSelectionId, thresholdColor } from "../lib/targets";
+import { seriesColor } from "@/shared/lib/chartPalette";
 import { PanelMessage } from "./PanelMessage";
 
 // Each target's series reduced to one value, drawn as a bar filled from min to max on one shared
@@ -27,7 +28,7 @@ export function BarGaugePanelView({ panel }: { panel: BarGaugePanel }) {
     return {
       key: selectionId,
       label: info.label,
-      text: `${formatValue(value, panel.decimals)}${value !== null && (panel.unit ?? info.unit) ? ` ${panel.unit ?? info.unit}` : ""}`,
+      text: `${formatStatValue(value, panel.decimals)}${value !== null && (panel.unit ?? info.unit) ? ` ${panel.unit ?? info.unit}` : ""}`,
       fraction,
       color: thresholdColor(value, panel.thresholds) ?? target.color ?? seriesColor(index),
     };
@@ -63,7 +64,7 @@ export function BarGaugePanelView({ panel }: { panel: BarGaugePanel }) {
         </div>
       ))}
       <div className="flex justify-between text-[10px] text-muted-foreground">
-        <span>{formatValue(min)}</span><span>{formatValue(max)}</span>
+        <span>{formatStatValue(min)}</span><span>{formatStatValue(max)}</span>
       </div>
     </div>
   );

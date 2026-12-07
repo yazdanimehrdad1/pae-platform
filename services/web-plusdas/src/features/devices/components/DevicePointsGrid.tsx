@@ -4,19 +4,23 @@ import { ListTree, Save, Undo2 } from "lucide-react";
 import { cellKey, type GridColumn, type GridRow } from "@/shared/components/spreadsheet/grid";
 import { SpreadsheetGrid } from "@/shared/components/spreadsheet/SpreadsheetGrid";
 import type {
-  DevicePoint, DevicePointClass, DevicePointCreateRequest, DevicePointDataType, DevicePointSeverity,
-  DevicePointUpdateRequest,
+  DevicePoint, DevicePointCategory, DevicePointClass, DevicePointCreateRequest, DevicePointDataType,
+  DevicePointPollKind, DevicePointSeverity, DevicePointUpdateRequest,
 } from "@/api/types/devicePoints";
 import { PointLabelsDialog } from "./PointLabelsDialog";
-import { formatLabels, labelFields, labelKind, parseLabels } from "./lib/pointLabels";
+import { formatLabels, labelFields, labelKind, parseLabels } from "../lib/pointLabels";
 
 type ColumnKey =
   | "name" | "category" | "record" | "poll_kind" | "address" | "size" | "data_type"
   | "unit" | "scale_factor" | "byte_order" | "word_order" | "class" | "severity" | "labels";
 
-// VIRTUAL points are created with their own dialog (features/devices/virtual), not as grid rows.
-const CATEGORY = ["NATIVE", "STANDARDIZED"];
-const POLL_KIND = ["holding", "input", "coils"];
+// VIRTUAL points are created with their own dialog (features/devices/components/virtual), not as grid rows.
+// Records like the lists below, so a contract change fails the typecheck until they match.
+type GridCategory = Exclude<DevicePointCategory, "VIRTUAL">;
+const CATEGORIES: Record<GridCategory, true> = { NATIVE: true, STANDARDIZED: true };
+const CATEGORY = Object.keys(CATEGORIES) as GridCategory[];
+const POLL_KINDS: Record<DevicePointPollKind, true> = { holding: true, input: true, coils: true };
+const POLL_KIND = Object.keys(POLL_KINDS) as DevicePointPollKind[];
 // Every data type backend-ot accepts (its contract enum), common ones first. A Record, so a
 // contract change fails the typecheck until this list matches.
 const DATA_TYPES: Record<DevicePointDataType, true> = {
@@ -30,10 +34,17 @@ const POINT_CLASSES: Record<DevicePointClass, true> = { ANALOG: true, BINARY: tr
 const POINT_CLASS = Object.keys(POINT_CLASSES) as DevicePointClass[];
 const SEVERITIES: Record<DevicePointSeverity, true> = { HIGH: true, MEDIUM: true, LOW: true };
 const SEVERITY = Object.keys(SEVERITIES) as DevicePointSeverity[];
-const BYTE_ORDER = ["big", "little"];
-const WORD_ORDER = ["msw_first", "lsw_first"];
+// Byte and word order are plain strings in the contract (no enum), so their choices are typed here.
+type ByteOrder = "big" | "little";
+const BYTE_ORDERS: Record<ByteOrder, true> = { big: true, little: true };
+const BYTE_ORDER = Object.keys(BYTE_ORDERS) as ByteOrder[];
+type WordOrder = "msw_first" | "lsw_first";
+const WORD_ORDERS: Record<WordOrder, true> = { msw_first: true, lsw_first: true };
+const WORD_ORDER = Object.keys(WORD_ORDERS) as WordOrder[];
 // Whether the poller stores the point's readings (record_enabled). Only NATIVE points can stop recording.
-const RECORD = ["Yes", "No"];
+type RecordChoice = "Yes" | "No";
+const RECORD_CHOICES: Record<RecordChoice, true> = { Yes: true, No: true };
+const RECORD = Object.keys(RECORD_CHOICES) as RecordChoice[];
 
 const COLUMNS: GridColumn<ColumnKey>[] = [
   { key: "name", label: "Name", kind: "text", minWidth: "min-w-[150px]" },
@@ -173,11 +184,11 @@ export function DevicePointsGrid({ points, disabled, readOnly = false, isSaving,
         if (!Number.isInteger(addressValue) || addressValue < 0 || addressValue > 65535) addError("address");
       }
       if (values.scale_factor.trim() !== "" && Number.isNaN(Number(values.scale_factor))) addError("scale_factor");
-      if (!CATEGORY.includes(values.category)) addError("category");
-      if (!RECORD.includes(values.record) || (values.record === "No" && values.category !== "NATIVE")) addError("record");
-      if (values.poll_kind !== "" && !POLL_KIND.includes(values.poll_kind)) addError("poll_kind");
-      if (!BYTE_ORDER.includes(values.byte_order)) addError("byte_order");
-      if (!WORD_ORDER.includes(values.word_order)) addError("word_order");
+      if (!(CATEGORY as string[]).includes(values.category)) addError("category");
+      if (!(RECORD as string[]).includes(values.record) || (values.record === "No" && values.category !== "NATIVE")) addError("record");
+      if (values.poll_kind !== "" && !(POLL_KIND as string[]).includes(values.poll_kind)) addError("poll_kind");
+      if (!(BYTE_ORDER as string[]).includes(values.byte_order)) addError("byte_order");
+      if (!(WORD_ORDER as string[]).includes(values.word_order)) addError("word_order");
       if (values.class !== "" && !(POINT_CLASS as string[]).includes(values.class)) addError("class");
       if (values.severity !== "" && !(SEVERITY as string[]).includes(values.severity)) addError("severity");
       const labels = parseLabels(values.labels, values.data_type);

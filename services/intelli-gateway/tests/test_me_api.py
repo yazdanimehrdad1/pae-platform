@@ -10,8 +10,8 @@ from collections.abc import AsyncIterator
 
 import httpx
 import pytest
+from doubles.fakes import ScriptedLLMClient, fixed_clock, make_settings
 from doubles.services import build_test_services
-from fakes import ScriptedLLMClient, fixed_clock, make_settings
 from pydantic import TypeAdapter
 
 from intelli_gateway.app import create_app

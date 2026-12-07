@@ -1,5 +1,5 @@
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
-import { DISCRETE_MODES, isDiscreteModeId, type DiscreteModeId } from "./discreteModes";
+import { DISCRETE_MODES, isDiscreteModeId, type DiscreteModeId } from "../../lib/discreteModes";
 
 export function DiscreteModeToggle({ mode, onChange }: { mode: DiscreteModeId; onChange: (mode: DiscreteModeId) => void }) {
   if (DISCRETE_MODES.length < 2) return null;

@@ -8,8 +8,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { devicesApi } from "@/api/devices";
 import { getErrorMessage } from "@/api/client";
 import type { DevicePoint } from "@/api/types/devicePoints";
-import { toast } from "@/shared/hooks/use-toast";
-import { draftFromPoint, suggestedScale, toLinkRequest, validateLinkDraft, type PointLinkDraft } from "./lib/pointLink";
+import { toast } from "@/shared/hooks/useToast";
+import { draftFromPoint, suggestedScale, toLinkRequest, validateLinkDraft, type PointLinkDraft } from "../../lib/pointLink";
 
 function FieldError({ id, message }: { id: string; message?: string }) {
   return message ? <p id={id} role="alert" className="text-xs text-alarm-high">{message}</p> : null;

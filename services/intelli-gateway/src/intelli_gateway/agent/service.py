@@ -15,7 +15,6 @@ import uuid
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime
-from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from intelli_gateway.agent.loop import AgentLoop, recent_history_start
 from intelli_gateway.interfaces.ask_limiter import AskLimiter
@@ -47,6 +46,7 @@ from intelli_gateway.utils.exceptions import (
     RateLimitedError,
     UnauthorizedError,
 )
+from intelli_gateway.utils.time_slots import zone_info_or_none
 
 TITLE_CHARS = 80
 
@@ -94,10 +94,7 @@ def refusal_error(admission: AskAdmission, limits: AskLimits, now: datetime) -> 
 
 def site_local_time(now: datetime, timezone: str) -> str:
     """`now` at the site, ISO 8601 with its offset (UTC if the zone is unknown)."""
-    try:
-        zone = ZoneInfo(timezone)
-    except (ZoneInfoNotFoundError, ValueError):
-        zone = UTC
+    zone = zone_info_or_none(timezone) or UTC
     return now.astimezone(zone).isoformat(timespec="seconds")
 
 

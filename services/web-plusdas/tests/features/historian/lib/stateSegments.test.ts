@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { toStateSegments } from '@/features/historian/components/discrete/stateSegments';
+import { toStateSegments } from '@/features/historian/lib/stateSegments';
 
 describe('toStateSegments', () => {
   const rows = [

@@ -3,7 +3,7 @@
 import asyncio
 from collections.abc import Mapping
 
-from fakes import ScriptedLLMClient, make_ctx, response, text, tool_use
+from doubles.fakes import ScriptedLLMClient, make_ctx, response, text, tool_use
 
 from intelli_gateway.agent.loop import (
     AgentLoop,

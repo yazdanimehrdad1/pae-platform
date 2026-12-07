@@ -1,9 +1,9 @@
 import { Timer, TimerOff } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
-import { AUTO_REFRESH_MS } from "../hooks/useHistorianSeries";
+import { HISTORIAN_AUTO_REFRESH_MS } from "@/shared/config/polling";
 
-const EVERY = `${AUTO_REFRESH_MS / 60_000} min`;
+const EVERY = `${HISTORIAN_AUTO_REFRESH_MS / 60_000} min`;
 
 /** Turns the charts' automatic refresh (every minute) on or off. Off by default: the charts then
  * refresh only when Refresh is clicked. */

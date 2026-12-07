@@ -5,7 +5,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { knowledgeApi } from '@/api';
 import type { KnowledgeState } from '@/api/types/knowledge';
 import type { ProfileVersion } from '@/api/types/siteProfiles';
-import { KnowledgePanel } from '@/features/site-profiles/knowledge/KnowledgePanel';
+import { KnowledgePanel } from '@/features/site-profiles/components/knowledge/KnowledgePanel';
 
 const PROFILE: ProfileVersion = {
   site_id: 1002, version: 1, approved_at: '2026-11-07T10:00:00Z', approved_by: 'root@example.com', change_ids: [],

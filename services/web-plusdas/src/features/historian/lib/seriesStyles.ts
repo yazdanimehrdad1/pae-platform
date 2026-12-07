@@ -1,3 +1,4 @@
+import { QUANTITY_COLORS, SERIES_COLORS } from "@/shared/lib/chartPalette";
 import { isForecastSelection } from "@/shared/lib/discretePoints";
 
 // How each signal of a trend is drawn: colour, line style and width. A trend stores only what the
@@ -36,50 +37,41 @@ export interface ResolvedStyle {
   width: LineWidth;
 }
 
-export const FALLBACK_COLORS = [
-  "#8B5CF6", "#F59E0B", "#10B981", "#EF4444", "#3B82F6",
-  "#F97316", "#06B6D4", "#84CC16", "#EC4899", "#6366F1",
-];
+// A signal's default colour comes from what it measures, read from its unit (backend-ot's point
+// metadata, or the forecast's and the site function's own unit), never from its name: the first
+// signal of a quantity takes the quantity's colour (QUANTITY_COLORS), the rest, and signals of any
+// other unit, the series palette. backend-ot doesn't say which phase a point measures, so the
+// phases of a voltage or current share one colour (see docs/backend-gaps.md).
+type Quantity = keyof typeof QUANTITY_COLORS;
 
-function getColorForPoint(pointName: string): { color: string; type: string } | null {
-  const pointPart = pointName.includes(' - ') ? pointName.split(' - ')[1].toLowerCase() : pointName.toLowerCase();
-  const fullName = pointName.toLowerCase();
+const UNITS_BY_QUANTITY: Record<Quantity, readonly string[]> = {
+  activePower: ["w", "kw", "mw", "gw"],
+  reactivePower: ["var", "kvar", "mvar"],
+  apparentPower: ["va", "kva", "mva"],
+  temperature: ["°c", "°f", "degc", "degf", "℃", "℉"],
+  voltage: ["v", "kv", "mv"],
+  current: ["a", "ka", "ma"],
+};
 
-  if (pointPart.includes('real power') || pointPart.includes('kw') || pointPart.includes('mw') || fullName.includes('real power')) return { color: "#22C55E", type: "real-power" };
-  if (pointPart.includes('reactive power') || pointPart.includes('kvar') || pointPart.includes('mvar') || fullName.includes('reactive power')) return { color: "#4B5563", type: "reactive-power" };
-  if (pointPart.includes('apparent power') || pointPart.includes('kva') || pointPart.includes('mva') || fullName.includes('apparent power')) return { color: "#3B82F6", type: "apparent-power" };
-  if (pointPart.includes('temperature') || pointPart.includes('temp') || fullName.includes('temperature')) return { color: "#F97316", type: "temperature" };
-
-  if (pointPart.includes('voltage') || fullName.includes('voltage')) {
-    const lp = pointPart.toLowerCase();
-    if (lp.includes('voltage va') || (lp.includes('voltage') && lp.includes(' va'))) return { color: "#B91C1C", type: "voltage-va" };
-    if (lp.includes('voltage vb') || (lp.includes('voltage') && lp.includes(' vb'))) return { color: "#DC2626", type: "voltage-vb" };
-    if (lp.includes('voltage vc') || (lp.includes('voltage') && lp.includes(' vc'))) return { color: "#FCA5A5", type: "voltage-vc" };
-    return { color: "#B91C1C", type: "voltage" };
-  }
-
-  if (pointPart.includes('current') || fullName.includes('current')) {
-    const lp = pointPart.toLowerCase();
-    if (lp.includes('current ia') || (lp.includes('current') && lp.includes(' ia'))) return { color: "#6D28D9", type: "current-ia" };
-    if (lp.includes('current ib') || (lp.includes('current') && lp.includes(' ib'))) return { color: "#8B5CF6", type: "current-ib" };
-    if (lp.includes('current ic') || (lp.includes('current') && lp.includes(' ic'))) return { color: "#C4B5FD", type: "current-ic" };
-    return { color: "#6D28D9", type: "current" };
-  }
-
-  return null;
+/** The colour of the quantity a unit measures; null for any other unit (kWh, %, Hz, none...). */
+function quantityColor(unit: string | null | undefined): string | null {
+  const normalizedUnit = unit?.trim().toLowerCase();
+  if (!normalizedUnit) return null;
+  const quantity = (Object.keys(UNITS_BY_QUANTITY) as Quantity[]).find(candidate => UNITS_BY_QUANTITY[candidate].includes(normalizedUnit));
+  return quantity ? QUANTITY_COLORS[quantity] : null;
 }
 
-/** A distinct colour per point, never one of `reservedColors` (the colours the user picked). */
-export function getColorsForPoints(selectedPoints: string[], reservedColors: Iterable<string> = []): string[] {
+/** A distinct colour per key, never one of `reservedColors` (the colours the user picked). */
+function getColorsForKeys(selectedKeys: string[], unitOf: (key: string) => string | null | undefined, reservedColors: Iterable<string>): string[] {
   const colors: (string | null)[] = [];
   const usedColors = new Set<string>([...reservedColors].map(color => color.toUpperCase()));
-  const fallbackPool = [...FALLBACK_COLORS];
+  const fallbackPool = [...SERIES_COLORS];
 
-  selectedPoints.forEach(point => {
-    const colorInfo = getColorForPoint(point);
-    if (colorInfo && !usedColors.has(colorInfo.color)) {
-      colors.push(colorInfo.color);
-      usedColors.add(colorInfo.color);
+  selectedKeys.forEach(key => {
+    const color = quantityColor(unitOf(key));
+    if (color && !usedColors.has(color)) {
+      colors.push(color);
+      usedColors.add(color);
     } else {
       colors.push(null);
     }
@@ -100,7 +92,7 @@ export function getColorsForPoints(selectedPoints: string[], reservedColors: Ite
         let attempts = 0;
         let uniqueColor: string;
         do {
-          const hash = selectedPoints[index].split('').reduce((acc, char) => acc + char.charCodeAt(0), index + attempts);
+          const hash = selectedKeys[index].split('').reduce((acc, char) => acc + char.charCodeAt(0), index + attempts);
           const hue = (hash * 137.508) % 360;
           uniqueColor = `hsl(${hue}, 70%, 50%)`;
           attempts++;
@@ -115,11 +107,16 @@ export function getColorsForPoints(selectedPoints: string[], reservedColors: Ite
 }
 
 /** Each key's style: the user's choices, else the defaults (a PV forecast is dashed, the rest solid;
- * width 2; an automatic colour that differs from every other line's). */
-export function resolveSeriesStyles(keys: string[], overrides: Record<string, SeriesStyle> = {}): Map<string, ResolvedStyle> {
+ * width 2; an automatic colour that differs from every other line's, by its unit when `unitOf`
+ * knows it). */
+export function resolveSeriesStyles(
+  keys: string[],
+  overrides: Record<string, SeriesStyle> = {},
+  unitOf: (key: string) => string | null | undefined = () => null,
+): Map<string, ResolvedStyle> {
   const pickedColors = keys.map(key => overrides[key]?.color).filter((color): color is string => Boolean(color));
   const autoKeys = keys.filter(key => !overrides[key]?.color);
-  const autoColors = getColorsForPoints(autoKeys, pickedColors);
+  const autoColors = getColorsForKeys(autoKeys, unitOf, pickedColors);
   const autoColorOf = new Map(autoKeys.map((key, index) => [key, autoColors[index]]));
   return new Map(keys.map(key => {
     const override = overrides[key] ?? {};

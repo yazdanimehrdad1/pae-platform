@@ -12,9 +12,9 @@ from typing import Any
 
 import httpx
 import pytest
+from doubles.fakes import ScriptedLLMClient, as_dict, make_ctx, make_settings
 from doubles.services import build_test_services
-from fakes import ScriptedLLMClient, as_dict, make_ctx, make_settings
-from site_profile_fakes import SITE_ID, backend, mesa
+from doubles.site_profile_fakes import SITE_ID, backend, mesa
 
 from intelli_gateway.app import create_app
 from intelli_gateway.knowledge.published_store import PublishedKnowledgeStore

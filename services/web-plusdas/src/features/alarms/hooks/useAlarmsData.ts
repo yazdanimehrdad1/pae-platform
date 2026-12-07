@@ -3,12 +3,12 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { alarmsApi, devicesApi, historianApi } from "@/api";
 import type { AlarmDefinitionCreateRequest, AlarmDefinitionUpdateRequest, AlarmSnapshotRecord } from "@/api/types/alarms";
 import type { LatestPointReadings } from "@/api/types/historian";
+import { ALARM_DEVICES_REFRESH_MS, ALARMS_REFRESH_MS } from "@/shared/config/polling";
 import { buildSnapshot, toEvent } from "../lib/pageData";
 import type { AlarmSnapshot, HistoryFilter, Rule } from "../types";
 
-// backend-ot evaluates alarms every poll interval; the page polls at about the same pace.
-export const REFRESH_MS = 10_000;
-const DEVICES_STALE_MS = 60_000;
+// backend-ot evaluates alarms every poll interval; the page polls at about the same pace
+// (ALARMS_REFRESH_MS).
 
 const alarmsKey = (siteId: string) => ["alarms", siteId] as const;
 
@@ -19,14 +19,14 @@ export function useAlarmSnapshot(siteId: string | null) {
     queryKey: [...alarmsKey(siteId ?? ""), "snapshot"],
     queryFn: () => alarmsApi.getSnapshot(siteId!),
     enabled,
-    refetchInterval: REFRESH_MS,
+    refetchInterval: ALARMS_REFRESH_MS,
   });
   const devices = useQuery({
     queryKey: [...alarmsKey(siteId ?? ""), "devices"],
     queryFn: () => devicesApi.getRecords(siteId!),
     enabled,
-    staleTime: DEVICES_STALE_MS,
-    refetchInterval: DEVICES_STALE_MS,
+    staleTime: ALARM_DEVICES_REFRESH_MS,
+    refetchInterval: ALARM_DEVICES_REFRESH_MS,
   });
   const deviceIds = (devices.data ?? []).map(device => device.device_id);
   const latest = useQuery({
@@ -36,7 +36,7 @@ export function useAlarmSnapshot(siteId: string | null) {
       return new Map<number, LatestPointReadings>(deviceIds.map((deviceId, index) => [deviceId, readings[index]]));
     },
     enabled: enabled && devices.isSuccess,
-    refetchInterval: REFRESH_MS,
+    refetchInterval: ALARMS_REFRESH_MS,
     placeholderData: previous => previous,
   });
 

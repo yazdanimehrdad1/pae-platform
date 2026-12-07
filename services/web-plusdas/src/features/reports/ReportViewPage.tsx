@@ -4,7 +4,7 @@ import { getErrorMessage } from "@/api/client";
 import { Button } from "@/components/ui/button";
 import { TimeZoneToggle } from "@/shared/components/TimeZoneToggle";
 import { useDisplayTimeZone } from "@/shared/hooks/useDisplayTimeZone";
-import { toast } from "@/shared/hooks/use-toast";
+import { toast } from "@/shared/hooks/useToast";
 import { ReportView } from "./components/ReportView";
 import { RunStatusBadge } from "./components/RunStatusBadge";
 import { useReportMutations, useReportRun } from "./hooks/useReports";

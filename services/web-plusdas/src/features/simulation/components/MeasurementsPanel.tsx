@@ -11,12 +11,12 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { formatSimulatorReading } from "@/shared/lib/format";
 import { useDeviceHistory, useDevices, useLatestSnapshot, useModbusRegisters } from "../hooks/usePowerflow";
 import {
   deviceKey,
   deviceName,
   filterPoints,
-  formatReading,
   isTrendable,
   registersByPoint,
   trendRows,
@@ -198,7 +198,7 @@ export function MeasurementsPanel({ selectedIsActive }: { selectedIsActive: bool
                   </TableCell>
                   <TableCell className="text-sm">{point.label}</TableCell>
                   <TableCell className="text-right font-mono text-sm" data-value>
-                    {formatReading(point)}
+                    {formatSimulatorReading(point)}
                   </TableCell>
                   <TableCell>
                     <Badge variant={point.served === "no" ? "outline" : "secondary"} className="text-xs">

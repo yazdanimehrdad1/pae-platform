@@ -1,6 +1,6 @@
 """Alarm tools against the fake connector."""
 
-from fakes import as_dict, make_ctx, rows
+from doubles.fakes import as_dict, make_ctx, rows
 
 from intelli_gateway.tools.local_provider import LocalToolProvider
 

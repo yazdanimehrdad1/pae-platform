@@ -8,7 +8,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { useKnowledgeEdit } from "./useKnowledge";
+import { useKnowledgeEdit } from "../../hooks/useKnowledge";
 
 // What backend-ot doesn't hold about a device: its ratings (e.g. 20 MW, 80 MWh) and notes.
 

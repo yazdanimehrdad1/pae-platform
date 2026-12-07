@@ -29,6 +29,12 @@ The pages on real data are Sites, Site Devices, Single-line diagram, Device deta
   `toDevice`): status is always "online", commStatus is derived from `poll_enabled`, firmware
   is empty, and the serial number is the device id. Real values need backend-ot to expose the
   last poll outcome (time, success, error) per device, and device metadata.
+- **Point phase** (`features/historian/lib/seriesStyles.ts`): a Historian line's default colour
+  comes from its unit (`DevicePointResponse.unit`: kW green, kvar grey, kVA blue, °C orange,
+  V red, A purple). The UI used to guess from the point's name, which also shaded phases A/B/C of
+  a voltage or current differently; nothing in the point says which phase it measures, so the
+  phases now share one colour (the first takes it, the others the series palette). A `phase`
+  field (A/B/C/N/none) on points would bring the per-phase shades back.
 
 ## Contract accuracy (backend-ot's OpenAPI vs. what it actually does)
 

@@ -181,15 +181,6 @@ export function thresholdColor(value: number | null, thresholds: Threshold[] | u
   return color;
 }
 
-/** A number for a stat: `decimals` when given, otherwise fewer decimals as the number grows. */
-export function formatValue(value: number | null, decimals?: number | null): string {
-  if (value === null) return '—';
-  if (decimals != null) return value.toLocaleString(undefined, { minimumFractionDigits: decimals, maximumFractionDigits: decimals });
-  const magnitude = Math.abs(value);
-  const automatic = magnitude >= 1000 ? 0 : magnitude >= 100 ? 1 : 2;
-  return value.toLocaleString(undefined, { maximumFractionDigits: automatic });
-}
-
 /** Thresholds in increasing order of value without repeats (what backend-ot accepts); empty
  * values are dropped. */
 export function normalizeThresholds(thresholds: Threshold[]): Threshold[] {

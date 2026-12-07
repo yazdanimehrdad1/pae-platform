@@ -15,7 +15,7 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { ToastAction } from "@/components/ui/toast";
-import { toast } from "@/shared/hooks/use-toast";
+import { toast } from "@/shared/hooks/useToast";
 import { devicesApi, sitesApi, sldApi } from "@/api";
 import { getErrorMessage } from "@/api/client";
 import type { DeviceRecord } from "@/api/types/devices";
@@ -26,6 +26,7 @@ import { SldEditorPanel, type PickTarget, type RequestPick } from "./editor/SldE
 import { useDragToPan } from "./hooks/useDragToPan";
 import { useWheelZoom } from "./hooks/useWheelZoom";
 import { HideOnPhone } from "@/shared/components/HideOnPhone";
+import { SLD_VALUES_REFRESH_MS } from "@/shared/config/polling";
 import { draftErrors, newDraft, type Cell } from "./lib/sldDraft";
 import { SLD_SVG_SELECTOR, computeSldGeometry } from "./lib/sldGeometry";
 
@@ -34,8 +35,6 @@ const MAX_ZOOM = 3;
 const ZOOM_STEP = 0.1;
 // Leaves room for the container border so a fitted diagram shows no scrollbars.
 const FIT_PADDING = 4;
-// How often the info boxes refresh, like the alarms page.
-const VALUES_REFRESH_MS = 10_000;
 const clampZoom = (zoom: number) => Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, zoom));
 
 interface PendingPick {
@@ -107,7 +106,7 @@ const SLD = () => {
     queryKey: ["site-sld-values", siteId],
     queryFn: () => sldApi.getValues(siteId!),
     enabled: !!siteId && !!storedSld && showValues,
-    refetchInterval: VALUES_REFRESH_MS,
+    refetchInterval: SLD_VALUES_REFRESH_MS,
     placeholderData: (previous) => previous,
     retry: false,
   });

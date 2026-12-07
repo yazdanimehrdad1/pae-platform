@@ -10,7 +10,7 @@ import { useAuth } from "@/shared/contexts/auth";
 import { useDisplayTimeZone } from "@/shared/hooks/useDisplayTimeZone";
 import { ApprovedProfilePanel } from "./components/ApprovedProfilePanel";
 import { PendingChangesPanel } from "./components/PendingChangesPanel";
-import { KnowledgePanel } from "./knowledge/KnowledgePanel";
+import { KnowledgePanel } from "./components/knowledge/KnowledgePanel";
 import { SITE_PROFILES_QUERY_KEY, formatDateTime, statusOf } from "./lib/changes";
 
 // One site's AI profile: the backend-ot changes to review and approve, what the AI knows now,

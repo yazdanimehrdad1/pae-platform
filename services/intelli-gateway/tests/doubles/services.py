@@ -7,10 +7,9 @@ from collections.abc import Callable, Sequence
 from datetime import datetime
 from typing import Any
 
-from fakes import fixed_clock
-
 from doubles.ask_limiter import InMemoryAskLimiter
 from doubles.conversation_store import InMemoryConversationStore
+from doubles.fakes import fixed_clock
 from doubles.forecast import FakeSiteConfigSource, InMemoryForecastRepository
 from doubles.knowledge_authoring_store import InMemoryKnowledgeAuthoringStore
 from doubles.knowledge_store import InMemoryKnowledgeStore

@@ -20,7 +20,7 @@ import {
 import {
   describeTarget, normalizeThresholds, pointFitsRule, ruleTakesBits, ruleTakesSeries, targetSelectionId, targetsForSelection,
 } from "../lib/targets";
-import { seriesColor } from "../panels/palette";
+import { seriesColor } from "@/shared/lib/chartPalette";
 import { ThresholdsEditor } from "./ThresholdsEditor";
 
 const REDUCE_OPTIONS: Record<PanelReduce, string> = { last: "Latest value", min: "Minimum", max: "Maximum", avg: "Average" };

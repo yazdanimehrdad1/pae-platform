@@ -8,7 +8,8 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { decodeBit, decodeEnum } from "@/shared/lib/discretePoints";
 import { formatSiteTime } from "@/shared/lib/siteTime";
 import { dashboardQueryKey, useDashboardView } from "../context";
-import { describeTarget, formatValue, targetSelectionId } from "../lib/targets";
+import { formatStatValue } from "@/shared/lib/format";
+import { describeTarget, targetSelectionId } from "../lib/targets";
 import { PanelMessage } from "./PanelMessage";
 
 // Rows drawn on screen; the CSV download has every row. Drawing tens of thousands of rows would
@@ -60,7 +61,7 @@ export function TablePanelView({ panel }: { panel: TablePanel }) {
       const show = (value: number) => {
         if (target.bit != null) return String(decodeBit(value, target.bit));
         if (point?.enum_detail && Object.keys(point.enum_detail).length > 0) return decodeEnum(value, point.enum_detail);
-        return formatValue(value);
+        return formatStatValue(value);
       };
       return { key: targetSelectionId(target), label: info.label, unit: target.bit == null ? info.unit : null, show };
     });

@@ -6,9 +6,9 @@ time goes in the user turn instead.
 """
 
 from datetime import UTC, datetime, timedelta
-from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from intelli_gateway.schemas.site_data import Site
+from intelli_gateway.utils.time_slots import zone_info_or_none
 
 STATIC_INSTRUCTIONS = """\
 You are an assistant for engineers who operate power generation sites (PV, wind, battery
@@ -85,9 +85,8 @@ def render_user_turn(question: str, now: datetime, timezone: str) -> str:
     """
     utc = now.astimezone(UTC)
     lines = [f"Current time (UTC): {utc.isoformat(timespec='seconds')}"]
-    try:
-        zone = ZoneInfo(timezone)
-    except (ZoneInfoNotFoundError, ValueError):
+    zone = zone_info_or_none(timezone)
+    if zone is None:
         lines.append(f"Site time zone {timezone!r} is unknown; use UTC dates.")
     else:
         local = utc.astimezone(zone)

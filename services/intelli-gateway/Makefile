@@ -60,7 +60,7 @@ help:
 	@echo "Users (in the running container; from the repo root for the dev stack):"
 	@echo "  create-user EMAIL=... [ROLE=engineer|admin|monitor] [DISPLAY_NAME=...]"
 	@echo "  set-password / disable-user / enable-user EMAIL=..."
-	@echo "  seed-knowledge SEED=<seed> [SITE=<id>] [BY=<email>]  engineer knowledge from knowledge/seeds/"
+	@echo "  seed-knowledge SEED=<seed> [SITE=<id>] [BY=<email>]  engineer knowledge from dev_seeds/"
 
 # ---------------------------------------------------------------------------
 # Develop
@@ -161,7 +161,7 @@ disable-user enable-user:
 	@test -n "$(EMAIL)" || { echo "usage: make $@ EMAIL=<email>"; exit 2; }
 	$(MANAGE_USERS) $(subst -user,,$@) --email "$(EMAIL)"
 
-# Engineer knowledge from a code-level seed (knowledge/seeds/, simulated powerflow sites only):
+# Engineer knowledge from a code-level seed (dev_seeds/, simulated powerflow sites only):
 # replaces the site's knowledge and publishes it (earlier versions stay restorable). The site
 # needs an approved profile first. SITE= picks it when the seed's site name isn't unique.
 seed-knowledge:

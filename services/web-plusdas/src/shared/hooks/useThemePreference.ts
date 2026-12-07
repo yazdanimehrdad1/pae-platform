@@ -1,5 +1,5 @@
 import { useCallback, useEffect } from "react";
-import { useTheme } from "@/shared/components/theme-provider";
+import { useTheme } from "@/shared/components/ThemeProvider";
 import { PREFERENCE_KEYS, usePreference, usePreferences } from "@/shared/hooks/usePreference";
 
 // Dark or light follows the logged-in user (a preference in intelli-gateway), dark when they

@@ -182,8 +182,9 @@ Step 1 of [KNOWLEDGE_PLAN.md](KNOWLEDGE_PLAN.md).
 - **`site_profile/`:** `diff.py` (changes keyed `site`, `topology`, `device:<id>`,
   `point:<device_id>:<name>`; a device added or removed carries its points; a rename is one
   device change and points follow the approved device name), `service.py` (sync, pending
-  changes, approve with an optional `fetched_at` check, versions), `gate.py`, `scheduler.py`
-  (reads backend-ot at startup and every `SITE_PROFILE_SYNC_INTERVAL_MINUTES`, approves nothing).
+  changes, approve with an optional `fetched_at` check, versions), `gate.py`; the sync job
+  (`utils/refresh_job.py`) reads backend-ot at startup and every
+  `SITE_PROFILE_SYNC_INTERVAL_MINUTES` and approves nothing.
 - **The gate** (`ApprovedSiteDataConnector`): tools and the agent service see only onboarded
   sites and their approved devices and points; live values, history, alarms and comms are cut
   down to them; a value whose definition changed in backend-ot carries
@@ -398,7 +399,7 @@ computes nothing; backend-ot runs its site functions and the gateway decides whi
   raw HTML is never rendered). Whether Claude keeps to it is not yet checked on a live question.
 
 ### 18. Knowledge seed for the 2bess_1pv dev site (2026-11-11)
-- `knowledge/seeds/powerflow_2bess_1pv.py` (registered in `knowledge/seeds/__init__.py::SEEDS`):
+- `dev_seeds/powerflow_2bess_1pv.py` (registered in `dev_seeds/__init__.py::SEEDS`):
   ratings for bess1, bess2, pv1 and the plant controller; 12 point guides (BESS InvSt, SoC, Evt1;
   pv1 InvSt, ThrotSrc, WAvail; plant controller GridMode, Alrm; POI Hz); 4 documents (manual, IM
   script, procedure, experience note); 5 site prompts linking nothing, points only, documents

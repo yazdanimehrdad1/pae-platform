@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { PointGuide } from '@/api/types/knowledge';
 import type { ProfilePoint } from '@/api/types/siteProfiles';
-import { itemStatus, linesToList, rowsToStates, stateRowsFor } from '@/features/site-profiles/knowledge/lib';
+import { itemStatus, linesToList, rowsToStates, stateRowsFor } from '@/features/site-profiles/lib/knowledge';
 
 const STATUS: ProfilePoint = {
   name: 'INV1.State', device_id: 1, device_name: 'INV1', equipment: 'inverter', data_type: 'enum16',

@@ -11,13 +11,13 @@ from typing import cast
 
 import httpx
 import pytest
+from doubles.fakes import make_ctx, make_settings
 from doubles.forecast import (
     FakePvPowerSource,
     FakeSiteConfigSource,
     InMemoryForecastRepository,
 )
-from fakes import make_ctx, make_settings
-from forecast_fakes import SITE, fixed_now
+from doubles.forecast_fakes import SITE, fixed_now
 
 from intelli_gateway.services.backend_ot.client import BackendOtClient
 from intelli_gateway.services.backend_ot.site_config import BackendOtSiteConfigSource

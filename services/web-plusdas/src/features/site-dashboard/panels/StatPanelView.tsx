@@ -2,8 +2,9 @@ import { Line, LineChart, ResponsiveContainer, YAxis } from "recharts";
 import type { StatPanel } from "@/api/types/siteDashboards";
 import { useDashboardView } from "../context";
 import { usePanelSeries } from "../hooks/usePanelSeries";
-import { describeTarget, formatValue, reduceSamples, targetSelectionId, thresholdColor } from "../lib/targets";
-import { seriesColor } from "./palette";
+import { formatStatValue } from "@/shared/lib/format";
+import { describeTarget, reduceSamples, targetSelectionId, thresholdColor } from "../lib/targets";
+import { seriesColor } from "@/shared/lib/chartPalette";
 import { PanelMessage } from "./PanelMessage";
 
 const REDUCE_LABELS = { last: "Latest", min: "Min", max: "Max", avg: "Average" } as const;
@@ -40,7 +41,7 @@ export function StatPanelView({ panel }: { panel: StatPanel }) {
               </div>
             )}
             <div className="relative truncate text-3xl font-semibold tabular-nums" style={{ color }} title={value === null ? undefined : String(value)}>
-              {formatValue(value, panel.decimals)}
+              {formatStatValue(value, panel.decimals)}
               {unit && value !== null && <span className="ml-1 text-base font-normal text-muted-foreground">{unit}</span>}
             </div>
             <div className="relative max-w-full truncate text-xs text-muted-foreground" title={info.label}>

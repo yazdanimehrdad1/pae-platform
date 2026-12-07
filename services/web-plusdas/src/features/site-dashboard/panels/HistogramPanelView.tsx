@@ -5,8 +5,9 @@ import { getErrorMessage } from "@/api/client";
 import { historianApi } from "@/api/historian";
 import type { HistogramPanel } from "@/api/types/siteDashboards";
 import { dashboardQueryKey, useDashboardView } from "../context";
-import { describeTarget, formatValue } from "../lib/targets";
-import { seriesColor } from "./palette";
+import { formatStatValue } from "@/shared/lib/format";
+import { describeTarget } from "../lib/targets";
+import { seriesColor } from "@/shared/lib/chartPalette";
 import { PanelMessage } from "./PanelMessage";
 
 // How often each point's readings fall in each of `bins` equal buckets (shared by all points),
@@ -34,7 +35,7 @@ export function HistogramPanelView({ panel }: { panel: HistogramPanel }) {
     const { min, bin_width: width } = data;
     return Array.from({ length: data.bins }, (_, bucket) => {
       const row: Record<string, number | string> = {
-        bucket: `${formatValue(min + bucket * width, panel.decimals)} – ${formatValue(min + (bucket + 1) * width, panel.decimals)}`,
+        bucket: `${formatStatValue(min + bucket * width, panel.decimals)} – ${formatStatValue(min + (bucket + 1) * width, panel.decimals)}`,
       };
       for (const counts of data.points ?? []) row[String(counts.point_id)] = counts.counts[bucket] ?? 0;
       return row;

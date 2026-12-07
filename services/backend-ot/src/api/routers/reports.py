@@ -3,11 +3,10 @@ stored results) and the catalog the report builder offers. Reports are generated
 job 'report_worker', not in the request: a requested run is 202 and 'queued' until then."""
 
 from datetime import UTC, datetime
-from typing import NoReturn
 
-from fastapi import APIRouter, HTTPException, Query, status
+from fastapi import APIRouter, Query, status
 
-from logger import get_logger
+from api.error_handling import AppErrorRoute
 from reports import schedule_service, service
 from reports.backend_ot_source import BackendOtReportSource
 from schemas.reports.api import (
@@ -23,25 +22,10 @@ from schemas.reports.api import (
     ReportTemplateUpdateRequest,
 )
 from schemas.reports.schedules import ReportScheduleCreateRequest, ReportScheduleUpdateRequest
-from utils.exceptions import AppError
 
-router = APIRouter(prefix="/reports", tags=["reports"])
-logger = get_logger(__name__)
+router = APIRouter(prefix="/reports", tags=["reports"], route_class=AppErrorRoute)
 
 data_source = BackendOtReportSource()
-
-
-def _report_error(e: Exception) -> NoReturn:
-    """Map an exception to an HTTPException. Never returns."""
-    if isinstance(e, AppError):
-        detail = {"error": type(e).__name__, "message": e.message}
-        if e.payload:
-            detail.update(e.payload)
-        raise HTTPException(status_code=e.http_status_code, detail=detail) from e
-    logger.error(f"Unexpected error: {e}", exc_info=True)
-    raise HTTPException(
-        status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail="An internal server error occurred"
-    ) from e
 
 
 @router.get(
@@ -52,10 +36,7 @@ def _report_error(e: Exception) -> NoReturn:
 async def get_catalog(site_id: int) -> ReportCatalogResponse:
     """The site's time zone (local days and buckets), the block kinds and point statistics, and the
     site functions its profile offers: series ones for charts, numeric fields for KPIs."""
-    try:
-        return await service.get_catalog(site_id, data_source)
-    except Exception as e:
-        _report_error(e)
+    return await service.get_catalog(site_id, data_source)
 
 
 # --- Templates ---------------------------------------------------------------------------
@@ -67,10 +48,7 @@ async def get_catalog(site_id: int) -> ReportCatalogResponse:
     summary="List a site's report templates",
 )
 async def list_templates(site_id: int) -> list[ReportTemplateResponse]:
-    try:
-        return await service.list_templates(site_id, data_source)
-    except Exception as e:
-        _report_error(e)
+    return await service.list_templates(site_id, data_source)
 
 
 @router.post(
@@ -82,10 +60,7 @@ async def list_templates(site_id: int) -> list[ReportTemplateResponse]:
 async def create_template(site_id: int, body: ReportTemplateCreateRequest) -> ReportTemplateResponse:
     """Every point, device and site function the definition names must be on this site and fit the
     block it is in (400, with `errors`); the name is unique per site ignoring case (409)."""
-    try:
-        return await service.create_template(site_id, body, data_source)
-    except Exception as e:
-        _report_error(e)
+    return await service.create_template(site_id, body, data_source)
 
 
 @router.get(
@@ -94,10 +69,7 @@ async def create_template(site_id: int, body: ReportTemplateCreateRequest) -> Re
     summary="Get a report template",
 )
 async def get_template(site_id: int, template_id: int) -> ReportTemplateResponse:
-    try:
-        return await service.get_template(site_id, template_id, data_source)
-    except Exception as e:
-        _report_error(e)
+    return await service.get_template(site_id, template_id, data_source)
 
 
 @router.put(
@@ -108,10 +80,7 @@ async def get_template(site_id: int, template_id: int) -> ReportTemplateResponse
 async def update_template(site_id: int, template_id: int, body: ReportTemplateUpdateRequest) -> ReportTemplateResponse:
     """Omitted fields keep their value. A changed definition is checked like on create and bumps the
     version; reports already generated keep the definition they were made from."""
-    try:
-        return await service.update_template(site_id, template_id, body, data_source)
-    except Exception as e:
-        _report_error(e)
+    return await service.update_template(site_id, template_id, body, data_source)
 
 
 @router.delete(
@@ -121,10 +90,7 @@ async def update_template(site_id: int, template_id: int, body: ReportTemplateUp
 )
 async def delete_template(site_id: int, template_id: int) -> ReportTemplateResponse:
     """Returns the template as it was. Its generated reports stay, with template_id null."""
-    try:
-        return await service.delete_template(site_id, template_id, data_source)
-    except Exception as e:
-        _report_error(e)
+    return await service.delete_template(site_id, template_id, data_source)
 
 
 # --- Runs --------------------------------------------------------------------------------
@@ -140,10 +106,7 @@ async def request_run(site_id: int, body: ReportRunCreateRequest) -> ReportRunRe
     """Queues the report and returns it 'queued'; poll GET .../runs/{run_id} until it is 'succeeded'
     (with `result`) or 'failed' (with `error`). The window is resolved now, in the site's time zone,
     and may be at most 92 days (400). `window` replaces the definition's window for this report only."""
-    try:
-        return await service.request_run(site_id, body, data_source, datetime.now(UTC))
-    except Exception as e:
-        _report_error(e)
+    return await service.request_run(site_id, body, data_source, datetime.now(UTC))
 
 
 @router.get(
@@ -159,12 +122,9 @@ async def list_runs(
     limit: int = Query(50, ge=1, le=200),
 ) -> list[ReportRunSummary]:
     """Newest request first."""
-    try:
-        return await service.list_runs(
-            site_id, data_source, template_id=template_id, status=status_filter, limit=limit, schedule_id=schedule_id,
-        )
-    except Exception as e:
-        _report_error(e)
+    return await service.list_runs(
+        site_id, data_source, template_id=template_id, status=status_filter, limit=limit, schedule_id=schedule_id,
+    )
 
 
 @router.delete(
@@ -174,10 +134,7 @@ async def list_runs(
 )
 async def delete_runs(site_id: int) -> ReportRunsDeleteResponse:
     """Every report of the site, queued and generating ones included. Templates stay."""
-    try:
-        return await service.delete_runs(site_id, data_source)
-    except Exception as e:
-        _report_error(e)
+    return await service.delete_runs(site_id, data_source)
 
 
 @router.get(
@@ -186,10 +143,7 @@ async def delete_runs(site_id: int) -> ReportRunsDeleteResponse:
     summary="Get a report, with its data once generated",
 )
 async def get_run(site_id: int, run_id: int) -> ReportRunResponse:
-    try:
-        return await service.get_run(site_id, run_id, data_source)
-    except Exception as e:
-        _report_error(e)
+    return await service.get_run(site_id, run_id, data_source)
 
 
 @router.delete(
@@ -198,10 +152,7 @@ async def get_run(site_id: int, run_id: int) -> ReportRunResponse:
     summary="Delete a report",
 )
 async def delete_run(site_id: int, run_id: int) -> ReportRunSummary:
-    try:
-        return await service.delete_run(site_id, run_id, data_source)
-    except Exception as e:
-        _report_error(e)
+    return await service.delete_run(site_id, run_id, data_source)
 
 
 @router.post(
@@ -212,10 +163,7 @@ async def delete_run(site_id: int, run_id: int) -> ReportRunSummary:
 )
 async def rerun(site_id: int, run_id: int) -> ReportRunResponse:
     """Queues a new report; the original stays as it was."""
-    try:
-        return await service.rerun(site_id, run_id, data_source)
-    except Exception as e:
-        _report_error(e)
+    return await service.rerun(site_id, run_id, data_source)
 
 
 # --- Schedules ---------------------------------------------------------------------------
@@ -227,10 +175,7 @@ async def rerun(site_id: int, run_id: int) -> ReportRunResponse:
     summary="List a site's report schedules",
 )
 async def list_schedules(site_id: int) -> list[ReportScheduleResponse]:
-    try:
-        return await schedule_service.list_schedules(site_id, data_source)
-    except Exception as e:
-        _report_error(e)
+    return await schedule_service.list_schedules(site_id, data_source)
 
 
 @router.post(
@@ -243,10 +188,7 @@ async def create_schedule(site_id: int, body: ReportScheduleCreateRequest) -> Re
     """The cadence is on the site's clock. Each occurrence queues the template's current definition,
     its window resolved at the occurrence's time (or `window_override`'s). keep_last / keep_days
     prune this schedule's own reports. The template must be the site's (400)."""
-    try:
-        return await schedule_service.create_schedule(site_id, body, data_source)
-    except Exception as e:
-        _report_error(e)
+    return await schedule_service.create_schedule(site_id, body, data_source)
 
 
 @router.get(
@@ -255,10 +197,7 @@ async def create_schedule(site_id: int, body: ReportScheduleCreateRequest) -> Re
     summary="Get a report schedule",
 )
 async def get_schedule(site_id: int, schedule_id: int) -> ReportScheduleResponse:
-    try:
-        return await schedule_service.get_schedule(site_id, schedule_id, data_source)
-    except Exception as e:
-        _report_error(e)
+    return await schedule_service.get_schedule(site_id, schedule_id, data_source)
 
 
 @router.put(
@@ -269,10 +208,7 @@ async def get_schedule(site_id: int, schedule_id: int) -> ReportScheduleResponse
 async def update_schedule(site_id: int, schedule_id: int, body: ReportScheduleUpdateRequest) -> ReportScheduleResponse:
     """Omitted fields keep their value; an explicit null clears window_override, keep_last or
     keep_days. The next time is worked out again from now."""
-    try:
-        return await schedule_service.update_schedule(site_id, schedule_id, body, data_source)
-    except Exception as e:
-        _report_error(e)
+    return await schedule_service.update_schedule(site_id, schedule_id, body, data_source)
 
 
 @router.delete(
@@ -282,7 +218,4 @@ async def update_schedule(site_id: int, schedule_id: int, body: ReportScheduleUp
 )
 async def delete_schedule(site_id: int, schedule_id: int) -> ReportScheduleResponse:
     """Returns the schedule as it was. The reports it generated stay."""
-    try:
-        return await schedule_service.delete_schedule(site_id, schedule_id, data_source)
-    except Exception as e:
-        _report_error(e)
+    return await schedule_service.delete_schedule(site_id, schedule_id, data_source)

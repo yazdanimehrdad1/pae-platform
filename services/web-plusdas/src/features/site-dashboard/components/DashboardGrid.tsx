@@ -2,7 +2,7 @@ import { useMemo } from "react";
 import ReactGridLayout, { useContainerWidth, type Layout } from "react-grid-layout";
 import "react-grid-layout/css/styles.css";
 import type { DashboardPanel } from "@/api/types/siteDashboards";
-import { useBreakpoint } from "@/shared/hooks/use-mobile";
+import { useBreakpoint } from "@/shared/hooks/useBreakpoint";
 import { applyLayout, GRID_COLUMNS, readingOrder, ROW_HEIGHT, toLayout } from "../lib/layout";
 import { PanelView } from "../panels/PanelView";
 import { DRAG_HANDLE_CLASS, PanelFrame } from "./PanelFrame";

@@ -7,7 +7,7 @@ import {
   suggestedScale,
   toLinkRequest,
   validateLinkDraft,
-} from '@/features/devices/standardized/lib/pointLink';
+} from '@/features/devices/lib/pointLink';
 
 const watts = { id: 14, name: 'W', category: 'NATIVE', unit: 'W' } as unknown as DevicePoint;
 const linked = {

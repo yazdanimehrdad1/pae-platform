@@ -13,13 +13,13 @@ Invariant guarded:
 from argparse import Namespace
 
 import pytest
+from doubles.fakes import FIXED_NOW, fixed_clock
 from doubles.knowledge_authoring_store import InMemoryKnowledgeAuthoringStore
+from doubles.site_profile_fakes import backend, mesa
 from doubles.site_profile_store import InMemorySiteProfileStore
-from fakes import FIXED_NOW, fixed_clock
-from site_profile_fakes import backend, mesa
 
-from intelli_gateway.knowledge.seeds import SEEDS
-from intelli_gateway.knowledge.seeds.powerflow_2bess_1pv import (
+from intelli_gateway.dev_seeds import SEEDS
+from intelli_gateway.dev_seeds.powerflow_2bess_1pv import (
     SITE_NAME,
     powerflow_2bess_1pv_knowledge,
 )

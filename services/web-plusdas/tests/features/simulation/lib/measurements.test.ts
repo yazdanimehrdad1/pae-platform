@@ -3,11 +3,11 @@ import type { DeviceHistory, PointReading } from '@/api/types/powerflow';
 import {
   deviceName,
   filterPoints,
-  formatReading,
   isTrendable,
   registersByPoint,
   trendRows,
 } from '@/features/simulation/lib/measurements';
+import { formatSimulatorReading as formatReading } from '@/shared/lib/format';
 
 const reading = (overrides: Partial<PointReading>): PointReading => ({
   point: 'W', label: 'Active Power', unit: 'W', data_type: 'int16', served: 'yes', value: 1_234_567.8, text: null,

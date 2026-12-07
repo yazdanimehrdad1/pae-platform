@@ -7,7 +7,7 @@ refuses to start without its own Postgres (DATABASE_URL).
 """
 
 import pytest
-from fakes import ScriptedLLMClient, make_settings
+from doubles.fakes import ScriptedLLMClient, make_settings
 
 from intelli_gateway.knowledge.published_store import PublishedKnowledgeStore
 from intelli_gateway.services.backend_ot.site_data import BackendOtSiteDataConnector

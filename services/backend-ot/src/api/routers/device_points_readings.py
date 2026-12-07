@@ -195,8 +195,8 @@ async def get_heatmap_readings(
     start, end = _required_window(time_range, start_time, end_time, zone)
     try:
         return await get_heatmap(site_id, point_id, start, end, zone.key if zone else None)
-    except AppError as e:
-        raise HTTPException(e.http_status_code, detail={"error": type(e).__name__, "message": e.message}) from e
+    except AppError:
+        raise  # answered by the app's AppError handler
     except Exception as e:
         logger.error("get_heatmap_readings failed site=%s point=%s: %s", site_id, point_id, e, exc_info=True)
         raise HTTPException(status.HTTP_500_INTERNAL_SERVER_ERROR, detail="Failed to compute the heatmap") from e
@@ -231,8 +231,8 @@ async def get_histogram_readings(
     start, end = _required_window(time_range, start_time, end_time, resolve_display_tz(tz))
     try:
         return await get_histogram(site_id, ids, start, end, bins, min, max)
-    except AppError as e:
-        raise HTTPException(e.http_status_code, detail={"error": type(e).__name__, "message": e.message}) from e
+    except AppError:
+        raise  # answered by the app's AppError handler
     except Exception as e:
         logger.error("get_histogram_readings failed site=%s points=%s: %s", site_id, ids, e, exc_info=True)
         raise HTTPException(status.HTTP_500_INTERNAL_SERVER_ERROR, detail="Failed to compute the histogram") from e

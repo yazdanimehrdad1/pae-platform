@@ -3,8 +3,9 @@
 Owns: polling Modbus TCP devices (SEL RTACs) on a schedule and storing their
 register/point readings as time-series in PostgreSQL 16, plus the sites → devices →
 device-points CRUD, live register streaming, and CSV export API (all under `/api`). A device's
-NATIVE points also go in and out as CSV (`helpers/device_points/points_csv.py` = the format and rules,
-pure; `points_csv_import.py` = DB): `GET /device-points/csv-template`, `GET .../device/{id}/csv`, and
+NATIVE points also go in and out as CSV (`helpers/device_points/points_csv.py` = the format,
+`points_csv_parse.py` / `points_csv_plan.py` = the rules, all pure, models in `schemas/points_csv_models.py`;
+`points_csv_import.py` = DB; routes in `api/routers/device_points_csv.py`): `GET /device-points/csv-template`, `GET .../device/{id}/csv`, and
 `POST .../device/{id}/csv-import` (a `text/csv` body, no python-multipart; a dry run by default; applied
 in one transaction, nothing while the file has a problem).
 Does NOT own: the upstream Modbus aggregator/RTAC itself (external, `AGGREGATOR_MODBUS_HOST`),
@@ -18,7 +19,8 @@ the DAS data-acquisition API (`pae-das-api`), or any downstream dashboard/analyt
   (`make typecheck`, not yet blocking); formatting is **black + ruff** (line-length 100).
 - Imports are flat — modules import as `from config import ...`, `from db.connection import ...`,
   NOT a package. pytest gets `src` via `pythonpath` in pyproject, so plain `uv run pytest` works;
-  other entry points (`scripts/*.py`, the image) put `src` on the path themselves.
+  other entry points (`scripts/*.py`, the dev-only `tools/*.py` (contract + Postman export, not in the
+  image), the image) put `src` on the path themselves.
 - There is no auth layer at all yet; every endpoint is unauthenticated. `/api/healthz`
   must stay that way — the Docker HEALTHCHECK and the production health checks hit it.
 
@@ -43,7 +45,7 @@ directory). Same Makefile on Windows — it runs recipes in Git for Windows' sh.
 - Run on the host: `make run` (needs pg+redis reachable) · `make migrate`.
 - Schema changes: use the `add-migration` skill. API changes: use the `add-endpoint` skill.
 - Postman: `make postman` writes `postman/backend-ot.postman_collection.json` from the app's OpenAPI
-  spec (`src/postman_collection.py`). The folder is gitignored: each developer generates it locally.
+  spec (`tools/postman_collection.py`). The folder is gitignored: each developer generates it locally.
   Rerun it after route changes; requests use `{{baseUrl}}`.
 - Checks: the root `test-runner` agent runs lint/tests and reports only failures.
 

@@ -22,7 +22,6 @@ from doubles.load_forecast import (
 from intelli_gateway.load_forecast.service import (
     LoadForecastService,
     LoadForecastSettings,
-    floor_to_slot,
 )
 from intelli_gateway.schemas.load_forecast import LoadSource
 from intelli_gateway.services.backend_ot.client import BackendOtClient
@@ -32,6 +31,7 @@ from intelli_gateway.utils.exceptions import (
     InvalidRequestError,
     NotFoundError,
 )
+from intelli_gateway.utils.time_slots import floor_to_slot
 
 # Monday 10:07 UTC.
 NOW = datetime(2026, 6, 15, 10, 7, tzinfo=UTC)

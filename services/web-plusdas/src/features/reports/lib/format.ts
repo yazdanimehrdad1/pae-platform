@@ -21,15 +21,6 @@ export function formatWindow(start: string, end: string, timeZone: string): stri
   return `${formatReportTime(start, timeZone)} – ${formatReportTime(end, timeZone)}`;
 }
 
-/** Fewer decimals for bigger numbers: 1 234, 12.35, 0.123. Null is a dash. */
-export function formatValue(value: number | null | undefined, unit?: string | null): string {
-  if (value === null || value === undefined || Number.isNaN(value)) return "—";
-  const magnitude = Math.abs(value);
-  const maximumFractionDigits = magnitude >= 100 ? 0 : magnitude >= 1 ? 2 : 3;
-  const text = value.toLocaleString("en-US", { maximumFractionDigits });
-  return unit ? `${text} ${unit}` : text;
-}
-
 export const STAT_LABELS: Record<PointStat, string> = {
   min: "Min",
   max: "Max",

@@ -23,7 +23,7 @@ weekdays (10) or `LOAD_FORECAST_WEEKEND_DAYS` weekend days (4), in the site's ti
   timeseries in weekly chunks and averages into 15-minute kW means.
 - `interfaces/load_forecast_repository.py` ← `services/postgres/load_forecast_repository.py`:
   sources and runs; runs are stored and pruned like the PV forecast (as-forecast reads).
-- Refresh: `solar_forecast/scheduler.py::ForecastRefreshJob` (shared with PV), every
+- Refresh: `utils/refresh_job.py::forecast_refresh_job` (shared with PV), every
   `LOAD_FORECAST_REFRESH_INTERVAL_MINUTES` (60); choosing a source also refreshes that site.
 
 ## API

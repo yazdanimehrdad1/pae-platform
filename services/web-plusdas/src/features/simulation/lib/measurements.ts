@@ -39,17 +39,6 @@ export function isTrendable(point: PointReading): boolean {
   return point.served !== 'no' && !point.data_type.startsWith('enum') && !point.data_type.startsWith('bitfield');
 }
 
-/** The value as shown: enum/bit labels for codes, a number with its unit otherwise. */
-export function formatReading(point: PointReading): string {
-  if (point.value == null) return '–';
-  if (point.text != null) {
-    const code = Number.isInteger(point.value) ? point.value : Math.round(point.value);
-    return point.text === '' ? `${code} (none)` : `${point.text} (${code})`;
-  }
-  const number = Math.abs(point.value) >= 1000 ? Math.round(point.value) : Number(point.value.toPrecision(4));
-  return `${number.toLocaleString(undefined, { maximumFractionDigits: 6 })}${point.unit ? ` ${point.unit}` : ''}`;
-}
-
 /** Points matching a filter (name or label, case-insensitive), optionally without unserved ones. */
 export function filterPoints(points: PointReading[], query: string, showUnserved: boolean): PointReading[] {
   const needle = query.trim().toLowerCase();

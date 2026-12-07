@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { describe, expect, it, vi } from 'vitest';
 import { act, renderHook } from '@testing-library/react';
-import { useBreakpoint } from '@/shared/hooks/use-mobile';
+import { useBreakpoint } from '@/shared/hooks/useBreakpoint';
 import { stubViewport } from './viewportStub';
 
 describe('useBreakpoint', () => {

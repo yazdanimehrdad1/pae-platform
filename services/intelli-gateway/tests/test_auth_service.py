@@ -10,8 +10,8 @@ after a password change.
 from datetime import datetime, timedelta
 
 import pytest
+from doubles.fakes import FIXED_NOW
 from doubles.user_store import InMemoryUserStore
-from fakes import FIXED_NOW
 
 from intelli_gateway.auth.passwords import hash_password, verify_password
 from intelli_gateway.auth.service import (

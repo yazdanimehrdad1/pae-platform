@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import type { DevicePoint } from '@/api/types/devicePoints';
 import type { DevicePointsEntry } from '@/api/types/devices';
 import type { BackendPointReadings } from '@/api/types/historian';
-import { buildReadingsTable, formatReading } from '@/features/live-data/lib/readingsSnapshot';
+import { buildReadingsTable } from '@/features/live-data/lib/readingsSnapshot';
+import { formatPointReading as formatReading } from '@/shared/lib/format';
 
 const point = (id: number, name: string, extra: Partial<DevicePoint> = {}) =>
   ({ id, name, category: 'NATIVE', data_type: 'uint16', unit: null, ...extra }) as DevicePoint;

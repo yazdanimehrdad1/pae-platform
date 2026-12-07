@@ -8,8 +8,8 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
-import { DOCUMENT_KINDS, DOCUMENT_KIND_LABELS } from "./lib";
-import { useKnowledgeEdit } from "./useKnowledge";
+import { DOCUMENT_KINDS, DOCUMENT_KIND_LABELS } from "../../lib/knowledge";
+import { useKnowledgeEdit } from "../../hooks/useKnowledge";
 
 // A manual, IM script, procedure or experience note: pasted text, optionally about one device.
 // IM scripts, manuals and procedures go into the AI's site context; notes are searched by keyword.

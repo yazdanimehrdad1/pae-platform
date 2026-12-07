@@ -13,10 +13,10 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { EDIT_ON_LARGER_SCREEN, HideOnPhone } from "@/shared/components/HideOnPhone";
-import { ITEM_STATUS_LABELS, itemStatus, promptKey } from "./lib";
+import { ITEM_STATUS_LABELS, itemStatus, promptKey } from "../../lib/knowledge";
 import { LinkBadges, PromptLinksEditor } from "./PromptLinks";
-import { linkOptions, linkValues, valuesToLinks } from "./linkValues";
-import { useKnowledgeEdit } from "./useKnowledge";
+import { linkOptions, linkValues, valuesToLinks } from "../../lib/knowledgeLinks";
+import { useKnowledgeEdit } from "../../hooks/useKnowledge";
 
 // Site prompts: the admin's general information about the site for the AI, entered as several
 // named texts (overview, how it runs, prompts...) instead of one long prompt. Each is saved to the

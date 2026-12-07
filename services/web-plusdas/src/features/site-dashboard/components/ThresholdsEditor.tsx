@@ -3,8 +3,7 @@ import type { Threshold } from "@/api/types/siteDashboards";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-
-const NEXT_COLORS = ["#10B981", "#F59E0B", "#EF4444", "#3B82F6", "#8B5CF6"];
+import { THRESHOLD_COLORS } from "@/shared/lib/chartPalette";
 
 // From each value up, the number (or the gauge's arc, or the bar) takes that color. `maxThresholds`
 // is the panel type's limit (backend-ot's panel-types catalog); none while it loads.
@@ -21,7 +20,7 @@ export function ThresholdsEditor({ thresholds, maxThresholds, onChange }: {
         <Button
           type="button" variant="ghost" size="sm" className="h-7 gap-1" disabled={maxThresholds === undefined || thresholds.length >= maxThresholds}
           onClick={() => onChange([...thresholds, {
-            value: (thresholds.at(-1)?.value ?? 0) + 10, color: NEXT_COLORS[thresholds.length % NEXT_COLORS.length],
+            value: (thresholds.at(-1)?.value ?? 0) + 10, color: THRESHOLD_COLORS[thresholds.length % THRESHOLD_COLORS.length],
           }])}
         >
           <Plus className="h-3.5 w-3.5" /> Add

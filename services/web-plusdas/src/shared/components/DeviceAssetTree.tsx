@@ -11,7 +11,7 @@ import type { DevicePoint } from "@/api/types/devicePoints";
 import type { SiteEndpointInfo } from "@/api/types/siteFunctions";
 import { DEVICE_FORECAST_VARIABLES, SITE_FORECAST_VARIABLES } from "@/api/types/forecast";
 import { LOAD_FORECAST_VARIABLES } from "@/api/types/loadForecast";
-import { toast } from "@/shared/hooks/use-toast";
+import { toast } from "@/shared/hooks/useToast";
 import {
   bitSelectionId, forecastSelectionId, functionSelectionId, isBitfieldPoint, isEnumPoint, loadForecastSelectionId,
   parseForecastSelectionId, parseFunctionSelectionId, parseLoadForecastSelectionId, parseSelectionId, sortedBits,

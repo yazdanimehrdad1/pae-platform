@@ -1,5 +1,5 @@
 """Export a device's NATIVE points as CSV, and import a CSV of them (helpers/device_points/points_csv.py
-has the format and the rules).
+has the format, points_csv_parse.py and points_csv_plan.py the rules).
 
 An import is planned first (a dry run writes nothing). Applied, it runs in one transaction: rows
 create points or replace every field of the point of that name (restoring a deleted one), and, if
@@ -15,16 +15,13 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from db.connection import get_async_session_factory
 from helpers.device_points.device_points_crud import _recompute_scan_ranges
-from helpers.device_points.points_csv import (
-    CsvPoint,
-    ImportPlan,
-    parse_points_csv,
-    plan_import,
-    points_to_csv,
-)
+from helpers.device_points.points_csv import points_to_csv
+from helpers.device_points.points_csv_parse import parse_points_csv
+from helpers.device_points.points_csv_plan import plan_import
 from helpers.device_points.recording_dependents import ensure_not_depended_on, recording_dependents
 from schemas.api_models import PointsCsvChange, PointsCsvImportResult, PointsCsvProblem
 from schemas.db_models.orm_models import DevicePoint
+from schemas.points_csv_models import CsvPoint, ImportPlan
 from utils.exceptions import ConflictError, ValidationError
 
 

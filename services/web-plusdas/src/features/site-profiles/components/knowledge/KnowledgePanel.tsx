@@ -18,8 +18,8 @@ import { Switch } from "@/components/ui/switch";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { EDIT_ON_LARGER_SCREEN, HideOnPhone } from "@/shared/components/HideOnPhone";
-import { toast } from "@/shared/hooks/use-toast";
-import { formatDateTime, localPointName, statusOf } from "../lib/changes";
+import { toast } from "@/shared/hooks/useToast";
+import { formatDateTime, localPointName, statusOf } from "../../lib/changes";
 import { DeviceFactsDialog } from "./DeviceFactsDialog";
 import { DocumentDialog } from "./DocumentDialog";
 import { PointGuideDialog } from "./PointGuideDialog";
@@ -27,8 +27,8 @@ import { SitePrompts } from "./SitePrompts";
 import {
   DOCUMENT_KIND_LABELS, ITEM_STATUS_LABELS, type ItemStatus, documentKey, factsKey, guideKey, isDraftConflict, itemStatus,
   knowledgeQueryKey,
-} from "./lib";
-import { useKnowledge, useKnowledgeEdit } from "./useKnowledge";
+} from "../../lib/knowledge";
+import { useKnowledge, useKnowledgeEdit } from "../../hooks/useKnowledge";
 
 // The site's engineer knowledge: site prompts (general information, step by step), what each point
 // means and what to do about each state or fault code, documents, and device ratings. Edits go to a draft; "Review & publish" makes the whole

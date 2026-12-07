@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { client, getErrorMessage, isUnauthorized, onUnauthorized } from '@/api/client';
+import { ApiError, client, getErrorMessage, isClientError, isUnauthorized, onUnauthorized } from '@/api/client';
 
 function stubFetch(status: number, body: unknown) {
   const fetchMock = vi.fn().mockResolvedValue(
@@ -35,19 +35,35 @@ describe('client', () => {
     expect(init.headers['Content-Type']).toBe('application/json');
   });
 
-  it('throws the FastAPI error body on a non-2xx response', async () => {
+  it('throws an ApiError carrying the FastAPI detail on a non-2xx response', async () => {
     stubFetch(404, { detail: 'Site 9 not found' });
 
     const error = await client.get('/sites/9').catch((caught: unknown) => caught);
 
-    expect(error).toEqual({ detail: 'Site 9 not found', status: 404 });
+    expect(error).toBeInstanceOf(ApiError);
+    expect(error).toBeInstanceOf(Error);
+    expect(error).toMatchObject({ detail: 'Site 9 not found', status: 404, message: 'Site 9 not found' });
     expect(getErrorMessage(error)).toBe('Site 9 not found');
   });
 
-  it('throws a code/message fallback when the error body is not JSON', async () => {
+  it('keeps a structured detail and the request id', async () => {
+    const detail = { error: 'ConflictError', message: 'Stale revision', current_version: 4 };
+    stubFetch(503, { detail, request_id: 'abc123' });
+
+    const error = await client.get('/sites').catch((caught: unknown) => caught);
+
+    expect(error).toMatchObject({ detail, status: 503, request_id: 'abc123' });
+    expect(getErrorMessage(error)).toBe('Stale revision');
+  });
+
+  it('throws an ApiError without detail when the error body is not JSON', async () => {
     stubFetch(502, '<html>Bad Gateway</html>');
 
-    await expect(client.get('/sites')).rejects.toEqual({ code: '502', message: 'Error', status: 502 });
+    const error = await client.get('/sites').catch((caught: unknown) => caught);
+
+    expect(error).toBeInstanceOf(ApiError);
+    expect(error).toMatchObject({ status: 502, detail: undefined, message: 'Request failed with status 502' });
+    expect(getErrorMessage(error, 'Could not load the sites')).toBe('Could not load the sites');
   });
 });
 
@@ -68,6 +84,16 @@ describe('getErrorMessage', () => {
 
   it('falls back when the error has no usable message', () => {
     expect(getErrorMessage({ something: 'else' }, 'Save failed')).toBe('Save failed');
+  });
+});
+
+describe('isClientError', () => {
+  it('is true for 4xx answers only', () => {
+    expect(isClientError(new ApiError(404, {}))).toBe(true);
+    expect(isClientError({ status: 401 })).toBe(true);
+    expect(isClientError(new ApiError(500, {}))).toBe(false);
+    expect(isClientError(new Error('network down'))).toBe(false);
+    expect(isClientError(null)).toBe(false);
   });
 });
 

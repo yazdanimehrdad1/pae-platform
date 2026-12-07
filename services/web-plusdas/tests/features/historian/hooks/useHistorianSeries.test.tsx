@@ -8,7 +8,8 @@ import { historianApi } from '@/api/historian';
 import { forecastApi } from '@/api/forecast';
 import { loadForecastApi } from '@/api/loadForecast';
 import type { DevicePointsEntry } from '@/api/types/devices';
-import { AUTO_REFRESH_MS, isHistorianQueryOf, useHistorianSeries } from '@/features/historian/hooks/useHistorianSeries';
+import { isHistorianQueryOf, useHistorianSeries } from '@/features/historian/hooks/useHistorianSeries';
+import { HISTORIAN_AUTO_REFRESH_MS as AUTO_REFRESH_MS } from '@/shared/config/polling';
 
 const DEVICE = { deviceId: 2, deviceName: 'bess-1', deviceType: 'BESS', groups: {}, points: [{ id: 7, name: 'soc' }] } as unknown as DevicePointsEntry;
 

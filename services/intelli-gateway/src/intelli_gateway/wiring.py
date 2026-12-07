@@ -52,10 +52,8 @@ from intelli_gateway.services.postgres.site_profile_store import PostgresSitePro
 from intelli_gateway.services.postgres.user_data_store import PostgresUserDataStore
 from intelli_gateway.services.postgres.user_store import PostgresUserStore
 from intelli_gateway.site_profile.gate import ApprovedSiteDataConnector
-from intelli_gateway.site_profile.scheduler import SiteProfileSyncJob
 from intelli_gateway.site_profile.service import SiteProfileService
 from intelli_gateway.solar_forecast.registry import build_sources
-from intelli_gateway.solar_forecast.scheduler import ForecastRefreshJob
 from intelli_gateway.solar_forecast.service import ForecastService, ForecastSettings
 from intelli_gateway.tools.base import ToolDefinition
 from intelli_gateway.tools.catalog import build_local_tools
@@ -65,6 +63,11 @@ from intelli_gateway.tools.load_forecast_tools import build_load_forecast_tools
 from intelli_gateway.tools.local_provider import LocalToolProvider
 from intelli_gateway.user_data.service import UserDataService
 from intelli_gateway.utils.exceptions import ConfigurationError
+from intelli_gateway.utils.refresh_job import (
+    RefreshJob,
+    forecast_refresh_job,
+    site_profile_sync_job,
+)
 
 # Added to AGENT_TIMEOUT_S for an ask's lease: loading the knowledge and saving the turn.
 ASK_LEASE_MARGIN_S = 60
@@ -76,13 +79,13 @@ class Services:
     site_data: SiteDataConnector
     llm: LLMClient
     forecast: ForecastService
-    forecast_job: ForecastRefreshJob
+    forecast_job: RefreshJob
     load_forecast: LoadForecastService
-    load_forecast_job: ForecastRefreshJob
+    load_forecast_job: RefreshJob
     auth: AuthService
     user_data: UserDataService
     site_profiles: SiteProfileService
-    site_profile_job: SiteProfileSyncJob
+    site_profile_job: RefreshJob
     knowledge: SiteKnowledgeService
     # This service's Postgres (None only when tests passed every store). Migrated at startup.
     database: AsyncEngine | None = None
@@ -187,7 +190,7 @@ def build_services(
     site_profiles = SiteProfileService(
         site_profile_store, source_data, clock, cache_ttl_s=settings.site_profile_cache_ttl_s
     )
-    site_profile_job = SiteProfileSyncJob(
+    site_profile_job = site_profile_sync_job(
         site_profiles, settings.site_profile_sync_interval_minutes
     )
     # The AI (tools, the agent service) reads only approved sites, devices and points.
@@ -219,7 +222,7 @@ def build_services(
         ),
         clock=clock,
     )
-    forecast_job = ForecastRefreshJob(
+    forecast_job = forecast_refresh_job(
         forecast,
         settings.forecast_fetch_interval_minutes if settings.forecast_enabled else 0,
     )
@@ -237,7 +240,7 @@ def build_services(
         ),
         clock=clock,
     )
-    load_forecast_job = ForecastRefreshJob(
+    load_forecast_job = forecast_refresh_job(
         load_forecast,
         settings.load_forecast_refresh_interval_minutes if settings.load_forecast_enabled else 0,
         name="load-forecast",

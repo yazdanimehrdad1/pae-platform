@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button";
 import { devicesApi } from "@/api/devices";
 import { getErrorMessage } from "@/api/client";
 import { useAuth, type UserRole } from "@/shared/contexts/auth";
-import { toast } from "@/shared/hooks/use-toast";
+import { toast } from "@/shared/hooks/useToast";
 import { downloadFile, fileName } from "@/shared/lib/download";
 import { PointsCsvImportDialog, type CsvFile } from "./PointsCsvImportDialog";
 

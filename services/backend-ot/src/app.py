@@ -8,6 +8,7 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 
+from api.error_handling import app_error_handler
 from api.middleware.time_range import validate_time_range
 
 # Router imports
@@ -15,6 +16,7 @@ from api.routers import (
     alarms,
     csv_exports,
     device_points,
+    device_points_csv,
     device_points_readings,
     devices,
     health,
@@ -38,6 +40,7 @@ from helpers.profile_points.sync import sync_all_sites_profile_points
 from logger import get_logger, setup_logging
 from scheduler.engine import start_scheduler, stop_scheduler
 from services.modbus.client import shutdown_modbus_executor
+from utils.exceptions import AppError
 
 # Setup logging
 setup_logging(log_level=settings.log_level)
@@ -104,6 +107,8 @@ def create_app() -> FastAPI:
     )
 
     app.middleware("http")(validate_time_range)
+    # One place maps every AppError to its status code and {"detail": {error, message, ...}}.
+    app.add_exception_handler(AppError, app_error_handler)
 
     # Mount routers with /api prefix
     app.include_router(health.router, prefix="/api", tags=["health"])
@@ -111,6 +116,7 @@ def create_app() -> FastAPI:
     app.include_router(sites.router, prefix="/api", tags=["sites"])
     app.include_router(csv_exports.router, prefix="/api", tags=["csv-exports"])
     app.include_router(device_points.router, prefix="/api", tags=["device-points"])
+    app.include_router(device_points_csv.router, prefix="/api", tags=["device-points"])
     app.include_router(device_points_readings.router, prefix="/api", tags=["device-point-readings"])
     app.include_router(alarms.router, prefix="/api", tags=["alarms"])
     app.include_router(live_stream_raw_registers.router, prefix="/api", tags=["modbus-live-stream-raw-registers"])

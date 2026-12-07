@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
-  FALLBACK_COLORS, pruneSeriesStyles, resolveSeriesStyles, sanitizeSeriesStyles, toHexColor,
+  pruneSeriesStyles, resolveSeriesStyles, sanitizeSeriesStyles, toHexColor,
 } from '@/features/historian/lib/seriesStyles';
+import { QUANTITY_COLORS, SERIES_COLORS as FALLBACK_COLORS } from '@/shared/lib/chartPalette';
 
 describe('resolveSeriesStyles', () => {
   it('gives each line a distinct automatic colour, solid, 2 px by default', () => {
@@ -27,6 +28,22 @@ describe('resolveSeriesStyles', () => {
   it('never gives an automatic line a colour the user picked', () => {
     const styles = resolveSeriesStyles(['7', '9'], { '9': { color: FALLBACK_COLORS[0].toLowerCase() } });
     expect(styles.get('7')?.color).toBe(FALLBACK_COLORS[1]);
+  });
+
+  it('colours a line by the quantity its unit measures, not by its name', () => {
+    const units: Record<string, string | null> = { '1': 'kW', '2': 'kvar', '3': 'kWh', '4': 'V', '5': 'kV', 'fn:7': null };
+    const styles = resolveSeriesStyles(Object.keys(units), {}, key => units[key]);
+    expect(styles.get('1')?.color).toBe(QUANTITY_COLORS.activePower);
+    expect(styles.get('2')?.color).toBe(QUANTITY_COLORS.reactivePower);
+    // Energy isn't power: it takes the series palette, like a second voltage and a unitless line.
+    expect(styles.get('3')?.color).toBe(FALLBACK_COLORS[0]);
+    expect(styles.get('4')?.color).toBe(QUANTITY_COLORS.voltage);
+    expect(styles.get('5')?.color).toBe(FALLBACK_COLORS[1]);
+    expect(styles.get('fn:7')?.color).toBe(FALLBACK_COLORS[2]);
+  });
+
+  it('ignores point-like names when the unit says nothing', () => {
+    expect(resolveSeriesStyles(['lf:site:load_kw']).get('lf:site:load_kw')?.color).toBe(FALLBACK_COLORS[0]);
   });
 });
 

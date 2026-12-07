@@ -1,4 +1,4 @@
-"""Write backend-ot's Postman collection. Usage: python scripts/export_postman.py --output PATH
+"""Write backend-ot's Postman collection. Usage: python tools/export_postman.py --output PATH
 
 Run via `make postman`. Like `make contract`, it builds the app to read its OpenAPI spec (no
 connections are opened), so the Makefile passes the same dummy POSTGRES_PASSWORD.

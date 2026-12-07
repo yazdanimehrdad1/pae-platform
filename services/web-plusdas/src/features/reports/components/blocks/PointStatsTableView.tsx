@@ -4,7 +4,8 @@ import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { downloadFile, fileName } from "@/shared/lib/download";
 import { pointStatsCsv } from "../../lib/csv";
-import { formatReportTime, formatValue, STAT_LABELS } from "../../lib/format";
+import { formatMagnitudeValue } from "@/shared/lib/format";
+import { formatReportTime, STAT_LABELS } from "../../lib/format";
 import { BlockSection } from "./BlockSection";
 
 export function PointStatsTableView({ block, reportName, timeZone }: {
@@ -38,7 +39,7 @@ export function PointStatsTableView({ block, reportName, timeZone }: {
               {bucketed && <TableCell>{row.bucket_start ? formatReportTime(row.bucket_start, timeZone) : "—"}</TableCell>}
               {stats.map(stat => (
                 <TableCell key={stat} className="text-right tabular-nums">
-                  {formatValue(row.values?.[stat], stat === "count" ? null : row.unit)}
+                  {formatMagnitudeValue(row.values?.[stat], stat === "count" ? null : row.unit)}
                 </TableCell>
               ))}
             </TableRow>

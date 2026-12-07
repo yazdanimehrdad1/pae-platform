@@ -5,7 +5,7 @@ import { render, screen } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { devicesApi } from '@/api/devices';
 import type { DevicePoint } from '@/api/types/devicePoints';
-import { VirtualPointsList } from '@/features/devices/virtual/VirtualPointsList';
+import { VirtualPointsList } from '@/features/devices/components/virtual/VirtualPointsList';
 
 const formulaPoint = {
   id: 9, name: 'SITE_POWER', category: 'VIRTUAL', data_type: 'float32', unit: 'W',

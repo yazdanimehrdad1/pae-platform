@@ -5,10 +5,10 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { devicesApi } from '@/api/devices';
 import type { PointsCsvImportResult } from '@/api/types/devicePoints';
-import { PointsCsvImportDialog } from '@/features/devices/csv/PointsCsvImportDialog';
-import { toast } from '@/shared/hooks/use-toast';
+import { PointsCsvImportDialog } from '@/features/devices/components/csv/PointsCsvImportDialog';
+import { toast } from '@/shared/hooks/useToast';
 
-vi.mock('@/shared/hooks/use-toast', () => ({ toast: vi.fn() }));
+vi.mock('@/shared/hooks/useToast', () => ({ toast: vi.fn() }));
 
 const FILE = { name: 'bess1-points.csv', text: 'name,poll_kind,address,data_type\r\n', id: 1 };
 const PLAN: PointsCsvImportResult = {

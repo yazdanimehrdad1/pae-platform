@@ -7,7 +7,7 @@ import {
   AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import type { DevicePoint } from "@/api/types/devicePoints";
-import { describeLink } from "./lib/pointLink";
+import { describeLink } from "../../lib/pointLink";
 
 /** A device's STANDARDIZED points and what each is linked to (a NATIVE point among `sources`).
  *  Unlinking asks for confirmation first; `onUnlink` runs only once it is confirmed. */

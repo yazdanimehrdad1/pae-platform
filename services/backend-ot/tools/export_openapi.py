@@ -1,4 +1,4 @@
-"""Write backend-ot's OpenAPI contract. Usage: python scripts/export_openapi.py --output PATH
+"""Write backend-ot's OpenAPI contract. Usage: python tools/export_openapi.py --output PATH
 
 Run via `make contract`, which passes the monorepo path
 (../../contracts/openapi/backend-ot.openapi.json); this script doesn't assume repo layout.

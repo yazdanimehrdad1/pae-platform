@@ -1,8 +1,9 @@
 import type { GaugePanel } from "@/api/types/siteDashboards";
 import { useDashboardView } from "../context";
 import { usePanelSeries } from "../hooks/usePanelSeries";
-import { describeTarget, formatValue, reduceSamples, targetSelectionId, thresholdColor } from "../lib/targets";
-import { seriesColor } from "./palette";
+import { formatStatValue } from "@/shared/lib/format";
+import { describeTarget, reduceSamples, targetSelectionId, thresholdColor } from "../lib/targets";
+import { seriesColor } from "@/shared/lib/chartPalette";
 import { PanelMessage } from "./PanelMessage";
 
 // A half-circle dial from min to max: the thresholds as colored bands on the rim, the value as
@@ -48,7 +49,7 @@ export function GaugePanelView({ panel }: { panel: GaugePanel }) {
 
   return (
     <div className="flex h-full min-h-0 flex-col items-center justify-center">
-      <svg viewBox="0 0 200 110" className="max-h-full w-full max-w-[22rem] flex-1" role="img" aria-label={`${info.label}: ${formatValue(value, panel.decimals)}`}>
+      <svg viewBox="0 0 200 110" className="max-h-full w-full max-w-[22rem] flex-1" role="img" aria-label={`${info.label}: ${formatStatValue(value, panel.decimals)}`}>
         <path d={arc(0, 1, RADIUS)} fill="none" className="stroke-muted" strokeWidth={STROKE} />
         {bands.map(band => (
           <path key={`${band.from}-${band.color}`} d={arc(band.from, band.to, RADIUS + STROKE / 2 + 3)} fill="none" stroke={band.color} strokeWidth={3} />
@@ -57,11 +58,11 @@ export function GaugePanelView({ panel }: { panel: GaugePanel }) {
           <path d={arc(0, fractionOf(value), RADIUS)} fill="none" stroke={color} strokeWidth={STROKE} />
         )}
         <text x={CENTER.x} y={CENTER.y - 8} textAnchor="middle" className="fill-foreground text-[26px] font-semibold tabular-nums">
-          {formatValue(value, panel.decimals)}
+          {formatStatValue(value, panel.decimals)}
         </text>
         {unit && <text x={CENTER.x} y={CENTER.y + 10} textAnchor="middle" className="fill-muted-foreground text-[12px]">{unit}</text>}
-        <text x={CENTER.x - RADIUS} y={CENTER.y + 14} textAnchor="middle" className="fill-muted-foreground text-[10px]">{formatValue(min)}</text>
-        <text x={CENTER.x + RADIUS} y={CENTER.y + 14} textAnchor="middle" className="fill-muted-foreground text-[10px]">{formatValue(max)}</text>
+        <text x={CENTER.x - RADIUS} y={CENTER.y + 14} textAnchor="middle" className="fill-muted-foreground text-[10px]">{formatStatValue(min)}</text>
+        <text x={CENTER.x + RADIUS} y={CENTER.y + 14} textAnchor="middle" className="fill-muted-foreground text-[10px]">{formatStatValue(max)}</text>
       </svg>
       <div className="max-w-full truncate text-xs text-muted-foreground" title={info.label}>{info.label}</div>
     </div>

@@ -8,6 +8,9 @@ event. No signal reads another point, so renaming a device is safe.
 
 from collections.abc import Mapping
 
+from pydantic import JsonValue
+
+from doubles.fakes import fixed_clock
 from doubles.models import (
     FakeFunction,
     FakePoint,
@@ -17,9 +20,6 @@ from doubles.models import (
     StaticAlarmEvent,
 )
 from doubles.site_data import FakeSiteDataConnector
-from fakes import fixed_clock
-from pydantic import JsonValue
-
 from intelli_gateway.schemas.site_data import (
     AlarmSeverity,
     Device,

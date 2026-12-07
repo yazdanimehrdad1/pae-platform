@@ -2,7 +2,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen } from '@testing-library/react';
 import type { DevicePoint } from '@/api/types/devicePoints';
-import { StandardizedPointsList } from '@/features/devices/standardized/StandardizedPointsList';
+import { StandardizedPointsList } from '@/features/devices/components/standardized/StandardizedPointsList';
 
 const sources = [{ id: 14, name: 'W', category: 'NATIVE', unit: 'W' }] as unknown as DevicePoint[];
 const linked = {

@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { devicesApi } from "@/api/devices";
 import type { DevicePoint } from "@/api/types/devicePoints";
 import { devicePointOptions } from "@/shared/components/conditions/devicePointOptions";
-import { describeDraft, draftFromPoint } from "./lib/virtualDefinition";
+import { describeDraft, draftFromPoint } from "../../lib/virtualDefinition";
 
 /** A device's active virtual points, each with a plain-text summary of its definition. */
 export function VirtualPointsList({ siteId, points, onEdit, onDelete }: {

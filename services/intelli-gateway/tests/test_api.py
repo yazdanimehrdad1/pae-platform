@@ -4,8 +4,8 @@ import asyncio
 
 import httpx
 from doubles.conversation_store import InMemoryConversationStore
+from doubles.fakes import ScriptedLLMClient, fixed_clock, make_settings, response, text, tool_use
 from doubles.services import build_test_services
-from fakes import ScriptedLLMClient, fixed_clock, make_settings, response, text, tool_use
 
 from intelli_gateway.app import create_app
 from intelli_gateway.config import Settings

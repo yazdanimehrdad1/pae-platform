@@ -2,15 +2,13 @@
 15-minute means in kW. All backend-ot calls stay in this package. It reads the ungated client:
 this is the forecast's own input, not an AI read, so the site profile gate doesn't apply."""
 
-import math
 from collections import defaultdict
 from datetime import UTC, datetime, timedelta
 
 from intelli_gateway.schemas.load_forecast import LoadPointInfo, LoadSample
 from intelli_gateway.services.backend_ot.client import BackendOtClient
+from intelli_gateway.utils.time_slots import SLOT, floor_to_slot
 
-EPOCH = datetime(1970, 1, 1, tzinfo=UTC)
-SLOT = timedelta(minutes=15)
 # One timeseries call per chunk. backend-ot thins a long window to max_points (keeping the
 # extremes); a week at 5000 points is ~2-minute spacing, plenty for 15-minute means.
 CHUNK = timedelta(days=7)
@@ -25,7 +23,7 @@ def kw_factor(unit: str | None) -> float | None:
 
 
 def _slot_start(moment: datetime) -> datetime:
-    return EPOCH + math.floor((moment.astimezone(UTC) - EPOCH) / SLOT) * SLOT
+    return floor_to_slot(moment.astimezone(UTC))
 
 
 class BackendOtLoadHistorySource:

@@ -5,12 +5,12 @@ Pure functions: no I/O, no clock."""
 from collections import defaultdict
 from collections.abc import Sequence
 from dataclasses import dataclass
-from datetime import date, datetime, timedelta
+from datetime import date, datetime
 from zoneinfo import ZoneInfo
 
 from intelli_gateway.schemas.load_forecast import LoadInterval, LoadSample
+from intelli_gateway.utils.time_slots import SLOT
 
-SLOT = timedelta(minutes=15)
 SLOTS_PER_DAY = 96
 
 

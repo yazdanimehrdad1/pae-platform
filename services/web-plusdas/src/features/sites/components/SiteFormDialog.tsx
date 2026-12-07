@@ -11,10 +11,10 @@ import {
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import type { SiteRecord, SiteCreateRequest, SiteProfileInfo } from "@/api/types/sites";
 import { BROWSER_TIME_ZONE } from "@/shared/hooks/useDisplayTimeZone";
-import { FieldLabel, FieldMarkerLegend } from "./components/FieldLabel";
-import { LoadForecastSourceSection } from "./components/LoadForecastSourceSection";
-import { TimeZoneCombobox } from "./components/TimeZoneCombobox";
-import { isTimeZone } from "./lib/timeZones";
+import { FieldLabel, FieldMarkerLegend } from "./FieldLabel";
+import { LoadForecastSourceSection } from "./LoadForecastSourceSection";
+import { TimeZoneCombobox } from "./TimeZoneCombobox";
+import { isTimeZone } from "../lib/timeZones";
 
 const formSchema = z.object({
   client_id: z.string().min(1, "Required"),

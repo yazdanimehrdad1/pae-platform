@@ -155,7 +155,7 @@ Recipes run in Git for Windows' sh. `make help` lists every target.
   not at startup.
 - **The tests' fictional sites are a plant model** (`tests/doubles/site_data.py::PlantModel`): derived points read other
   points (INV2 status from cabinet temperature, POI = sum). Tests assert on its values at
-  `tests/fakes.py::FIXED_NOW`, so changing a signal can move many tests.
+  `tests/doubles/fakes.py::FIXED_NOW`, so changing a signal can move many tests.
 - **One ask at a time per user** (the ask lease), so a user can't run two asks on the same
   conversation at once. A lease that outlives its ask (instance crash) blocks that user's next
   ask until it expires (`AGENT_TIMEOUT_S` + 60 s).

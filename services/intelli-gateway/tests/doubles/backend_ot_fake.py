@@ -7,7 +7,8 @@ from collections import Counter
 from collections.abc import Callable
 
 import httpx
-from fakes import FIXED_NOW
+
+from doubles.fakes import FIXED_NOW
 
 NOW = FIXED_NOW.isoformat()
 EARLIER = "2026-06-15T11:59:00+00:00"

@@ -50,6 +50,8 @@ include = '\.pyi?$'
 [tool.ruff]
 line-length = 100
 target-version = "py311"
+# First-party import roots: the default (".", "src") plus the dev-only tools/.
+src = [".", "src", "tools"]
 
 [tool.ruff.lint]
 select = [
@@ -83,8 +85,8 @@ warn_no_return = true
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-# Flat src/ imports (`from config import settings`) — no PYTHONPATH needed by callers.
-pythonpath = ["src"]
+# Flat src/ (and dev-only tools/) imports (`from config import settings`) — no PYTHONPATH needed by callers.
+pythonpath = ["src", "tools"]
 python_files = ["test_*.py"]
 python_classes = ["Test*"]
 python_functions = ["test_*"]

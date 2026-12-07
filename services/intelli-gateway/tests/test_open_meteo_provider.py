@@ -11,7 +11,7 @@ from datetime import timedelta
 
 import httpx
 import pytest
-from forecast_fakes import (
+from doubles.forecast_fakes import (
     FORECAST_NOW,
     SITE,
     TWO_PLANE_SITE,

@@ -4,9 +4,9 @@ import { ArrowRight, ChevronLeft, ChevronRight, LayoutDashboard } from "lucide-r
 import { getErrorMessage } from "@/api/client";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import { useBreakpoint } from "@/shared/hooks/use-mobile";
+import { useBreakpoint } from "@/shared/hooks/useBreakpoint";
 import { useDisplayTimeZone } from "@/shared/hooks/useDisplayTimeZone";
-import { DashboardViewContext, type DashboardView } from "./context";
+import { DashboardViewContext, useDashboardViewValue, viewTime } from "./context";
 import { DashboardGrid } from "./components/DashboardGrid";
 import { useSiteCatalog } from "./hooks/useSiteCatalog";
 import { useSiteDashboards } from "./hooks/useSiteDashboards";
@@ -121,11 +121,8 @@ export default function SiteRankedDashboards({ siteId, siteTimeZone }: SiteRanke
   const shown = ranked[Math.min(shownIndex, ranked.length - 1)] ?? null;
   const { devices, formerDevices } = useSiteCatalog(siteId, { withDeleted: (shown?.problems?.length ?? 0) > 0 });
 
-  const range = shown?.definition.time?.range ?? "1D";
-  const refreshSeconds = shown?.definition.time?.refresh_seconds ?? 60;
-  const view: DashboardView = useMemo(() => ({
-    siteId, range, timeZone, devices, formerDevices, refetchInterval: refreshSeconds > 0 ? refreshSeconds * 1000 : false,
-  }), [siteId, range, timeZone, devices, formerDevices, refreshSeconds]);
+  const { range, refreshSeconds } = viewTime(shown?.definition.time);
+  const view = useDashboardViewValue({ siteId, range, refreshSeconds, timeZone, devices, formerDevices });
   const problems = useMemo(() => problemsByPanel(shown?.problems), [shown?.problems]);
 
   if (dashboardsQuery.isLoading) {

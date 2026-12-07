@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { Loader2 } from "lucide-react";
 import { useNotesSidebar } from "@/shared/contexts/NotesSidebarContext";
-import { useBreakpoint } from "@/shared/hooks/use-mobile";
+import { useBreakpoint } from "@/shared/hooks/useBreakpoint";
 import { useBrowserDataImport } from "../useBrowserDataImport";
 import { useThemePreference } from "@/shared/hooks/useThemePreference";
 

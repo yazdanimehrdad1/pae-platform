@@ -7,7 +7,7 @@ import { sitesApi } from '@/api';
 import { meApi } from '@/api/me';
 import type { Site, SiteHealth } from '@/api/types/sites';
 import Sites from '@/features/sites/SitesPage';
-import { SITE_STATS_REFRESH_MS } from '@/features/sites/hooks/useSiteHealth';
+import { SITE_STATS_REFRESH_MS } from '@/shared/config/polling';
 
 const SITES = [
   { id: '1001', name: 'Alpha Solar Farm', location: 'San Diego, CA', type: 'facility', status: 'online', deviceCount: 2, timezone: 'America/Los_Angeles',

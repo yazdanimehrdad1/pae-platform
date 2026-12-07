@@ -2,7 +2,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import type { DeviceRecord, PvArrayConfig } from '@/api/types/devices';
-import { DeviceFormDialog } from '@/features/sites/DeviceFormDialog';
+import { DeviceFormDialog } from '@/features/sites/components/DeviceFormDialog';
 
 // backend-ot returns canonical uppercase types; the seeded devices are PV and BESS, which the
 // form's old lowercase meter/relay/inverter list did not include.

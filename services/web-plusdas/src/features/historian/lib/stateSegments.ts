@@ -1,4 +1,4 @@
-import type { ChartRow } from "../../types";
+import type { ChartRow } from "../types";
 
 // Runs of one state for the state-lanes renderer: each sample holds until the next one, the last
 // holds to the end of the domain, equal neighbours merge, and everything is clipped to the domain.

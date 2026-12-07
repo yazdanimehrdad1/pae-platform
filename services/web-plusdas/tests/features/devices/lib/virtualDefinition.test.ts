@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { DevicePoint } from '@/api/types/devicePoints';
 import type { DevicePointsEntry } from '@/api/types/devices';
 import { devicePointOptions } from '@/shared/components/conditions/devicePointOptions';
-import { describeDraft, draftFromPoint, emptyDraft, newInput, toDefinition, validateDraft } from '@/features/devices/virtual/lib/virtualDefinition';
+import { describeDraft, draftFromPoint, emptyDraft, newInput, toDefinition, validateDraft } from '@/features/devices/lib/virtualDefinition';
 
 const conditionPoint = {
   id: 9, name: 'BESS_READY', category: 'VIRTUAL', data_type: 'enum16', unit: null,

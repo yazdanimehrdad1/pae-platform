@@ -12,11 +12,11 @@ from dataclasses import dataclass
 
 import httpx
 import pytest
-from backend_ot_fake import FakeBackendOt
+from doubles.backend_ot_fake import FakeBackendOt
+from doubles.fakes import ScriptedLLMClient, fixed_clock, make_settings
 from doubles.services import build_test_services
+from doubles.site_profile_fakes import SITE_ID, backend, mesa
 from doubles.site_profile_store import InMemorySiteProfileStore
-from fakes import ScriptedLLMClient, fixed_clock, make_settings
-from site_profile_fakes import SITE_ID, backend, mesa
 
 from intelli_gateway.app import create_app
 from intelli_gateway.interfaces.site_data import SiteDataConnector

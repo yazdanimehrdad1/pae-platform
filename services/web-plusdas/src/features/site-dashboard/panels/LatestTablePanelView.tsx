@@ -6,7 +6,8 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { decodeBit } from "@/shared/lib/discretePoints";
 import { formatSiteTime } from "@/shared/lib/siteTime";
 import { dashboardQueryKey, useDashboardView } from "../context";
-import { describeTarget, formatValue, targetSelectionId } from "../lib/targets";
+import { formatStatValue } from "@/shared/lib/format";
+import { describeTarget, targetSelectionId } from "../lib/targets";
 import { PanelMessage } from "./PanelMessage";
 
 // The newest stored reading of each point (one request per device), refreshed with the dashboard.
@@ -65,7 +66,7 @@ export function LatestTablePanelView({ panel }: { panel: LatestTablePanel }) {
             if (rawValue === null) shown = "—";
             else if (target.bit != null) shown = String(decodeBit(rawValue, target.bit));
             else if (typeof reading?.translated_value === "string") shown = reading.translated_value;
-            else shown = formatValue(rawValue);
+            else shown = formatStatValue(rawValue);
             const unit = target.bit == null && typeof reading?.translated_value !== "string" ? info.unit : null;
             const pointName = (panel.show_device ?? true) ? info.shortLabel : info.label;
             return (

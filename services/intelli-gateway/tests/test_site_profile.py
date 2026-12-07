@@ -14,11 +14,11 @@ Invariant guarded:
 from datetime import timedelta
 
 import pytest
+from doubles.fakes import FIXED_NOW, as_dict, fixed_clock, make_ctx
 from doubles.knowledge_store import InMemoryKnowledgeStore
 from doubles.models import FakeSite
+from doubles.site_profile_fakes import SITE_ID, backend, mesa
 from doubles.site_profile_store import InMemorySiteProfileStore
-from fakes import FIXED_NOW, as_dict, fixed_clock, make_ctx
-from site_profile_fakes import SITE_ID, backend, mesa
 
 from intelli_gateway.schemas.site_profile import ChangeKind, ChangeTarget, ProfileVersion
 from intelli_gateway.site_profile.gate import ApprovedSiteDataConnector

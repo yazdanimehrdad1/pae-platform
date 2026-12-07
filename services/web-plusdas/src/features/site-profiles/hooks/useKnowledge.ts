@@ -2,8 +2,8 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { knowledgeApi } from "@/api";
 import { getErrorMessage } from "@/api/client";
 import type { KnowledgeState } from "@/api/types/knowledge";
-import { toast } from "@/shared/hooks/use-toast";
-import { isDraftConflict, knowledgeQueryKey } from "./lib";
+import { toast } from "@/shared/hooks/useToast";
+import { isDraftConflict, knowledgeQueryKey } from "../lib/knowledge";
 
 /** The site's knowledge (the draft, or the published one when there is no draft). */
 export function useKnowledge(siteId: number) {

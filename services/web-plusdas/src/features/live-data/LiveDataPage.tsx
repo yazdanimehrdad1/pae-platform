@@ -18,7 +18,7 @@ import { ModbusSessionCard } from "./modbus/ModbusSessionCard";
 import { ModbusSessionsOverview } from "./modbus/ModbusSessionsOverview";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { EDIT_ON_LARGER_SCREEN, HideOnPhone } from "@/shared/components/HideOnPhone";
-import { useBreakpoint } from "@/shared/hooks/use-mobile";
+import { useBreakpoint } from "@/shared/hooks/useBreakpoint";
 
 export default function LiveData() {
   const { isNotesCollapsed, setIsNotesCollapsed } = useNotesSidebar();

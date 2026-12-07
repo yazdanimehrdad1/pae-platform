@@ -22,11 +22,11 @@ from helpers.device_points.points_csv import (
     REQUIRED_COLUMNS,
     format_labels,
     parse_labels,
-    parse_points_csv,
-    plan_import,
     points_to_csv,
     template_csv,
 )
+from helpers.device_points.points_csv_parse import parse_points_csv
+from helpers.device_points.points_csv_plan import plan_import
 
 HEADER = ",".join(CSV_COLUMNS)
 # The rows below are written in the old snake_case columns (still read), the shortest to type.

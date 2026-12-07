@@ -25,7 +25,7 @@ config and same-origin", "Contracts"). This skill is the order to apply them in.
   never a relative path into `src/api/generated/`). Enum-like values (device types, data types,
   kinds) come from the schema too, e.g. `Schemas['DeviceCreateRequest']['type']`.
 - A UI option list for an enum is a `Record<ThatEnum, Label>`, so a contract change fails the
-  typecheck (see `DEVICE_TYPE_LABELS` in `src/features/sites/DeviceFormDialog.tsx`).
+  typecheck (see `DEVICE_TYPE_LABELS` in `src/features/sites/components/DeviceFormDialog.tsx`).
 - UI view models (what a page renders, e.g. `Site`, `Device`) stay hand-written in the same
   `src/api/types/<resource>.ts`; their mapping functions (`toSite`, `toDevice`) are in `src/api/`.
 - Server-sent-event payloads aren't in the OpenAPI contract, so those stay hand-written in
@@ -57,7 +57,7 @@ config and same-origin", "Contracts"). This skill is the order to apply them in.
 - `tests/api/<resource>.test.ts` (tests mirror `src/` under `tests/`, importing via `@/`): stub `fetch` with `vi.stubGlobal` and assert the URL (path,
   repeated params), method, body, and the mapping. See `tests/api/devices.test.ts`.
 - For a form or a component with logic, add a component test with Testing Library
-  (`// @vitest-environment jsdom`, see `tests/features/sites/DeviceFormDialog.test.tsx`).
+  (`// @vitest-environment jsdom`, see `tests/features/sites/components/DeviceFormDialog.test.tsx`).
 
 ## Done when
 - `make -C services/web-plusdas lint typecheck test` passes. `test` includes the

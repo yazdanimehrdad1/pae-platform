@@ -16,7 +16,7 @@ from typing import Protocol, TypeVar
 
 import pytest
 from doubles.forecast import FakePvPowerSource, FakeWeatherProvider
-from forecast_fakes import (
+from doubles.forecast_fakes import (
     SITE,
     TWO_PLANE_SITE,
     failing_open_meteo,

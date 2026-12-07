@@ -12,7 +12,7 @@ import {
 } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { SiteHealthCounts } from "./components/SiteHealthCounts";
-import { SITE_STATS_REFRESH_MS } from "./hooks/useSiteHealth";
+import { SITE_STATS_REFRESH_MS } from "@/shared/config/polling";
 import { isSiteIdList, movedOrder, orderSites, type SiteMove } from "./lib/siteOrder";
 import { PREFERENCE_KEYS, usePreference } from "@/shared/hooks/usePreference";
 

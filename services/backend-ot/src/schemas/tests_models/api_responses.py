@@ -10,7 +10,7 @@ When an endpoint gains a real `response_model`, move its model to
 
 from pydantic import BaseModel
 
-# --- Error bodies (AppError -> HTTPException in the routers) -------------------------------
+# --- Error bodies (AppError -> api.error_handling.app_error_handler) ----------------------
 
 
 class ApiErrorDetail(BaseModel):

@@ -6,7 +6,7 @@ import { useDashboardView } from "../context";
 import { usePanelSeries } from "../hooks/usePanelSeries";
 import { formatTick, RANGE_MS } from "../lib/series";
 import { describeTarget, targetSelectionId } from "../lib/targets";
-import { seriesColor } from "./palette";
+import { seriesColor } from "@/shared/lib/chartPalette";
 import { PanelMessage } from "./PanelMessage";
 
 interface Band {

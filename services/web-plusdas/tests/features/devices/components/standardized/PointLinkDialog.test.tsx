@@ -5,9 +5,9 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { devicesApi } from '@/api/devices';
 import type { DevicePoint } from '@/api/types/devicePoints';
-import { PointLinkDialog } from '@/features/devices/standardized/PointLinkDialog';
+import { PointLinkDialog } from '@/features/devices/components/standardized/PointLinkDialog';
 
-vi.mock('@/shared/hooks/use-toast', () => ({ toast: vi.fn() }));
+vi.mock('@/shared/hooks/useToast', () => ({ toast: vi.fn() }));
 
 const sources = [
   { id: 14, name: 'W', category: 'NATIVE', unit: 'W' },

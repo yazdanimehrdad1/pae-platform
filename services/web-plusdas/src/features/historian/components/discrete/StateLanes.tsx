@@ -1,10 +1,10 @@
+import { STATE_COLORS } from "@/shared/lib/chartPalette";
 import type { ChartRow } from "../../types";
 import { stateLabel, type DiscreteSeries } from "../../lib/discreteSeries";
-import { toStateSegments } from "./stateSegments";
+import { toStateSegments } from "../../lib/stateSegments";
 
 // Discrete-trend renderer: one lane per enum point or bitfield bit, under the analog chart and
 // sharing its time domain. Enum lanes show a coloured run per state, bit lanes are filled while on.
-const ENUM_STATE_COLORS = ["#3B82F6", "#10B981", "#F59E0B", "#8B5CF6", "#EF4444", "#06B6D4", "#EC4899", "#84CC16"];
 const TIME_TICK_COUNT = 5;
 
 export function StateLanes({ series, rows, domain, plotLeft, plotRight, formatTime, showTimeAxis, onLaneNameClick }: {
@@ -25,7 +25,7 @@ export function StateLanes({ series, rows, domain, plotLeft, plotRight, formatTi
   const segmentColor = (lane: DiscreteSeries, value: number) => {
     if (lane.kind === "bit") return value === 1 ? lane.color : "transparent";
     const stateIndex = lane.states.findIndex(state => state.value === value);
-    return ENUM_STATE_COLORS[stateIndex % ENUM_STATE_COLORS.length] ?? "hsl(var(--muted-foreground))";
+    return STATE_COLORS[stateIndex % STATE_COLORS.length] ?? "hsl(var(--muted-foreground))";
   };
 
   return (

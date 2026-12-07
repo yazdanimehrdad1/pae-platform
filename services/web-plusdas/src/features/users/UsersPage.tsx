@@ -13,8 +13,9 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Switch } from "@/components/ui/switch";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useAuth } from "@/shared/contexts/auth";
+import { formatDateTimeOrNever } from "@/shared/lib/format";
 import { EDIT_ON_LARGER_SCREEN, HideOnPhone } from "@/shared/components/HideOnPhone";
-import { toast } from "@/shared/hooks/use-toast";
+import { toast } from "@/shared/hooks/useToast";
 
 // Accounts are created here by an admin (no self-signup); intelli-gateway keeps them. The first
 // admin of an environment comes from its secret. Admins can't demote or disable themselves, so
@@ -25,10 +26,6 @@ const MIN_PASSWORD_LENGTH = 10;
 // A Record, so a role added to the contract fails the typecheck until it has a label.
 const ROLE_LABELS: Record<UserRole, string> = { engineer: "Engineer", monitor: "Monitor", admin: "Administrator" };
 const ROLES = Object.keys(ROLE_LABELS) as UserRole[];
-
-function formatDate(value: string | null): string {
-  return value ? new Date(value).toLocaleString([], { dateStyle: "medium", timeStyle: "short" }) : "Never";
-}
 
 type AccountDialog = { mode: "add" } | { mode: "edit"; account: UserAccount } | { mode: "password"; account: UserAccount };
 
@@ -90,7 +87,7 @@ export default function UsersPage() {
                       ? <Badge variant="outline" className="text-muted-foreground">Disabled</Badge>
                       : <Badge variant="outline" className="bg-success/10 text-success border-success">Active</Badge>}
                   </TableCell>
-                  <TableCell className="whitespace-nowrap">{formatDate(account.last_login_at)}</TableCell>
+                  <TableCell className="whitespace-nowrap">{formatDateTimeOrNever(account.last_login_at)}</TableCell>
                   <TableCell className="text-right whitespace-nowrap">
                     <HideOnPhone>
                       <Button variant="ghost" size="sm" aria-label={`Edit ${account.email}`} onClick={() => setDialog({ mode: "edit", account })}>

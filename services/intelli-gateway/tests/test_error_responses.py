@@ -8,8 +8,8 @@ without its text; every error body carries the request id the X-Request-Id heade
 
 import httpx
 import pytest
+from doubles.fakes import ScriptedLLMClient, fixed_clock
 from doubles.services import build_test_services
-from fakes import ScriptedLLMClient, fixed_clock
 from fastapi import FastAPI
 
 from intelli_gateway.app import create_app

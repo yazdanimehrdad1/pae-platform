@@ -5,7 +5,8 @@ import type { DevicePointsEntry, PointGroup } from "@/api/types/devices";
 import { Button } from "@/components/ui/button";
 import { TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useReadingsSnapshot } from "../hooks/useReadingsSnapshot";
-import { buildReadingsTable, formatReading, SNAPSHOT_READINGS } from "../lib/readingsSnapshot";
+import { formatPointReading } from "@/shared/lib/format";
+import { buildReadingsTable, SNAPSHOT_READINGS } from "../lib/readingsSnapshot";
 
 const GROUP_LABEL: Record<PointGroup, string> = { standardized: "Standardized", virtual: "Virtual", native: "Native" };
 // Point, Register, Type, Size, Scale and Unit come before the reading columns.
@@ -84,7 +85,7 @@ export function DeviceReadingsSnapshot({ siteId, device }: { siteId: string; dev
                       <TableCell className="text-right tabular-nums text-muted-foreground">{point.scale_factor ?? "—"}</TableCell>
                       <TableCell className="text-muted-foreground">{point.unit || "—"}</TableCell>
                       {cells.map((value, index) => {
-                        const { text, title } = formatReading(point, value);
+                        const { text, title } = formatPointReading(point, value);
                         return (
                           <TableCell key={table.columns[index].key} title={title}
                             className={`whitespace-nowrap text-right tabular-nums ${value === null ? "text-muted-foreground" : ""}`}>

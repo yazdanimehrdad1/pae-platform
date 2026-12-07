@@ -4,8 +4,9 @@ import { getErrorMessage } from "@/api/client";
 import { historianApi } from "@/api/historian";
 import type { HeatmapPanel } from "@/api/types/siteDashboards";
 import { dashboardQueryKey, useDashboardView } from "../context";
-import { describeTarget, formatValue } from "../lib/targets";
-import { seriesColor } from "./palette";
+import { formatStatValue } from "@/shared/lib/format";
+import { describeTarget } from "../lib/targets";
+import { seriesColor } from "@/shared/lib/chartPalette";
 import { PanelMessage } from "./PanelMessage";
 
 const HOURS = Array.from({ length: 24 }, (_, hour) => hour);
@@ -78,9 +79,9 @@ export function HeatmapPanelView({ panel }: { panel: HeatmapPanel }) {
       <div className="flex items-center justify-between gap-2 text-muted-foreground">
         <span className="truncate" title={info.label}>{info.label} · hourly average ({data?.tz})</span>
         <span className="flex shrink-0 items-center gap-1">
-          {formatValue(grid.low, panel.decimals)}
+          {formatStatValue(grid.low, panel.decimals)}
           <span className="h-2 w-16 rounded-sm" style={{ background: `linear-gradient(to right, ${color}14, ${color})` }} />
-          {formatValue(grid.high, panel.decimals)}{unit ? ` ${unit}` : ""}
+          {formatStatValue(grid.high, panel.decimals)}{unit ? ` ${unit}` : ""}
         </span>
       </div>
     </div>
@@ -101,7 +102,7 @@ function HeatmapRow({ day, hours, color, shade, decimals, unit }: {
             key={hour}
             className="min-h-3 rounded-[2px] bg-muted/40"
             style={cell ? { backgroundColor: color, opacity: shade(cell.avg) } : undefined}
-            title={cell ? `${day} ${String(hour).padStart(2, "0")}:00 · ${formatValue(cell.avg, decimals)}${unit ? ` ${unit}` : ""} (${cell.count} readings)` : `${day} ${String(hour).padStart(2, "0")}:00 · no readings`}
+            title={cell ? `${day} ${String(hour).padStart(2, "0")}:00 · ${formatStatValue(cell.avg, decimals)}${unit ? ` ${unit}` : ""} (${cell.count} readings)` : `${day} ${String(hour).padStart(2, "0")}:00 · no readings`}
           />
         );
       })}

@@ -9,8 +9,8 @@ import asyncio
 from datetime import timedelta
 
 import pytest
+from doubles.fakes import FIXED_NOW, fixed_clock
 from doubles.user_data_store import InMemoryUserDataStore
-from fakes import FIXED_NOW, fixed_clock
 from user_data_store_contract import ANA, BOB, trend
 
 from intelli_gateway.schemas.user_data import MAX_PREFERENCE_BYTES, MAX_TRENDS, SavedTrend

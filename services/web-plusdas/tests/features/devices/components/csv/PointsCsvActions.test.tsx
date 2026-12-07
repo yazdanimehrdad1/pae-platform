@@ -4,10 +4,10 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { devicesApi } from '@/api/devices';
-import { PointsCsvActions } from '@/features/devices/csv/PointsCsvActions';
+import { PointsCsvActions } from '@/features/devices/components/csv/PointsCsvActions';
 import * as download from '@/shared/lib/download';
 
-vi.mock('@/shared/hooks/use-toast', () => ({ toast: vi.fn() }));
+vi.mock('@/shared/hooks/useToast', () => ({ toast: vi.fn() }));
 const role = vi.hoisted(() => ({ current: 'engineer' }));
 vi.mock('@/shared/contexts/auth', () => ({
   useAuth: () => ({ user: { id: 'u1', name: 'Test', email: 't@example.com', role: role.current } }),

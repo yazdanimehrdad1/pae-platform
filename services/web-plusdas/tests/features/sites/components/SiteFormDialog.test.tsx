@@ -2,7 +2,7 @@
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import type { SiteProfileInfo, SiteRecord } from '@/api/types/sites';
-import { SiteFormDialog } from '@/features/sites/SiteFormDialog';
+import { SiteFormDialog } from '@/features/sites/components/SiteFormDialog';
 import { BROWSER_TIME_ZONE } from '@/shared/hooks/useDisplayTimeZone';
 
 const SITE: SiteRecord = {

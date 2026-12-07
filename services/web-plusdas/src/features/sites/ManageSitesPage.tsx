@@ -13,12 +13,12 @@ import {
   AlertDialogFooter, AlertDialogCancel, AlertDialogAction,
 } from "@/components/ui/alert-dialog";
 import { useAuth } from "@/shared/contexts/auth";
-import { toast } from "@/shared/hooks/use-toast";
+import { toast } from "@/shared/hooks/useToast";
 import { sitesApi } from "@/api";
 import { getErrorMessage } from "@/api/client";
 import type { SiteCreateRequest, SiteRecord } from "@/api/types/sites";
 import { Plus, Pencil, Trash2, RotateCcw, AlertTriangle } from "lucide-react";
-import { SiteFormDialog } from "./SiteFormDialog";
+import { SiteFormDialog } from "./components/SiteFormDialog";
 
 export default function ManageSitesPage() {
   const navigate = useNavigate();

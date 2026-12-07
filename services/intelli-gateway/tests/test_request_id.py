@@ -9,8 +9,8 @@ import re
 
 import httpx
 import pytest
+from doubles.fakes import ScriptedLLMClient, fixed_clock
 from doubles.services import build_test_services
-from fakes import ScriptedLLMClient, fixed_clock
 
 from intelli_gateway.api.middleware.request_id import resolve_request_id
 from intelli_gateway.app import create_app

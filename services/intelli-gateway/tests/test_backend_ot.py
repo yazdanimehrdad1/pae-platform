@@ -4,9 +4,9 @@ from datetime import timedelta
 
 import httpx
 import pytest
-from backend_ot_fake import FakeBackendOt
+from doubles.backend_ot_fake import FakeBackendOt
+from doubles.fakes import FIXED_NOW, as_dict, fixed_clock, make_ctx, rows
 from doubles.knowledge_store import InMemoryKnowledgeStore
-from fakes import FIXED_NOW, as_dict, fixed_clock, make_ctx, rows
 
 from intelli_gateway.services.backend_ot.client import BackendOtClient
 from intelli_gateway.services.backend_ot.site_data import (
@@ -199,7 +199,7 @@ class TestClientErrors:
     async def test_unexpected_fields_fail_loudly(
         self, connector: BackendOtSiteDataConnector, backend: FakeBackendOt
     ) -> None:
-        from backend_ot_fake import SITE
+        from doubles.backend_ot_fake import SITE
 
         backend.override = lambda request: httpx.Response(200, json=[{**SITE, "new_field": 1}])
         with pytest.raises(BackendOtError, match="contract drift"):

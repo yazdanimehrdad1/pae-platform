@@ -90,31 +90,21 @@ class AnthropicLLMClient:
         messages = cast("list[BetaMessageParam]", request.messages)
         try:
             # Streaming avoids HTTP timeouts on long outputs; we only need the final message.
-            if settings.claude_refusal_fallback:
-                stream_manager = self._client.beta.messages.stream(
-                    model=settings.claude_model,
-                    max_tokens=settings.claude_max_tokens,
-                    system=system,
-                    tools=tools,
-                    messages=messages,
-                    thinking={"type": "adaptive"},
-                    output_config={"effort": settings.claude_effort},
-                    # Top-level automatic caching: also caches the growing conversation.
-                    cache_control={"type": "ephemeral"},
-                    betas=[REFUSAL_FALLBACK_BETA],
-                    fallbacks="default",
-                )
-            else:
-                stream_manager = self._client.beta.messages.stream(
-                    model=settings.claude_model,
-                    max_tokens=settings.claude_max_tokens,
-                    system=system,
-                    tools=tools,
-                    messages=messages,
-                    thinking={"type": "adaptive"},
-                    output_config={"effort": settings.claude_effort},
-                    cache_control={"type": "ephemeral"},
-                )
+            refusal_fallback = settings.claude_refusal_fallback
+            stream_manager = self._client.beta.messages.stream(
+                model=settings.claude_model,
+                max_tokens=settings.claude_max_tokens,
+                system=system,
+                tools=tools,
+                messages=messages,
+                thinking={"type": "adaptive"},
+                output_config={"effort": settings.claude_effort},
+                # Top-level automatic caching: also caches the growing conversation.
+                cache_control={"type": "ephemeral"},
+                # Unset (omitted from the request) when the refusal fallback is off.
+                betas=[REFUSAL_FALLBACK_BETA] if refusal_fallback else anthropic.omit,
+                fallbacks="default" if refusal_fallback else anthropic.omit,
+            )
             async with stream_manager as stream:
                 message = await stream.get_final_message()
         except (anthropic.RateLimitError, anthropic.OverloadedError) as error:

@@ -2,7 +2,8 @@
 
 Invariants guarded: blocking Modbus calls get their own pool, sized by MODBUS_POLL_WORKERS (so
 dead devices can't exhaust the default pool the live stream uses); shutting it down lets the
-next call start a fresh one; a request's timeout is the one given, or MODBUS_TIMEOUT_S when none.
+next call start a fresh one; a request's timeout is the one given, or MODBUS_TIMEOUT_S when none;
+a read of a kind other than holding, input or coils is refused before any connection.
 """
 
 from collections.abc import Iterator
@@ -11,7 +12,13 @@ import pytest
 
 import services.modbus.client as client_module
 from config import settings
-from services.modbus.client import get_modbus_executor, modbus_client, shutdown_modbus_executor
+from services.modbus.client import (
+    ModbusClient,
+    get_modbus_executor,
+    modbus_client,
+    require_readable_register_kind,
+    shutdown_modbus_executor,
+)
 
 
 @pytest.fixture(autouse=True)
@@ -86,3 +93,24 @@ class TestRequestTimeout:
 
         host, port, _, _ = fake_tcp_client.built_with[0]
         assert (host, port) == (settings.modbus_host, settings.modbus_port)
+
+
+class TestRegisterKind:
+    @pytest.mark.parametrize("kind", ["holding", "input", "coils"])
+    def test_readable_kinds_pass(self, kind: str):
+        require_readable_register_kind(kind)
+
+    @pytest.mark.parametrize("kind", ["discretes", "HOLDING", ""])
+    def test_other_kinds_are_refused(self, kind: str):
+        with pytest.raises(ValueError, match="Invalid register kind"):
+            require_readable_register_kind(kind)
+
+    def test_a_read_of_another_kind_opens_no_connection(
+        self, fake_tcp_client: type[FakeModbusTcpClient]
+    ):
+        with pytest.raises(ValueError, match="Invalid register kind"):
+            ModbusClient().read_registers(
+                kind="discretes", address=0, count=1, server_id=1, host="10.0.0.10", port=1502
+            )
+
+        assert fake_tcp_client.built_with == []

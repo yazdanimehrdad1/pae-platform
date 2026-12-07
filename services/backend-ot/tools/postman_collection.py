@@ -14,7 +14,7 @@ from collections.abc import Mapping
 from fastapi import FastAPI
 from pydantic import JsonValue
 
-from schemas.postman_models import (
+from postman_models import (
     PostmanBody,
     PostmanCollection,
     PostmanHeader,

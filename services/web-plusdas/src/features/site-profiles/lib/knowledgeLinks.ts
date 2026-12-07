@@ -1,6 +1,6 @@
 import type { KnowledgeState, SitePromptLinks } from "@/api/types/knowledge";
 import type { ProfileVersion } from "@/api/types/siteProfiles";
-import { localPointName } from "../lib/changes";
+import { localPointName } from "./changes";
 
 // A site prompt's optional links: the approved points, site functions, documents and device
 // ratings it is about. They help the AI connect the prompt with what its tools return.

@@ -1,6 +1,7 @@
 import type {
   DashboardDefinition, DashboardPanel, DashboardPanelType, GridPosition, PanelTypeSpec,
 } from '@/api/types/siteDashboards';
+import { DEFAULT_REFRESH_SECONDS, DEFAULT_VIEW_RANGE } from '../context';
 
 // Panels sit on a grid of GRID_COLUMNS columns (backend-ot's GRID_COLUMNS) and rows of
 // ROW_HEIGHT pixels. react-grid-layout moves and resizes them; the layout it reports is written
@@ -98,7 +99,7 @@ function numberDefaults(spec: PanelTypeSpec): Record<string, number> {
 }
 
 export function emptyDefinition(): DashboardDefinition {
-  return { schema_version: 1, time: { range: '1D', refresh_seconds: 60 }, panels: [] };
+  return { schema_version: 1, time: { range: DEFAULT_VIEW_RANGE, refresh_seconds: DEFAULT_REFRESH_SECONDS }, panels: [] };
 }
 
 /** The first row below every panel. */

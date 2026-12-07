@@ -22,7 +22,16 @@ from pymodbus.exceptions import ConnectionException, ModbusException
 from config import settings
 from helpers.modbus import translate_modbus_error
 
-__all__ = ["ModbusClient", "get_modbus_executor", "shutdown_modbus_executor"]
+__all__ = [
+    "READABLE_REGISTER_KINDS",
+    "ModbusClient",
+    "get_modbus_executor",
+    "require_readable_register_kind",
+    "shutdown_modbus_executor",
+]
+
+# The register kinds a read supports (a point's poll_kind may also be "discretes": not read yet).
+READABLE_REGISTER_KINDS = frozenset({"holding", "input", "coils"})
 
 _modbus_executor: ThreadPoolExecutor | None = None
 
@@ -44,6 +53,12 @@ def shutdown_modbus_executor() -> None:
     if _modbus_executor is not None:
         _modbus_executor.shutdown(wait=False, cancel_futures=True)
         _modbus_executor = None
+
+
+def require_readable_register_kind(kind: str) -> None:
+    """Raise ValueError unless `kind` is a register kind a read supports (holding, input, coils)."""
+    if kind not in READABLE_REGISTER_KINDS:
+        raise ValueError(f"Invalid register kind: {kind}. Must be 'holding', 'input', or 'coils'")
 
 
 @contextmanager
@@ -102,8 +117,10 @@ class ModbusClient:
             List of register values or bits
 
         Raises:
+            ValueError: The register kind is not holding, input or coils (nothing is connected).
             Exception: Various Modbus exceptions that should be translated
         """
+        require_readable_register_kind(kind)
         with modbus_client(host=host, port=port, timeout=timeout) as client:
             if not client.connect():
                 raise ConnectionException("Failed to connect to Modbus server")
@@ -120,14 +137,11 @@ class ModbusClient:
                     raise ModbusException(str(result))
                 return result.registers
 
-            elif kind == "coils":
+            else:  # coils (require_readable_register_kind allows nothing else)
                 result = client.read_coils(address=address, count=count, device_id=server_id)
                 if result.isError():
                     raise ModbusException(str(result))
                 return result.bits
-
-            else:
-                raise ValueError(f"Invalid kind: {kind}")
 
     async def read_registers_async(
         self,

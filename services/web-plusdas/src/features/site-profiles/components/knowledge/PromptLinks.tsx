@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { LINK_KIND_LABELS, LINK_KINDS, type LinkKind, type LinkOption, POINT_SEPARATOR } from "./linkValues";
+import { LINK_KIND_LABELS, LINK_KINDS, type LinkKind, type LinkOption, POINT_SEPARATOR } from "../../lib/knowledgeLinks";
 
 // The pickers and badges of a site prompt's links (see linkValues.ts).
 

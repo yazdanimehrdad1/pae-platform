@@ -78,11 +78,11 @@ install:
 	uv sync --frozen
 
 lint:
-	$(UV_RUN) ruff check src tests
+	$(UV_RUN) ruff check src tests tools
 
 # B904 exception chaining is not auto-fixable and must be fixed by hand.
 lint-fix:
-	$(UV_RUN) ruff check --fix src tests
+	$(UV_RUN) ruff check --fix src tests tools
 
 format:
 	$(UV_RUN) black src
@@ -118,13 +118,13 @@ migrate:
 # Run after any route/model change; `make test` fails while the contract is stale.
 CONTRACT_FILE := ../../contracts/openapi/backend-ot.openapi.json
 contract:
-	$(UNIT_ENV) $(UV_RUN) python scripts/export_openapi.py --output $(CONTRACT_FILE)
+	$(UNIT_ENV) $(UV_RUN) python tools/export_openapi.py --output $(CONTRACT_FILE)
 
 # Postman collection built from the same spec. Import it in Postman (Import > File); requests use
 # the {{baseUrl}} collection variable (default http://localhost:8000). Rerun after route changes.
 POSTMAN_FILE := postman/backend-ot.postman_collection.json
 postman:
-	$(UNIT_ENV) $(UV_RUN) python scripts/export_postman.py --output $(POSTMAN_FILE)
+	$(UNIT_ENV) $(UV_RUN) python tools/export_postman.py --output $(POSTMAN_FILE)
 
 # ---------------------------------------------------------------------------
 # Containers

@@ -2,7 +2,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import type { DevicePoint } from '@/api/types/devicePoints';
-import { DevicePointsGrid } from '@/features/devices/DevicePointsGrid';
+import { DevicePointsGrid } from '@/features/devices/components/DevicePointsGrid';
 
 // Regression net for moving the grid onto the shared SpreadsheetGrid: saving, validation
 // and the locked Category column must behave as before.

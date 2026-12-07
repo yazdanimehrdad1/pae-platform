@@ -3,13 +3,12 @@
 Every change to dashboards (create, update, delete, reorder, ranking) goes through this router, so a
 permission check added later belongs here, in one place."""
 
-from typing import NoReturn
 
-from fastapi import APIRouter, HTTPException, status
+from fastapi import APIRouter, status
 
+from api.error_handling import AppErrorRoute
 from dashboards import service
 from dashboards.panel_types import panel_type_specs
-from logger import get_logger
 from schemas.dashboards.api import (
     PanelTypeSpec,
     SiteDashboardCreateRequest,
@@ -18,23 +17,8 @@ from schemas.dashboards.api import (
     SiteDashboardResponse,
     SiteDashboardUpdateRequest,
 )
-from utils.exceptions import AppError
 
-router = APIRouter(prefix="/site-dashboards", tags=["site-dashboards"])
-logger = get_logger(__name__)
-
-
-def _dashboard_error(e: Exception) -> NoReturn:
-    """Map an exception to an HTTPException. Never returns."""
-    if isinstance(e, AppError):
-        detail = {"error": type(e).__name__, "message": e.message}
-        if e.payload:
-            detail.update(e.payload)
-        raise HTTPException(status_code=e.http_status_code, detail=detail) from e
-    logger.error(f"Unexpected error: {e}", exc_info=True)
-    raise HTTPException(
-        status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail="An internal server error occurred"
-    ) from e
+router = APIRouter(prefix="/site-dashboards", tags=["site-dashboards"], route_class=AppErrorRoute)
 
 
 @router.get(
@@ -57,10 +41,7 @@ async def list_panel_types() -> list[PanelTypeSpec]:
 )
 async def list_dashboards(site_id: int) -> list[SiteDashboardResponse]:
     """Each with its `problems`: what no longer fits the site (e.g. a deleted point)."""
-    try:
-        return await service.list_dashboards(site_id)
-    except Exception as e:
-        _dashboard_error(e)
+    return await service.list_dashboards(site_id)
 
 
 @router.post(
@@ -73,10 +54,7 @@ async def create_dashboard(site_id: int, body: SiteDashboardCreateRequest) -> Si
     """Added after the site's other dashboards. Every point, device and site function the
     definition names must be on this site and fit its panel (400, with `errors`); the name is
     unique per site ignoring case (409)."""
-    try:
-        return await service.create_dashboard(site_id, body)
-    except Exception as e:
-        _dashboard_error(e)
+    return await service.create_dashboard(site_id, body)
 
 
 @router.put(
@@ -86,10 +64,7 @@ async def create_dashboard(site_id: int, body: SiteDashboardCreateRequest) -> Si
 )
 async def reorder_dashboards(site_id: int, body: SiteDashboardOrderRequest) -> list[SiteDashboardResponse]:
     """`dashboard_ids` must list every dashboard of the site once (400 otherwise)."""
-    try:
-        return await service.reorder_dashboards(site_id, body)
-    except Exception as e:
-        _dashboard_error(e)
+    return await service.reorder_dashboards(site_id, body)
 
 
 @router.put(
@@ -102,10 +77,7 @@ async def rank_dashboards(site_id: int, body: SiteDashboardRankingRequest) -> li
     get ranks 1, 2, ... in order; the site's other dashboards lose theirs. A site's first dashboard
     gets rank 1 when it is created. Returns the site's dashboards in tab order; versions are
     unchanged (404 for a dashboard not on the site, 400 for one named twice)."""
-    try:
-        return await service.rank_dashboards(site_id, body)
-    except Exception as e:
-        _dashboard_error(e)
+    return await service.rank_dashboards(site_id, body)
 
 
 @router.get(
@@ -114,10 +86,7 @@ async def rank_dashboards(site_id: int, body: SiteDashboardRankingRequest) -> li
     summary="Get a dashboard",
 )
 async def get_dashboard(site_id: int, dashboard_id: int) -> SiteDashboardResponse:
-    try:
-        return await service.get_dashboard(site_id, dashboard_id)
-    except Exception as e:
-        _dashboard_error(e)
+    return await service.get_dashboard(site_id, dashboard_id)
 
 
 @router.put(
@@ -129,10 +98,7 @@ async def update_dashboard(site_id: int, dashboard_id: int, body: SiteDashboardU
     """Omitted fields keep their value; a definition is checked like on create. `version` must be
     the dashboard's current version (409 with `current_version` when someone saved in between);
     every save bumps it."""
-    try:
-        return await service.update_dashboard(site_id, dashboard_id, body)
-    except Exception as e:
-        _dashboard_error(e)
+    return await service.update_dashboard(site_id, dashboard_id, body)
 
 
 @router.delete(
@@ -142,7 +108,4 @@ async def update_dashboard(site_id: int, dashboard_id: int, body: SiteDashboardU
 )
 async def delete_dashboard(site_id: int, dashboard_id: int) -> SiteDashboardResponse:
     """Returns the dashboard as it was."""
-    try:
-        return await service.delete_dashboard(site_id, dashboard_id)
-    except Exception as e:
-        _dashboard_error(e)
+    return await service.delete_dashboard(site_id, dashboard_id)

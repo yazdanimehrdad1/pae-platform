@@ -2,7 +2,7 @@ import type {
   GuideSeverity, KnowledgeChange, KnowledgeKind, LimitCondition, PointGuide, StateGuide, StateKind,
 } from '@/api/types/knowledge';
 import type { ProfilePoint } from '@/api/types/siteProfiles';
-import { statusOf } from '../lib/changes';
+import { statusOf } from './changes';
 
 // Records, so a value added to intelli-gateway's contract fails the typecheck until it has a label.
 export const SEVERITY_LABELS: Record<GuideSeverity, string> = { fault: 'Fault', warning: 'Warning', info: 'Info' };

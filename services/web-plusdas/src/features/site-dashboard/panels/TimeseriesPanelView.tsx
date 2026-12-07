@@ -5,8 +5,9 @@ import { formatSiteTime } from "@/shared/lib/siteTime";
 import { useDashboardView } from "../context";
 import { usePanelSeries } from "../hooks/usePanelSeries";
 import { formatTick, RANGE_MS } from "../lib/series";
-import { describeTarget, formatValue, targetSelectionId } from "../lib/targets";
-import { seriesColor } from "./palette";
+import { formatStatValue } from "@/shared/lib/format";
+import { describeTarget, targetSelectionId } from "../lib/targets";
+import { seriesColor } from "@/shared/lib/chartPalette";
 import { PanelMessage } from "./PanelMessage";
 
 // Every target as its own line, each at its own sample times (no resampling), on one shared value
@@ -48,11 +49,11 @@ export function TimeseriesPanelView({ panel }: { panel: TimeseriesPanel }) {
         />
         <YAxis
           domain={yDomain} allowDataOverflow={panel.y_min != null || panel.y_max != null}
-          tickFormatter={value => formatValue(value)} tick={{ fontSize: 11 }} width={56}
+          tickFormatter={value => formatStatValue(value)} tick={{ fontSize: 11 }} width={56}
         />
         <Tooltip
           labelFormatter={time => formatSiteTime(Number(time), timeZone, { withDate: true })}
-          formatter={(value: number | null) => formatValue(value ?? null)}
+          formatter={(value: number | null) => formatStatValue(value ?? null)}
           contentStyle={{ fontSize: 12 }}
         />
         {(panel.show_legend ?? true) && <Legend wrapperStyle={{ fontSize: 12 }} />}

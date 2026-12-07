@@ -3,9 +3,10 @@ import type { DevicePointsEntry } from '@/api/types/devices';
 import type { DevicePoint } from '@/api/types/devicePoints';
 import type { DashboardTarget } from '@/api/types/siteDashboards';
 import {
-  describeTarget, formatValue, normalizeThresholds, pointFitsRule, reduceSamples, ruleTakesBits, ruleTakesSeries,
+  describeTarget, normalizeThresholds, pointFitsRule, reduceSamples, ruleTakesBits, ruleTakesSeries,
   selectionTarget, targetSelectionId, targetsForSelection, thresholdColor,
 } from '@/features/site-dashboard/lib/targets';
+import { formatStatValue as formatValue } from '@/shared/lib/format';
 
 const point = (id: number, name: string, extra: Partial<DevicePoint> = {}) => ({ id, name, unit: 'kW', ...extra }) as DevicePoint;
 

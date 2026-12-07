@@ -13,8 +13,8 @@ import {
 import type {
   DeviceRecord, DeviceCreateRequest, DeviceType, PvArrayConfig, PvArrayConfigRequest,
 } from "@/api/types/devices";
-import { FieldLabel, FieldMarkerLegend } from "./components/FieldLabel";
-import { supportsPvArray } from "./hooks/useDevicePvArray";
+import { FieldLabel, FieldMarkerLegend } from "./FieldLabel";
+import { supportsPvArray } from "../hooks/useDevicePvArray";
 
 // Every device type backend-ot accepts (its contract enum). A Record, so adding or removing
 // a type in the contract fails the typecheck until this list matches.

@@ -9,13 +9,13 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
-import { toast } from "@/shared/hooks/use-toast";
-import { labelsText, localPointName } from "../lib/changes";
+import { toast } from "@/shared/hooks/useToast";
+import { labelsText, localPointName } from "../../lib/changes";
 import {
   LIMIT_CONDITION_LABELS, SEVERITIES, SEVERITY_LABELS, STATE_KIND_LABELS, type StateRow, linesToList, listToLines,
   rowsToStates, stateRowsFor,
-} from "./lib";
-import { useKnowledgeEdit } from "./useKnowledge";
+} from "../../lib/knowledge";
+import { useKnowledgeEdit } from "../../hooks/useKnowledge";
 
 // One point's guide, written into the site's draft: what the point means, its normal range, and
 // for each state, alarm bit or vendor fault code what it means and what to check. States

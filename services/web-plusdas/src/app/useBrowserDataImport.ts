@@ -3,7 +3,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { meApi } from "@/api/me";
 import { PREFERENCE_KEYS } from "@/shared/hooks/usePreference";
 import { parseLegacyTrends, toDefinition } from "@/features/historian/lib/savedTrends";
-import { isDiscreteModeId } from "@/features/historian/components/discrete/discreteModes";
+import { isDiscreteModeId } from "@/features/historian/lib/discreteModes";
 
 // Before accounts, each browser kept the user's trends, notes and settings in localStorage. On
 // the first login in such a browser, this copies them to the logged-in user (intelli-gateway),

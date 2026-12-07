@@ -4,7 +4,7 @@ results (never raised), bounded output, a stable tool list."""
 from typing import cast
 
 import pytest
-from fakes import make_ctx
+from doubles.fakes import make_ctx
 from pydantic import Field
 
 from intelli_gateway.schemas.context import RequestContext

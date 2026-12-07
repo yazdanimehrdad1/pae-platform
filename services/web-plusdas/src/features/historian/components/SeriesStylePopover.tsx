@@ -2,8 +2,9 @@ import { Palette, RotateCcw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import { SERIES_COLORS } from "@/shared/lib/chartPalette";
 import {
-  DASH_ARRAY, FALLBACK_COLORS, LINE_DASH_LABELS, LINE_WIDTHS, toHexColor,
+  DASH_ARRAY, LINE_DASH_LABELS, LINE_WIDTHS, toHexColor,
   type LineDash, type LineWidth, type ResolvedStyle, type SeriesStyle,
 } from "../lib/seriesStyles";
 
@@ -73,7 +74,7 @@ export function SeriesStylePopover({ keys, labels, resolved, styles, onChange }:
                       onChange={event => update(key, { color: event.target.value })}
                       className="h-6 w-7 cursor-pointer rounded border border-border bg-transparent p-0"
                     />
-                    {FALLBACK_COLORS.map(color => (
+                    {SERIES_COLORS.map(color => (
                       <button
                         key={color}
                         type="button"

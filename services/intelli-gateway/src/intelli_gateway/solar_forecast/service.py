@@ -6,7 +6,6 @@ sees a provider's format, pvlib or HTTP. Swapping a source changes the list it i
 """
 
 import logging
-import math
 from collections import defaultdict
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
@@ -34,10 +33,10 @@ from intelli_gateway.utils.exceptions import (
     ProviderError,
     UpstreamUnavailableError,
 )
+from intelli_gateway.utils.time_slots import floor_to_step
 
 logger = logging.getLogger(__name__)
 
-EPOCH = datetime(1970, 1, 1, tzinfo=UTC)
 # The as-forecast read spans at most this (a 7-day history plus the 72-hour horizon fits).
 MAX_AS_FORECAST_WINDOW = timedelta(days=11)
 
@@ -305,8 +304,7 @@ def resample(forecast: PVForecast, resolution_minutes: int) -> PVForecast:
     step = timedelta(minutes=resolution_minutes)
     buckets: defaultdict[datetime, list[PVInterval]] = defaultdict(list)
     for interval in forecast.intervals:
-        index = math.floor((interval.interval_start - EPOCH) / step)
-        buckets[EPOCH + index * step].append(interval)
+        buckets[floor_to_step(interval.interval_start, step)].append(interval)
     intervals: list[PVInterval] = []
     for bucket_start in sorted(buckets):
         members = buckets[bucket_start]

@@ -8,7 +8,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { devicesApi } from "@/api/devices";
 import { getErrorMessage } from "@/api/client";
 import type { PointsCsvImportResult } from "@/api/types/devicePoints";
-import { toast } from "@/shared/hooks/use-toast";
+import { toast } from "@/shared/hooks/useToast";
 
 export interface CsvFile {
   name: string;

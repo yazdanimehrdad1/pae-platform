@@ -1,23 +1,17 @@
 import type { RefreshSeconds } from '@/api/types/siteDashboards';
 import type { PointTimeseries, TimeRange } from '@/api/types/historian';
 import { decodeBit } from '@/shared/lib/discretePoints';
+import { MAX_FORECAST_SPAN_MS, TIME_RANGE_MS } from '@/shared/lib/timeRanges';
 import type { Sample } from './targets';
 
-// How far back each time range reaches (backend-ot resolves a range to a window ending now).
-export const RANGE_MS: Record<TimeRange, number> = {
-  '1H': 3_600_000, '6H': 6 * 3_600_000, '12H': 12 * 3_600_000,
-  '1D': 24 * 3_600_000, '2D': 48 * 3_600_000, '3D': 72 * 3_600_000,
-  '1W': 7 * 24 * 3_600_000, '1M': 30 * 24 * 3_600_000, '3M': 90 * 24 * 3_600_000,
-};
+// How far back each time range reaches.
+export const RANGE_MS: Record<TimeRange, number> = TIME_RANGE_MS;
 
 export const RANGE_LABELS: Record<TimeRange, string> = {
   '1H': 'Last hour', '6H': 'Last 6 hours', '12H': 'Last 12 hours',
   '1D': 'Last 24 hours', '2D': 'Last 2 days', '3D': 'Last 3 days',
   '1W': 'Last 7 days', '1M': 'Last 30 days', '3M': 'Last 90 days',
 };
-
-// The forecast keeps 7 days of history and intelli-gateway serves at most 11 days at once.
-const MAX_FORECAST_SPAN_MS = 10 * 24 * 3_600_000;
 
 /** The forecast window for a range ending now: at most its last 10 days. */
 export function forecastWindow(range: TimeRange, now: number): { start: string; end: string } {

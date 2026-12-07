@@ -17,7 +17,7 @@ from doubles.forecast import (
     FakeWeatherProvider,
     InMemoryForecastRepository,
 )
-from forecast_fakes import FORECAST_NOW, SITE
+from doubles.forecast_fakes import FORECAST_NOW, SITE
 
 from intelli_gateway.interfaces.pv_forecast_source import PvForecastSource
 from intelli_gateway.schemas.solar_forecast import (

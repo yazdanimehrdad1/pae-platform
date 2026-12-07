@@ -22,8 +22,10 @@ import { cn } from "@/lib/utils";
 import { EDIT_ON_LARGER_SCREEN, HideOnPhone } from "@/shared/components/HideOnPhone";
 import { TimeZoneToggle } from "@/shared/components/TimeZoneToggle";
 import { useDisplayTimeZone } from "@/shared/hooks/useDisplayTimeZone";
-import { toast } from "@/shared/hooks/use-toast";
-import { dashboardQueryKey, DashboardViewContext, type DashboardView } from "./context";
+import { toast } from "@/shared/hooks/useToast";
+import {
+  dashboardQueryKey, DashboardViewContext, DEFAULT_REFRESH_SECONDS, DEFAULT_VIEW_RANGE, useDashboardViewValue, viewTime,
+} from "./context";
 import { DashboardGrid } from "./components/DashboardGrid";
 import { DashboardSettingsDialog, type DashboardSettings } from "./components/DashboardSettingsDialog";
 import { PanelEditor } from "./components/PanelEditor";
@@ -91,11 +93,8 @@ export default function SiteDashboardPage() {
   useEffect(() => { if (draft && draft.dashboardId !== dashboard?.id) setDraft(null); }, [dashboard?.id, draft]);
 
   const definition = editing ? draft.definition : dashboard?.definition ?? emptyDefinition();
-  const range = viewRange ?? definition.time?.range ?? "1D";
-  const refreshSeconds = viewRefresh ?? definition.time?.refresh_seconds ?? 60;
-  const view: DashboardView = useMemo(() => ({
-    siteId, range, timeZone, devices, formerDevices, refetchInterval: refreshSeconds > 0 ? refreshSeconds * 1000 : false,
-  }), [siteId, range, timeZone, devices, formerDevices, refreshSeconds]);
+  const { range, refreshSeconds } = viewTime(definition.time, { range: viewRange, refreshSeconds: viewRefresh });
+  const view = useDashboardViewValue({ siteId, range, refreshSeconds, timeZone, devices, formerDevices });
   const problems = useMemo(() => problemsByPanel(dashboard?.problems), [dashboard?.problems]);
 
   const setPanels = (panels: DashboardPanel[]) =>
@@ -414,7 +413,7 @@ export default function SiteDashboardPage() {
         open={dialog === "create"}
         title="New dashboard"
         submitLabel="Create"
-        initial={{ name: "", description: "", range: "1D", refreshSeconds: 60 }}
+        initial={{ name: "", description: "", range: DEFAULT_VIEW_RANGE, refreshSeconds: DEFAULT_REFRESH_SECONDS }}
         isSaving={create.isPending}
         onSubmit={createDashboard}
         onOpenChange={open => setDialog(open ? "create" : null)}
@@ -426,7 +425,7 @@ export default function SiteDashboardPage() {
           submitLabel="Apply"
           initial={{
             name: draft.name, description: draft.description,
-            range: draft.definition.time?.range ?? "1D", refreshSeconds: draft.definition.time?.refresh_seconds ?? 60,
+            ...viewTime(draft.definition.time),
           }}
           onSubmit={applySettings}
           onOpenChange={open => setDialog(open ? "settings" : null)}

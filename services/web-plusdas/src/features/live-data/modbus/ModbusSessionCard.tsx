@@ -4,7 +4,7 @@ import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Camera, Copy, RotateCw, Square, Trash2 } from "lucide-react";
 import { RegisterSnapshotTable } from "./RegisterSnapshotTable";
 import { RegisterValuesTable } from "./RegisterValuesTable";
-import { toast } from "@/shared/hooks/use-toast";
+import { toast } from "@/shared/hooks/useToast";
 import { useRegisterSnapshot } from "../hooks/useRegisterSnapshot";
 import { VIEW_MODE_LABELS } from "../lib/viewMode";
 import type { ModbusSessionState } from "../types";

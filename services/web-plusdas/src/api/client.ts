@@ -1,4 +1,4 @@
-import type { ApiError } from './types/errors';
+import type { ApiErrorBody } from './types/errors';
 import { getRuntimeConfig } from '@/shared/config/runtime';
 
 // Same-origin API bases from runtime config, never build-time values: backend-ot at `/api`,
@@ -8,6 +8,29 @@ export const BASE_URL = getRuntimeConfig().apiBaseUrl;
 export const POWERFLOW_BASE_URL = getRuntimeConfig().powerflowBaseUrl;
 export const INTELLI_GATEWAY_BASE_URL = getRuntimeConfig().intelliGatewayBaseUrl;
 
+/** A request the API answered with an error status. Carries FastAPI's body as is (`detail`, and
+ * intelli-gateway's `request_id`), so `getErrorMessage` and the callers that look at
+ * `detail` read it the same way; the message is the string `detail`, else the status line. */
+export class ApiError extends Error {
+  readonly status: number;
+  readonly detail: ApiErrorBody['detail'];
+  readonly request_id?: string;
+
+  constructor(status: number, body: ApiErrorBody, message?: string) {
+    super(message ?? (typeof body.detail === 'string' ? body.detail : `Request failed with status ${status}`));
+    this.name = 'ApiError';
+    this.status = status;
+    this.detail = body.detail;
+    if (typeof body.request_id === 'string') this.request_id = body.request_id;
+  }
+}
+
+/** The error body of a failed response: FastAPI's JSON, or nothing when it isn't JSON (an nginx page). */
+export async function readErrorBody(response: Response): Promise<ApiErrorBody> {
+  const body: unknown = await response.json().catch(() => null);
+  return body && typeof body === 'object' && !Array.isArray(body) ? (body as ApiErrorBody) : {};
+}
+
 const unauthorizedListeners = new Set<() => void>();
 
 /** Called whenever a request answers 401. Returns the unsubscribe function. */
@@ -16,8 +39,27 @@ export function onUnauthorized(listener: () => void): () => void {
   return () => { unauthorizedListeners.delete(listener); };
 }
 
+/** No valid session (it expired, or the user was logged out or disabled): every API answers 401,
+ * through nginx's login check or intelli-gateway itself. The auth context listens. Every
+ * request path (this client, `streamSse`) calls this on a 401. */
+export function notifyUnauthorized(): void {
+  unauthorizedListeners.forEach(listener => listener());
+}
+
+function statusOf(error: unknown): number | undefined {
+  if (typeof error !== 'object' || error === null) return undefined;
+  const { status } = error as { status?: unknown };
+  return typeof status === 'number' ? status : undefined;
+}
+
 export function isUnauthorized(error: unknown): boolean {
-  return typeof error === "object" && error !== null && (error as ApiError).status === 401;
+  return statusOf(error) === 401;
+}
+
+/** A 4xx answer: the request itself is wrong (or not allowed), so sending it again won't help. */
+export function isClientError(error: unknown): boolean {
+  const status = statusOf(error);
+  return status !== undefined && status >= 400 && status < 500;
 }
 
 async function send(baseUrl: string, path: string, init?: RequestInit): Promise<Response> {
@@ -28,14 +70,9 @@ async function send(baseUrl: string, path: string, init?: RequestInit): Promise<
   });
 
   if (!response.ok) {
-    const body: ApiError = await response.json().catch(() => ({
-      code: String(response.status),
-      message: response.statusText,
-    }));
-    // No valid session (it expired, or the user was logged out or disabled): every API answers
-    // 401, through nginx's login check or intelli-gateway itself. The auth context listens.
-    if (response.status === 401) unauthorizedListeners.forEach(listener => listener());
-    throw { ...body, status: response.status };
+    const body = await readErrorBody(response);
+    if (response.status === 401) notifyUnauthorized();
+    throw new ApiError(response.status, body);
   }
   return response;
 }
@@ -103,5 +140,7 @@ export function getErrorMessage(error: unknown, fallback = 'Something went wrong
         .join('; ');
     }
   }
+  // An API error without a usable `detail` (e.g. an nginx error page): the caller's words.
+  if (error instanceof ApiError) return fallback;
   return error instanceof Error ? error.message : fallback;
 }

@@ -2,7 +2,8 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { powerflowApi } from "@/api";
 import { getErrorMessage } from "@/api/client";
 import type { DeviceReadings, RunState, SiteConfig } from "@/api/types/powerflow";
-import { toast } from "@/shared/hooks/use-toast";
+import { SIMULATION_HISTORY_POLL_MS, SIMULATION_STATUS_POLL_MS } from "@/shared/config/polling";
+import { toast } from "@/shared/hooks/useToast";
 
 // React Query keys and reads for the Simulation page. Everything powerflow-side lives under
 // the "powerflow" prefix, so a mutation can refresh it all with one invalidate.
@@ -29,13 +30,11 @@ export const powerflowKeys = {
   eventScenarios: (site: string) => ["powerflow", "event-scenarios", site] as const,
 };
 
-const STATUS_POLL_MS = 2000;
-
 export function useSimStatus() {
   return useQuery({
     queryKey: powerflowKeys.status,
     queryFn: powerflowApi.getStatus,
-    refetchInterval: STATUS_POLL_MS,
+    refetchInterval: SIMULATION_STATUS_POLL_MS,
     retry: false,
   });
 }
@@ -122,7 +121,7 @@ export function useConditions(enabled = true) {
     queryKey: powerflowKeys.conditions,
     queryFn: powerflowApi.getConditions,
     enabled,
-    refetchInterval: STATUS_POLL_MS,
+    refetchInterval: SIMULATION_STATUS_POLL_MS,
     retry: false,
   });
 }
@@ -133,7 +132,7 @@ export function useAutoDispatch(enabled = true) {
     queryKey: powerflowKeys.autoDispatch,
     queryFn: powerflowApi.getAutoDispatch,
     enabled,
-    refetchInterval: STATUS_POLL_MS,
+    refetchInterval: SIMULATION_STATUS_POLL_MS,
     retry: false,
   });
 }
@@ -149,7 +148,7 @@ export function useRunPreset(enabled = true) {
     queryKey: powerflowKeys.runPreset,
     queryFn: powerflowApi.getRunPreset,
     enabled,
-    refetchInterval: STATUS_POLL_MS,
+    refetchInterval: SIMULATION_STATUS_POLL_MS,
     retry: false,
   });
 }
@@ -160,7 +159,7 @@ export function useRandomEvents(enabled = true) {
     queryKey: powerflowKeys.randomEvents,
     queryFn: powerflowApi.getRandomEvents,
     enabled,
-    refetchInterval: STATUS_POLL_MS,
+    refetchInterval: SIMULATION_STATUS_POLL_MS,
     retry: false,
   });
 }
@@ -174,7 +173,7 @@ export function useBessBatteries(ids: string[], enabled = true) {
       return assets.map((asset) => asset.battery);
     },
     enabled: enabled && ids.length > 0,
-    refetchInterval: STATUS_POLL_MS,
+    refetchInterval: SIMULATION_STATUS_POLL_MS,
     retry: false,
   });
 }
@@ -208,15 +207,13 @@ export function usePowerflowCommand(failureTitle: string) {
   });
 }
 
-const HISTORY_POLL_MS = 5000;
-
 /** Every device's standard points from the latest snapshot (polled while shown). */
 export function useDevices(enabled: boolean) {
   return useQuery({
     queryKey: powerflowKeys.devices,
     queryFn: powerflowApi.listDevices,
     enabled,
-    refetchInterval: STATUS_POLL_MS,
+    refetchInterval: SIMULATION_STATUS_POLL_MS,
     retry: false,
   });
 }
@@ -233,7 +230,7 @@ export function useDeviceHistory(device: DeviceReadings | undefined, points: str
     queryKey: powerflowKeys.deviceHistory(label, points),
     queryFn: () => powerflowApi.getDeviceHistory(device!.kind, device!.asset_id, points),
     enabled: Boolean(device) && points.length > 0,
-    refetchInterval: HISTORY_POLL_MS,
+    refetchInterval: SIMULATION_HISTORY_POLL_MS,
     retry: false,
   });
 }
@@ -244,7 +241,7 @@ export function useLatestSnapshot(enabled: boolean) {
     queryKey: powerflowKeys.snapshot,
     queryFn: powerflowApi.getLatestSnapshot,
     enabled,
-    refetchInterval: STATUS_POLL_MS,
+    refetchInterval: SIMULATION_STATUS_POLL_MS,
     retry: false,
   });
 }
