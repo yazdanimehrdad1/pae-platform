@@ -183,21 +183,6 @@ class OpenMeteoProvider:
             intervals=tuple(intervals),
         )
 
-    async def health_check(self) -> bool:
-        try:
-            await self._get(
-                {
-                    "latitude": 0,
-                    "longitude": 0,
-                    "hourly": "temperature_2m",
-                    "forecast_hours": 1,
-                    "timezone": "UTC",
-                }
-            )
-        except ProviderError:
-            return False
-        return True
-
     async def aclose(self) -> None:
         await self._client.aclose()
 

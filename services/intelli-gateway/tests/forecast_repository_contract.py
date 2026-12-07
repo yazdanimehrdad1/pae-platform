@@ -135,7 +135,7 @@ async def logs_fetches(repository: ForecastRepository) -> None:
     )
     fallback = FetchLogEntry(
         site_id=1001,
-        source_name="noaa_hrrr",
+        source_name="fallback_source",
         attempted_at=ISSUED + STEP,
         ok=True,
         fallback_used=True,

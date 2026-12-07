@@ -103,6 +103,7 @@ def create_app(settings: Settings | None = None, services: Services | None = Non
             await wait_for_database(services.database)
             await migrate(services.database)
         await ensure_configured_accounts(services.auth, settings)
+        services.forecast.warn_if_non_commercial()
         services.forecast_job.start()
         services.load_forecast_job.start()
         services.site_profile_job.start()

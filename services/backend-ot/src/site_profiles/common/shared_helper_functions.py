@@ -30,7 +30,6 @@ from schemas.site_profiles import (
 )
 
 POWER_UNIT_TO_KW: dict[str, float] = {"W": 0.001, "kW": 1.0, "MW": 1000.0}
-ENERGY_UNIT_TO_KWH: dict[str, float] = {"Wh": 0.001, "kWh": 1.0, "MWh": 1000.0}
 
 
 def spf_common_power_unit_to_kw_factor(unit: str | None) -> float:
@@ -163,15 +162,6 @@ async def spf_common_get_point_timeseries(
     return series_by_point
 
 
-def _spf_common_energy_unit_to_kwh_factor(unit: str | None) -> float:
-    """Multiplier that converts an energy point's unit to kWh. Unknown units are an error."""
-    if unit not in ENERGY_UNIT_TO_KWH:
-        raise ValueError(
-            f"Unsupported energy unit {unit!r}; expected one of {list(ENERGY_UNIT_TO_KWH)}"
-        )
-    return ENERGY_UNIT_TO_KWH[unit]
-
-
 def spf_common_split_power_by_sign_kwh(
     samples: list[TimeseriesPoint], unit: str | None
 ) -> tuple[float, float]:
@@ -246,29 +236,3 @@ def spf_common_aligned_times(start: datetime, end: datetime, step: timedelta) ->
         times.append(time)
         time += step
     return times
-
-
-def spf_common_counter_energy_kwh(
-    samples: list[TimeseriesPoint], unit: str | None, counter_rollover: float | None
-) -> float:
-    """
-    Energy a cumulative counter recorded in the window, in kWh: the sum of its increases.
-
-    A drop is a wrap when the counter was in the top half of its range (it carries on from 0),
-    otherwise a reset (that interval counts 0, the next one counts from the new value). With
-    counter_rollover None every drop is a reset. counter_rollover is in the counter's unit.
-    """
-    factor = _spf_common_energy_unit_to_kwh_factor(unit)
-    values = [
-        value
-        for _, value in sorted(
-            (sample.time, sample.value) for sample in samples if sample.value is not None
-        )
-    ]
-    increase = 0.0
-    for previous, current in zip(values, values[1:], strict=False):
-        if current >= previous:
-            increase += current - previous
-        elif counter_rollover is not None and previous > counter_rollover / 2:
-            increase += current + counter_rollover - previous
-    return increase * factor

@@ -24,11 +24,9 @@ async def healthz() -> HealthResponse:
     responses={503: {"model": ReadinessResponse, "description": "The database is unreachable"}},
 )
 async def readyz(
-    database: AsyncEngine | None = Depends(get_database),
+    database: AsyncEngine = Depends(get_database),
 ) -> ReadinessResponse | JSONResponse:
     """Ready to serve: its own Postgres answers (when one is configured). The deploy waits on it."""
-    if database is None:
-        return ReadinessResponse(ok=True, database="not_configured")
     if await database_is_reachable(database):
         return ReadinessResponse(ok=True, database="ok")
     body = ReadinessResponse(ok=False, database="unavailable")

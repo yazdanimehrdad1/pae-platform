@@ -4,7 +4,7 @@ import type { AlarmDefinitionRecord, AlarmEventRecord, AlarmSnapshotRecord } fro
 import type { DevicePoint } from "@/api/types/devicePoints";
 import type { DeviceRecord } from "@/api/types/devices";
 import type { LatestPointReadings } from "@/api/types/historian";
-import { buildSnapshot } from "./pageData";
+import { buildSnapshot } from "@/features/alarms/lib/pageData";
 
 export const NOW = "2026-09-30T12:00:00Z";
 const minutesAgo = (minutes: number) => new Date(Date.parse(NOW) - minutes * 60_000).toISOString();

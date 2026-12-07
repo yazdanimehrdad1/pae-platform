@@ -1,11 +1,8 @@
 """
-PostgreSQL connection management.
-
-Handles database connection creation, connection pooling, and lifecycle management.
-Supports both asyncpg (legacy) and SQLAlchemy 2.0+ async (new) connections.
+PostgreSQL connection management: one SQLAlchemy 2.0 async engine (asyncpg driver) and its
+session factory, created on first use and closed at shutdown.
 """
 
-import asyncpg
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import (
     AsyncEngine,
@@ -19,17 +16,6 @@ from logger import get_logger
 
 logger = get_logger(__name__)
 
-# ============================================================================
-# Legacy asyncpg connection pool (for backward compatibility during migration)
-# ============================================================================
-
-# Global database connection pool (asyncpg - legacy)
-_db_pool: asyncpg.Pool | None = None
-
-# ============================================================================
-# SQLAlchemy 2.0+ async engine and session (new)
-# ============================================================================
-
 # SQLAlchemy async engine
 _async_engine: AsyncEngine | None = None
 
@@ -37,93 +23,26 @@ _async_engine: AsyncEngine | None = None
 _async_session_factory: async_sessionmaker[AsyncSession] | None = None
 
 
-async def get_db_pool() -> asyncpg.Pool:
-    """
-    Get or create database connection pool.
-
-    Uses connection pooling for efficient resource management.
-
-    Returns:
-        PostgreSQL async connection pool
-
-    Raises:
-        asyncpg.PostgresConnectionError: If unable to connect to database
-    """
-    global _db_pool
-
-    if _db_pool is None:
-        logger.info(
-            f"Connecting to PostgreSQL at {settings.postgres_host}:{settings.postgres_port}/{settings.postgres_db}"
-        )
-
-        try:
-            _db_pool = await asyncpg.create_pool(
-                host=settings.postgres_host,
-                port=settings.postgres_port,
-                database=settings.postgres_db,
-                user=settings.postgres_user,
-                password=settings.postgres_password,
-                min_size=1,
-                max_size=settings.database_pool_size,
-            )
-
-            # Test connection
-            async with _db_pool.acquire() as conn:
-                await conn.execute("SELECT 1")
-            logger.info("Successfully connected to PostgreSQL")
-
-        except Exception as e:
-            logger.error(f"Failed to connect to PostgreSQL: {e}")
-            raise
-
-    return _db_pool
-
-
-async def close_db_pool() -> None:
-    """
-    Close database connection pool (legacy asyncpg).
-
-    Should be called during application shutdown.
-    """
-    global _db_pool
-
-    if _db_pool is not None:
-        await _db_pool.close()
-        _db_pool = None
-        logger.info("PostgreSQL connection pool (asyncpg) closed")
-
-
 async def close_all_db_connections() -> None:
     """
-    Close all database connections (both asyncpg and SQLAlchemy).
+    Close all database connections (the SQLAlchemy engine).
 
     Should be called during application shutdown.
     """
-    await close_db_pool()  # Close legacy asyncpg pool
-    await close_async_engine()  # Close SQLAlchemy engine
+    await close_async_engine()
 
 
 async def check_db_health() -> bool:
     """
-    Check if database connection is healthy.
-
-    Uses SQLAlchemy engine if available, falls back to asyncpg pool.
+    Check if database connection is healthy (a `SELECT 1` on the SQLAlchemy engine).
 
     Returns:
         True if database is accessible, False otherwise
     """
     try:
-        # Try SQLAlchemy engine first (new approach)
-        if _async_engine is not None:
-            async with _async_engine.connect() as conn:
-                await conn.execute(text("SELECT 1"))
-            return True
-        # Fallback to asyncpg pool (legacy)
-        else:
-            pool = await get_db_pool()
-            async with pool.acquire() as conn:
-                await conn.execute("SELECT 1")
-            return True
+        async with get_async_engine().connect() as conn:
+            await conn.execute(text("SELECT 1"))
+        return True
     except Exception as e:
         logger.warning(f"Database health check failed: {e}")
         return False

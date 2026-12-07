@@ -3,7 +3,6 @@ import type { SiteSld } from "@/api/types/sld";
 import {
   addBus,
   addNode,
-  autoPlace,
   connect,
   connectedTo,
   disconnect,

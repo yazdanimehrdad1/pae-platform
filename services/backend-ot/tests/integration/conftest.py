@@ -68,7 +68,7 @@ async def reset_state() -> AsyncIterator[None]:
 
     yield
 
-    # The app keeps module-level asyncpg/SQLAlchemy/Redis pools. Each test runs in its own
+    # The app keeps module-level SQLAlchemy/Redis pools. Each test runs in its own
     # event loop, so pools created in one test must not leak into the next.
     await close_all_db_connections()
     await close_redis_client()

@@ -222,99 +222,6 @@ class EnergySeriesResult(BaseModel):
     )
 
 
-# --- common calculation: BESS power statistics ---------------------------------------------
-
-BessPowerSignConvention = Literal["positive_is_discharge", "positive_is_charge"]
-"""How a BESS reports the sign of its power. The statistics are always + discharge / - charge."""
-
-
-class BessPowerStats(BaseModel):
-    """Power statistics of one BESS over a window, in kW, as + discharge / - charge."""
-
-    sample_count: int = Field(..., description="Non-null samples the statistics are computed from")
-    peak_kw: float | None = Field(
-        ..., description="Largest magnitude, charging or discharging (>= 0)"
-    )
-    average_kw: float | None = Field(
-        ..., description="Time-weighted mean: net energy / covered duration"
-    )
-    max_kw: float | None = Field(..., description="Highest value: the strongest discharge")
-    min_kw: float | None = Field(..., description="Lowest value: the strongest charge (negative)")
-
-
-# --- common calculation: PV power statistics -----------------------------------------------
-
-PvPowerSignConvention = Literal["positive_is_production", "positive_is_consumption"]
-"""How a PV point reports the sign of its power. The statistics are always + production."""
-
-
-class PvPowerStats(BaseModel):
-    """Power and energy statistics of one PV power point over a window, in kW / kWh, + production."""
-
-    sample_count: int = Field(..., description="Non-null samples the statistics are computed from")
-    energy_produced_kwh: float = Field(..., description="Integral of max(P, 0)")
-    energy_consumed_kwh: float = Field(
-        ..., description="Integral of max(-P, 0): the inverter's standby draw, mostly at night"
-    )
-    peak_kw: float | None = Field(
-        ..., description="Highest power; for PV the peak and the maximum are the same"
-    )
-    average_kw: float | None = Field(
-        ..., description="Time-weighted mean over the whole window, night included"
-    )
-    min_kw: float | None = Field(
-        ..., description="Lowest power over the whole window: 0, or the standby draw at night"
-    )
-    producing_threshold_kw: float = Field(
-        ..., description="Power at or above which the plant counts as producing"
-    )
-    producing_hours: float = Field(
-        ..., description="Time between consecutive samples both at or above the threshold"
-    )
-    average_producing_kw: float | None = Field(
-        ..., description="Time-weighted mean over producing_hours; None when there are none"
-    )
-    min_producing_kw: float | None = Field(
-        ..., description="Lowest sample at or above the threshold; None when there is none"
-    )
-
-
-# --- common: three-phase imbalance ---------------------------------------------------------
-
-PhaseQuantity = Literal["voltage", "current", "power"]
-
-PhaseImbalanceStatus = Literal["ok", "below_threshold"]
-"""below_threshold: |mean| is under the caller's min_mean, so a % would be noise (or a dead bus)."""
-
-
-class PhaseImbalanceSample(BaseModel):
-    """The three phases at one timestamp and their imbalance (NEMA MG-1 definition)."""
-
-    time: datetime
-    phase_a: float
-    phase_b: float
-    phase_c: float
-    mean: float = Field(..., description="Mean of the three phases, in the points' unit")
-    spread: float = Field(..., description="max - min of the three phases, in the points' unit")
-    imbalance_pct: float | None = Field(
-        ..., description="max |phase - mean| / |mean| * 100; None when status is below_threshold"
-    )
-    status: PhaseImbalanceStatus
-
-
-class PhaseImbalanceTimeseries(BaseModel):
-    """The imbalance of one device's three phase points at every timestamp all three were read."""
-
-    quantity: PhaseQuantity
-    device_id: int
-    unit: str | None = Field(
-        ..., description="Shared unit of the three points (and of mean, spread, min_mean)"
-    )
-    min_mean: float = Field(..., description="|mean| below this gives status below_threshold")
-    phase_point_ids: tuple[int, int, int] = Field(..., description="Point ids of phases A, B and C")
-    samples: list[PhaseImbalanceSample] = Field(default_factory=list, description="Oldest first")
-
-
 # --- common: BESS round trip efficiency ----------------------------------------------------
 
 RoundTripBoundary = Literal["dc", "ac", "system"]
@@ -417,4 +324,3 @@ class VirtualPointContext(SiteContext):
         """The window as the TimeWindow site functions read with (it includes `start`, whose value
         is already stored and is dropped)."""
         return TimeWindow(start_time=self.start, end_time=self.end)
-

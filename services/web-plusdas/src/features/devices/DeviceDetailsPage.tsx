@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useLocation, useNavigate, useParams, Link } from "react-router-dom";
+import { useLocation, useNavigate, Link } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -38,7 +38,6 @@ type EditableRange = { start_index: string; count: string };
 type EditableScanRanges = Record<ScanRangeKind, EditableRange[]>;
 
 export default function DeviceDetails() {
-  const { deviceId } = useParams();
   const location = useLocation();
   const isPhone = useBreakpoint() === "phone";
   const navigate = useNavigate();

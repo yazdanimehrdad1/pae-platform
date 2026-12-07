@@ -65,14 +65,14 @@ describe('AppSidebar', () => {
     expect((box as HTMLInputElement).value).toBe('');
   });
 
-  it('lists Simulation between AI Tasks and Optimization for engineers', () => {
+  it('lists Simulation between AI Tasks and AI Assistant for engineers', () => {
     role.current = 'engineer';
     renderSidebar();
     const titles = navTitles();
     const simulation = titles.indexOf('Simulation');
     expect(simulation).toBeGreaterThan(-1);
     expect(titles[simulation - 1]).toBe('AI Tasks');
-    expect(titles[simulation + 1]).toBe('Optimization');
+    expect(titles[simulation + 1]).toBe('AI Assistant');
   });
 
   it('opens Simulation in this tab, and in a new tab only from its own button', () => {
@@ -88,30 +88,20 @@ describe('AppSidebar', () => {
     expect(screen.queryByRole('link', { name: 'Open Sites in a new tab' })).toBeNull();
   });
 
-  it('lists Optimization after Simulation, then the AI pages, linking to its page', () => {
-    role.current = 'engineer';
-    renderSidebar();
-    const titles = navTitles();
-    const optimization = titles.indexOf('Optimization');
-    expect(titles[optimization - 1]).toBe('Simulation');
-    expect(titles[optimization + 1]).toBe('AI Assistant');
-    expect(screen.getByRole('link', { name: 'Optimization' }).getAttribute('href')).toBe('/optimization');
-  });
-
-  it('shows an admin AI Assistant and AI Site Profiles together, right after Optimization', () => {
+  it('shows an admin AI Assistant and AI Site Profiles together, right after Simulation', () => {
     role.current = 'admin';
     renderSidebar();
     const titles = navTitles();
-    const optimization = titles.indexOf('Optimization');
-    expect(titles.slice(optimization, optimization + 3)).toEqual([
-      'Optimization',
+    const simulation = titles.indexOf('Simulation');
+    expect(titles.slice(simulation, simulation + 3)).toEqual([
+      'Simulation',
       'AI Assistant',
       'AI Site Profiles',
     ]);
   });
 
-  it('hides Optimization from monitors', () => {
-    role.current = 'monitor';
+  it.each(['engineer', 'admin', 'monitor'])('lists no Optimization page for a %s until the optimizer exists', (userRole) => {
+    role.current = userRole;
     renderSidebar();
     expect(navTitles()).not.toContain('Optimization');
   });

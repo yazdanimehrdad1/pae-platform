@@ -4,7 +4,7 @@ import react from "@vitejs/plugin-react-swc";
 import path from "path";
 
 // https://vitejs.dev/config/
-export default defineConfig(({ mode: _mode }) => ({
+export default defineConfig({
   server: {
     host: "::",
     // `make run` passes --port (RUN_PORT, default 5174); the container owns 5173.
@@ -35,7 +35,7 @@ export default defineConfig(({ mode: _mode }) => ({
   },
   plugins: [
     react(),
-  ].filter(Boolean),
+  ],
   resolve: {
     alias: {
       "@": path.resolve(__dirname, "./src"),
@@ -56,4 +56,4 @@ export default defineConfig(({ mode: _mode }) => ({
     restoreMocks: true,
     unstubGlobals: true,
   },
-}));
+});

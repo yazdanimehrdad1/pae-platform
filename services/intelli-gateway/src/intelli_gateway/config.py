@@ -114,7 +114,7 @@ class Settings(BaseSettings):
 
     # --- PV forecast (solar_forecast/; sources in services/<name>/) ---
     forecast_enabled: bool = Field(default=True, alias="FORECAST_ENABLED")
-    # A registered source name (solar_forecast/registry.py): open_meteo, noaa_hrrr, fake.
+    # A registered source name (solar_forecast/registry.py): open_meteo.
     forecast_source: str = Field(default="open_meteo", alias="FORECAST_SOURCE")
     # Tried in order when the primary fails; comma-separated, empty = no fallback.
     forecast_fallback_sources: Annotated[tuple[str, ...], NoDecode] = Field(

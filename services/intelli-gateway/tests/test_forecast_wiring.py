@@ -30,14 +30,11 @@ from intelli_gateway.utils.exceptions import ConfigurationError
 
 
 class TestRegistry:
-    def test_primary_then_fallbacks(self) -> None:
+    def test_duplicate_sources_are_dropped(self) -> None:
         settings = make_settings(
-            FORECAST_SOURCE="open_meteo", FORECAST_FALLBACK_SOURCES="noaa_hrrr, open_meteo"
+            FORECAST_SOURCE="open_meteo", FORECAST_FALLBACK_SOURCES="open_meteo, open_meteo"
         )
-        assert [source.name for source in build_sources(settings, fixed_now)] == [
-            "open_meteo",
-            "noaa_hrrr",
-        ]
+        assert [source.name for source in build_sources(settings, fixed_now)] == ["open_meteo"]
 
     def test_unknown_source_is_refused(self) -> None:
         with pytest.raises(ConfigurationError, match="solcast"):

@@ -14,7 +14,6 @@ from schemas.site_profiles import (
     DeviceEnergy,
     EnergySeriesResult,
     EnergySummaryResult,
-    PhaseImbalanceTimeseries,
     RoundTripEfficiencyAtTime,
     RoundTripEfficiencyResult,
     RoundTripEfficiencySettings,
@@ -22,8 +21,6 @@ from schemas.site_profiles import (
     TimeWindow,
 )
 from site_profiles.common.bess.bess_helper_functions import (
-    spf_common_check_phase_points,
-    spf_common_phase_imbalance_timeseries,
     spf_common_round_trip_efficiency_result,
 )
 from site_profiles.common.shared_helper_functions import (
@@ -185,61 +182,6 @@ def spf_common_bess_rolling_round_trip_efficiency(
             )
         )
     return results
-
-
-async def spf_common_voltage_imbalance_timeseries(
-    ctx: SiteContext,
-    phase_points: tuple[DevicePointResponse, DevicePointResponse, DevicePointResponse],
-    window: TimeWindow,
-    min_mean: float,
-) -> PhaseImbalanceTimeseries:
-    """
-    Voltage imbalance (NEMA %) at every timestamp in `window`, from one device's phase A, B
-    and C voltage points (L-N or L-L, all three alike). min_mean is in the points' unit, e.g.
-    a fraction of nominal: below it the bus is treated as dead and gets no %.
-    """
-    spf_common_check_phase_points("voltage", phase_points, min_mean)
-    series_by_point = await spf_common_get_point_timeseries(ctx, list(phase_points), window)
-    return spf_common_phase_imbalance_timeseries(
-        "voltage", phase_points, series_by_point, min_mean
-    )
-
-
-async def spf_common_current_imbalance_timeseries(
-    ctx: SiteContext,
-    phase_points: tuple[DevicePointResponse, DevicePointResponse, DevicePointResponse],
-    window: TimeWindow,
-    min_mean: float,
-) -> PhaseImbalanceTimeseries:
-    """
-    Current imbalance (NEMA %) at every timestamp in `window`, from one device's phase A, B
-    and C current points. min_mean is in the points' unit: below it (no or light load) the %
-    would be noise, so the sample gets none.
-    """
-    spf_common_check_phase_points("current", phase_points, min_mean)
-    series_by_point = await spf_common_get_point_timeseries(ctx, list(phase_points), window)
-    return spf_common_phase_imbalance_timeseries(
-        "current", phase_points, series_by_point, min_mean
-    )
-
-
-async def spf_common_power_imbalance_timeseries(
-    ctx: SiteContext,
-    phase_points: tuple[DevicePointResponse, DevicePointResponse, DevicePointResponse],
-    window: TimeWindow,
-    min_mean: float,
-) -> PhaseImbalanceTimeseries:
-    """
-    Active power imbalance (NEMA % of |mean|) at every timestamp in `window`, from one device's
-    phase A, B and C power points; signed power is fine. min_mean is in the points' unit:
-    below it (e.g. an idle BESS) the % would be noise, so the sample gets none, but its
-    spread still shows how far apart the phases are.
-    """
-    spf_common_check_phase_points("power", phase_points, min_mean)
-    series_by_point = await spf_common_get_point_timeseries(ctx, list(phase_points), window)
-    return spf_common_phase_imbalance_timeseries(
-        "power", phase_points, series_by_point, min_mean
-    )
 
 
 # - BESS calculated aux load

@@ -91,7 +91,7 @@ src/site_profiles/
     shared_helper_functions.py   historian read, unit conversion, integration, combining series
     spf_point_functions.py       the SPF pipeline: spf_common_sum_points, spf_common_find_device_point
     shared_health.py
-    <device type>/               bess/, pv/, generator/, pa_ied/
+    <device type>/               bess/, generator/, pa_ied/
       <type>_functions.py        public shared calculations (spf_common_*)
       <type>_helper_functions.py pure helpers behind them
       <type>_health.py           shared health checks

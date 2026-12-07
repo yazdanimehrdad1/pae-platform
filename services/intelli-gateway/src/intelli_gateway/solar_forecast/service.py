@@ -51,6 +51,12 @@ class ForecastSettings:
     retention_days: int
 
 
+def needs_non_commercial_warning(enabled: bool, capabilities: SourceCapabilities) -> bool:
+    """Whether startup should warn that the primary source's licence forbids commercial use
+    (the free hosted Open-Meteo API). Only while the forecast is enabled."""
+    return enabled and not capabilities.commercial_use_allowed
+
+
 class ForecastService:
     def __init__(
         self,
@@ -76,6 +82,26 @@ class ForecastService:
     def source_capabilities(self) -> SourceCapabilities:
         """Capabilities of the primary source."""
         return self._sources[0].capabilities()
+
+    def warn_if_non_commercial(self) -> None:
+        """Log a startup warning when the primary source is for non-commercial use only. It
+        only logs: it never fails the startup."""
+        try:
+            warn = needs_non_commercial_warning(self._settings.enabled, self.source_capabilities())
+        except Exception:
+            logger.exception("forecast_source_capabilities_failed")
+            return
+        if warn:
+            logger.warning(
+                "forecast_source_non_commercial",
+                extra={
+                    "fields": {
+                        "source": self._sources[0].name,
+                        "hint": "the free hosted API is non-commercial only; use a paid key "
+                        "or a self-hosted server in production",
+                    }
+                },
+            )
 
     # --- refresh ---------------------------------------------------------------------------
 

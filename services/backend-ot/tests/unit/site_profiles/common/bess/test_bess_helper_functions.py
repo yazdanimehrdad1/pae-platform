@@ -1,12 +1,9 @@
 """
 Unit tests for site_profiles.common.bess.bess_helper_functions (the pure ones).
 
-Guards the shared math: power units convert to kW (unknown units are an error, not a
-silent 1:1), energy is the trapezoidal integral over time regardless of sample order,
-and null samples are skipped rather than counted as zero. For round trip efficiency it
-guards the formula on the worked example (true RTE 90.25 %, eta = 0.95 each way): exact for
-a closed cycle and for a battery that ended fuller or emptier, where the plain ratio is
-wrong; power split by sign at its zero crossings; counters summed through wraps and resets;
+For round trip efficiency it guards the formula on the worked example (true RTE
+90.25 %, eta = 0.95 each way): exact for a closed cycle and for a battery that ended fuller
+or emptier, where the plain ratio is wrong; null samples skipped rather than counted as zero;
 and the statuses that withhold a result.
 """
 
@@ -18,11 +15,8 @@ from schemas.api_models import TimeseriesPoint
 from schemas.site_profiles import RoundTripEfficiencySettings
 from site_profiles.common.bess.bess_helper_functions import (
     _spf_common_first_and_last_value,
-    _spf_common_phase_imbalance_pct,
-    _spf_common_phase_imbalance_samples,
     _spf_common_round_trip_efficiency,
     _spf_common_stored_energy_change_kwh,
-    spf_common_bess_power_stats_kw,
     spf_common_round_trip_efficiency_result,
 )
 
@@ -38,122 +32,6 @@ def samples(values: list[float | None], step: timedelta = timedelta(minutes=30))
 
 def hourly_samples(values: list[float | None]) -> list[TimeseriesPoint]:
     return samples(values, timedelta(hours=1))
-
-
-class TestBessPowerStats:
-    def test_signed_power_discharge_positive(self):
-        # hourly 5 kW discharge, 8 kW charge, 2 kW discharge
-        stats = spf_common_bess_power_stats_kw(samples([5.0, -8.0, 2.0], timedelta(hours=1)), "kW")
-        assert stats.sample_count == 3
-        assert stats.max_kw == 5.0
-        assert stats.min_kw == -8.0
-        assert stats.peak_kw == 8.0  # the charge is the largest magnitude
-        assert stats.average_kw == pytest.approx(-2.25)  # (-1.5 kWh - 3 kWh) / 2 h
-
-    def test_charge_positive_device_is_flipped(self):
-        stats = spf_common_bess_power_stats_kw(
-            samples([5.0, -8.0, 2.0], timedelta(hours=1)), "kW", sign_convention="positive_is_charge"
-        )
-        assert (stats.max_kw, stats.min_kw, stats.peak_kw) == (8.0, -5.0, 8.0)
-        assert stats.average_kw == pytest.approx(2.25)
-
-    def test_average_is_time_weighted(self):
-        # 10 kW for 2 h, then a drop to 0 six minutes later: a plain mean would say 6.67 kW
-        uneven = [
-            TimeseriesPoint(time=START, value=10.0),
-            TimeseriesPoint(time=START + timedelta(hours=2), value=10.0),
-            TimeseriesPoint(time=START + timedelta(hours=2, minutes=6), value=0.0),
-        ]
-        assert spf_common_bess_power_stats_kw(uneven, "kW").average_kw == pytest.approx(20.5 / 2.1)
-
-    def test_converts_to_kw_and_ignores_order(self):
-        ordered = samples([1000.0, 3000.0], timedelta(hours=1))
-        stats = spf_common_bess_power_stats_kw(list(reversed(ordered)), "W")
-        assert (stats.max_kw, stats.min_kw, stats.peak_kw) == (3.0, 1.0, 3.0)
-        assert stats.average_kw == pytest.approx(2.0)
-
-    def test_null_samples_are_skipped(self):
-        stats = spf_common_bess_power_stats_kw(samples([4.0, None, 4.0]), "kW")
-        assert stats.sample_count == 2
-        assert stats.average_kw == pytest.approx(4.0)
-
-    def test_single_sample_average_is_its_value(self):
-        stats = spf_common_bess_power_stats_kw(samples([-3.0]), "kW")
-        assert (stats.max_kw, stats.min_kw, stats.peak_kw, stats.average_kw) == (-3.0, -3.0, 3.0, -3.0)
-
-    @pytest.mark.parametrize("values", [[], [None, None]])
-    def test_no_values_gives_none(self, values):
-        stats = spf_common_bess_power_stats_kw(samples(values), "kW")
-        assert stats.sample_count == 0
-        assert (stats.peak_kw, stats.average_kw, stats.max_kw, stats.min_kw) == (None, None, None, None)
-
-    def test_unknown_unit_is_an_error(self):
-        with pytest.raises(ValueError, match="Unsupported power unit"):
-            spf_common_bess_power_stats_kw(samples([1.0]), "kWh")
-
-
-class TestPhaseImbalancePct:
-    def test_balanced_is_zero(self):
-        assert _spf_common_phase_imbalance_pct(230.0, 230.0, 230.0, min_mean=10.0) == 0.0
-
-    def test_nema_max_deviation_over_mean(self):
-        # mean 230, largest deviation 6 -> 2.61 %
-        assert _spf_common_phase_imbalance_pct(236.0, 228.0, 226.0, min_mean=10.0) == pytest.approx(6 / 230 * 100)
-
-    def test_lost_phase_reads_high_not_none(self):
-        assert _spf_common_phase_imbalance_pct(230.0, 230.0, 0.0, min_mean=10.0) == pytest.approx(100.0)
-
-    @pytest.mark.parametrize(
-        "phases",
-        [
-            (0.0, 0.0, 0.0),  # dead bus
-            (0.2, 0.1, 0.0),  # no load: a % would be 100
-            (0.10, -0.05, -0.04),  # idle BESS: a % would be ~2,900
-            (5.0, -5.0, 0.0),  # phases cancel: a % would divide by zero
-        ],
-    )
-    def test_mean_below_threshold_is_none(self, phases):
-        assert _spf_common_phase_imbalance_pct(*phases, min_mean=1.0) is None
-
-    def test_signed_power_uses_absolute_mean(self):
-        # net charging: mean -10 kW, largest deviation 2 -> 20 %
-        assert _spf_common_phase_imbalance_pct(-12.0, -10.0, -8.0, min_mean=1.0) == pytest.approx(20.0)
-
-    @pytest.mark.parametrize("min_mean", [0.0, -1.0])
-    def test_min_mean_must_be_positive(self, min_mean):
-        with pytest.raises(ValueError, match="min_mean must be > 0"):
-            _spf_common_phase_imbalance_pct(1.0, 1.0, 1.0, min_mean=min_mean)
-
-
-class TestPhaseImbalanceSamples:
-    def test_one_sample_per_shared_timestamp(self):
-        imbalance = _spf_common_phase_imbalance_samples(
-            samples([236.0, 0.0]), samples([228.0, 0.0]), samples([226.0, 0.0]), min_mean=10.0
-        )
-        assert [sample.time for sample in imbalance] == [START, START + timedelta(minutes=30)]
-        first, dead_bus = imbalance
-        assert (first.phase_a, first.phase_b, first.phase_c) == (236.0, 228.0, 226.0)
-        assert first.mean == pytest.approx(230.0)
-        assert first.spread == pytest.approx(10.0)
-        assert first.imbalance_pct == pytest.approx(6 / 230 * 100)
-        assert first.status == "ok"
-        assert (dead_bus.imbalance_pct, dead_bus.status, dead_bus.spread) == (None, "below_threshold", 0.0)
-
-    def test_timestamp_missing_or_null_on_any_phase_is_skipped(self):
-        phase_a = samples([230.0, 230.0, 230.0])
-        phase_b = samples([230.0, None, 230.0])
-        phase_c = samples([230.0, 230.0])  # no third reading
-        imbalance = _spf_common_phase_imbalance_samples(phase_a, phase_b, phase_c, min_mean=10.0)
-        assert [sample.time for sample in imbalance] == [START]
-
-    def test_oldest_first_whatever_the_input_order(self):
-        imbalance = _spf_common_phase_imbalance_samples(
-            list(reversed(samples([1.0, 2.0, 3.0]))), samples([1.0, 2.0, 3.0]), samples([1.0, 2.0, 3.0]), min_mean=0.5
-        )
-        assert [sample.mean for sample in imbalance] == [1.0, 2.0, 3.0]
-
-    def test_no_samples_is_empty(self):
-        assert _spf_common_phase_imbalance_samples([], [], [], min_mean=1.0) == []
 
 
 class TestRoundTripEfficiencyFormula:

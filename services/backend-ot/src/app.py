@@ -32,7 +32,7 @@ from cache.connection import check_redis_health, close_redis_client
 from config import settings
 
 # Database connection imports
-from db.connection import check_db_health, close_all_db_connections, get_async_engine, get_db_pool
+from db.connection import check_db_health, close_all_db_connections, get_async_engine
 from helpers.alarms.profile_sync import sync_all_sites_profile_alarms
 from helpers.profile_points.sync import sync_all_sites_profile_points
 from logger import get_logger, setup_logging
@@ -58,16 +58,13 @@ async def lifespan(_: FastAPI):
         logger.warning("Redis unavailable at startup; continuing (the scheduler will retry)")
 
     try:
-        await get_db_pool()
         get_async_engine()
         if await check_db_health():
-            logger.info("PostgreSQL database initialized successfully (asyncpg + SQLAlchemy)")
+            logger.info("PostgreSQL database initialized successfully (SQLAlchemy)")
         else:
             logger.warning("Database health check failed, but continuing startup")
     except Exception as e:
         logger.error(f"Failed to initialize database: {e}")
-
-    logger.info("Device auto-creation disabled - devices must be created via API endpoints")
 
     # Each site gets an alarm row per alarm its profile declares in code (site_profiles).
     try:

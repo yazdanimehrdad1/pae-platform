@@ -21,7 +21,6 @@ const ReportBuilder = lazy(() => import("@/features/reports/ReportBuilderPage"))
 const SLD = lazy(() => import("@/features/sld/SLDPage"));
 const TaskBuilder = lazy(() => import("@/features/task-builder/TaskBuilderPage"));
 const Simulation = lazy(() => import("@/features/simulation/SimulationPage"));
-const Optimization = lazy(() => import("@/features/optimization/OptimizationPage"));
 const NotesPage = lazy(() => import("@/features/notes/NotesPage"));
 const Assistant = lazy(() => import("@/features/assistant/AssistantPage"));
 const Settings = lazy(() => import("@/features/settings/SettingsPage"));
@@ -62,7 +61,6 @@ export const AppRoutes = () => {
           <Route path="/sld" element={<DashboardLayout><SLD /></DashboardLayout>} />
           <Route path="/task-builder" element={<DashboardLayout><TaskBuilder /></DashboardLayout>} />
           <Route path="/simulation" element={<DashboardLayout><Simulation /></DashboardLayout>} />
-          <Route path="/optimization" element={<DashboardLayout><Optimization /></DashboardLayout>} />
           <Route path="/users" element={<DashboardLayout><Users /></DashboardLayout>} />
           <Route path="/site-profiles" element={<DashboardLayout><SiteProfiles /></DashboardLayout>} />
           <Route path="/site-profiles/:siteId" element={<DashboardLayout><SiteProfileDetail /></DashboardLayout>} />

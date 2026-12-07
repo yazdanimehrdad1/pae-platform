@@ -2,7 +2,7 @@
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import type { AlarmDefinitionCreateRequest } from '@/api/types/alarms';
-import { testSnapshot } from '@/features/alarms/lib/testData';
+import { testSnapshot } from '../lib/testData';
 import { RuleBuilder } from '@/features/alarms/components/RuleBuilder';
 
 beforeAll(() => {

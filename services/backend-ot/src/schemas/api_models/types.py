@@ -3,7 +3,6 @@
 from typing import Literal, TypeAlias, get_args
 
 from pydantic import BaseModel
-from typing_extensions import TypedDict
 
 # Supported Modbus data types. These must stay in sync with the decode branches in
 # helpers/modbus/modbus_data_mapping._decode_modbus_point_value — anything else decodes
@@ -129,15 +128,14 @@ class DevicePointData(BaseModel):
     word_order: str = "msw_first"
 
 
-class PollResult(TypedDict, total=False):
+class PollResult(BaseModel):
     """Result of polling a single device."""
+
     device_name: str
-    success: bool
-    cache_successful: int
-    cache_failed: int
-    db_successful: int
-    db_failed: int
-    error: str | None
+    success: bool = False
+    db_successful: int = 0
+    db_failed: int = 0
+    error: str | None = None
 
 
 ModbusRegisterValues: TypeAlias = list[int | bool]

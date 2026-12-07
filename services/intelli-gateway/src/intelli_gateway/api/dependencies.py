@@ -148,9 +148,12 @@ def get_knowledge_service(request: Request) -> SiteKnowledgeService:
     return service
 
 
-def get_database(request: Request) -> AsyncEngine | None:
-    """This service's own Postgres engine, or None when DATABASE_URL is unset."""
+def get_database(request: Request) -> AsyncEngine:
+    """This service's own Postgres engine. DATABASE_URL is required, so it is always set at
+    runtime; only test services (tests/doubles/) leave it unset."""
     database: AsyncEngine | None = request.app.state.services.database
+    if database is None:
+        raise RuntimeError("no database engine: these services were built without one")
     return database
 
 

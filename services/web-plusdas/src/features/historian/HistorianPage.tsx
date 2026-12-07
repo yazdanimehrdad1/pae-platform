@@ -1,21 +1,20 @@
 import { useState, useEffect, useMemo, useRef } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Separator } from "@/components/ui/separator";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Network, TrendingUp, Table, ChevronRight, ChevronDown, Check, PanelLeftClose, PanelLeftOpen, ArrowLeft, Plus, Pencil, Trash2, X, ZoomIn, RotateCcw, Maximize2, Minimize2, Smartphone, Loader2 } from "lucide-react";
+import { Network, TrendingUp, ChevronRight, ChevronDown, PanelLeftClose, PanelLeftOpen, ArrowLeft, Plus, Pencil, Trash2, X, ZoomIn, RotateCcw, Maximize2, Minimize2, Smartphone, Loader2 } from "lucide-react";
 import { Checkbox } from "@/components/ui/checkbox";
 import { useHistorianSeries } from "./hooks/useHistorianSeries";
 import type { LinePoint } from "./sampling/chartRows";
 import { latestAtOrBefore } from "./sampling/tooltip";
-import type { ChartRow, TimeWindow, Trend } from "./types";
+import type { ChartRow, TimeWindow } from "./types";
 import type { TimeRange } from "@/api/types/historian";
 import { toast } from "@/shared/hooks/use-toast";
 import { getErrorMessage } from "@/api/client";
@@ -493,7 +492,6 @@ export default function Historian() {
   const cardContentRef = useRef<HTMLDivElement>(null);
 
   const sites_saved_trends = trends;
-  const shared_trends: Trend[] = [];
 
   const handleToggleCollectionTrend = (trendId: string) => {
     if (currentTrendId === trendId) setCurrentTrendId('');

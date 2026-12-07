@@ -68,29 +68,7 @@ Successfully connected to PostgreSQL
 PostgreSQL database initialized successfully
 ```
 
-### Method 3: Test Script (After Rebuild)
-
-A test script is available to verify the connection:
-
-```bash
-# Rebuild container first (to include scripts directory)
-docker-compose up -d --build
-
-# Run the test script
-docker-compose exec pae-backend-ot python scripts/test_db_connection.py
-```
-
-**Expected output:**
-```
-Testing database connection...
-✓ Connection pool created
-✓ Database health check passed
-✓ PostgreSQL version: PostgreSQL 16.x ...
-✓ TimescaleDB extension found (version: x.x.x)
-✓ All connection tests passed!
-```
-
-### Method 4: Direct Python Test in Container
+### Method 3: Direct Python Test in Container
 
 Test the connection directly using Python:
 
@@ -98,7 +76,7 @@ Test the connection directly using Python:
 docker-compose exec pae-backend-ot python -c "import sys; sys.path.insert(0, '/app/src'); from db.connection import check_db_health; import asyncio; print('✓ Connected!' if asyncio.run(check_db_health()) else '✗ Failed')"
 ```
 
-### Method 5: Check Container Health
+### Method 4: Check Container Health
 
 Verify the PostgreSQL container is running and healthy:
 

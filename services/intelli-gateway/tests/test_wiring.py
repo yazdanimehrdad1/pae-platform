@@ -41,7 +41,7 @@ async def test_site_data_is_backend_ot_behind_the_gate() -> None:
 
 
 def test_no_fictional_forecast_source() -> None:
-    assert sorted(SOURCES) == ["noaa_hrrr", "open_meteo"]
+    assert sorted(SOURCES) == ["open_meteo"]
 
 
 def test_the_old_switches_are_gone() -> None:

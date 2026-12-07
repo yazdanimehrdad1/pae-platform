@@ -146,39 +146,28 @@ async def poll_modbus_registers_per_site(site_id: int) -> None:
             if isinstance(result, Exception):
                 device_name = enabled_devices_to_poll[i].name if i < len(enabled_devices_to_poll) else "unknown"
                 logger.error(f"Unexpected error polling device '{device_name}': {result}", exc_info=True)
-                processed_results.append({
-                    "device_name": device_name,
-                    "success": False,
-                    "cache_successful": 0,
-                    "cache_failed": 0,
-                    "db_successful": 0,
-                    "db_failed": 0,
-                    "error": str(result)
-                })
+                processed_results.append(PollResult(device_name=device_name, error=str(result)))
             else:
                 processed_results.append(result)
 
         results = processed_results
 
-        successful_devices = sum(1 for r in results if r.get("success", False))
+        successful_devices = sum(1 for r in results if r.success)
         failed_devices = len(results) - successful_devices
-        total_cache_successful = sum(r.get("cache_successful", 0) for r in results)
-        total_cache_failed = sum(r.get("cache_failed", 0) for r in results)
-        total_db_successful = sum(r.get("db_successful", 0) for r in results)
-        total_db_failed = sum(r.get("db_failed", 0) for r in results)
+        total_db_successful = sum(r.db_successful for r in results)
+        total_db_failed = sum(r.db_failed for r in results)
 
         logger.info(
             f"Modbus polling job completed: "
             f"{successful_devices} device(s) successful, {failed_devices} device(s) failed | "
-            f"Cache: {total_cache_successful} successful, {total_cache_failed} failed | "
             f"Database: {total_db_successful} successful, {total_db_failed} failed"
         )
 
         for result in results:
-            if not result.get("success", False):
+            if not result.success:
                 logger.warning(
-                    f"Device '{result.get('device_name', 'unknown')}' polling failed: "
-                    f"{result.get('error', 'Unknown error')}"
+                    f"Device '{result.device_name}' polling failed: "
+                    f"{result.error or 'Unknown error'}"
                 )
 
     except Exception as e:
@@ -193,18 +182,10 @@ async def poll_single_device_modbus(site_name: str, device: DeviceWithPoints) ->
     readings, never from registers.
     """
     device_name = device.name
-    result: PollResult = {
-        "device_name": device_name,
-        "success": False,
-        "cache_successful": 0,
-        "cache_failed": 0,
-        "db_successful": 0,
-        "db_failed": 0,
-        "error": None
-    }
+    result = PollResult(device_name=device_name)
 
     if device.scan_ranges is None:
-        result["error"] = "No scan_ranges configured — set them via POST /device or PUT /scan-ranges"
+        result.error = "No scan_ranges configured — set them via POST /device or PUT /scan-ranges"
         logger.warning(
             "site_name='%s', device_name='%s': no scan_ranges configured, skipping poll",
             site_name, device_name,
@@ -256,7 +237,7 @@ async def poll_single_device_modbus(site_name: str, device: DeviceWithPoints) ->
         )
 
         if not mapped_raw_registers_to_device_points_all:
-            result["error"] = "No recorded device points configured — skipping DB store"
+            result.error = "No recorded device points configured — skipping DB store"
             logger.warning(
                 f"site_name='{site_name}', device_name='{device_name}': "
                 "no recorded device points configured — skipping DB store"
@@ -266,7 +247,7 @@ async def poll_single_device_modbus(site_name: str, device: DeviceWithPoints) ->
         # Check if any readings have a non-null derived_value
         has_any_reading = any(reading.derived_value is not None for reading in mapped_raw_registers_to_device_points_all)
         if not has_any_reading:
-            result["error"] = "All readings null — complete poll failure"
+            result.error = "All readings null — complete poll failure"
             logger.warning(
                 f"site_name='{site_name}', device_name='{device_name}': "
                 "all readings are null (complete poll failure) — skipping DB store"
@@ -284,9 +265,9 @@ async def poll_single_device_modbus(site_name: str, device: DeviceWithPoints) ->
         total_db_successful = db_result.successful
         total_db_failed = db_result.failed
 
-        result["success"] = True
-        result["db_successful"] = total_db_successful
-        result["db_failed"] = total_db_failed
+        result.success = True
+        result.db_successful = total_db_successful
+        result.db_failed = total_db_failed
 
         logger.info(
             f"site_name='{site_name}', device_name='{device_name}': polling completed — "
@@ -299,9 +280,9 @@ async def poll_single_device_modbus(site_name: str, device: DeviceWithPoints) ->
         status_code, error_message = translate_modbus_error(
             e, host=error_host, port=error_port, timeout=_device_request_timeout(device)
         )
-        result["error"] = f"status_code={status_code}, error_message={error_message}"
+        result.error = f"status_code={status_code}, error_message={error_message}"
         logger.error(
-            f"site_name='{site_name}', device_name='{device_name}': polling error — {result['error']}",
+            f"site_name='{site_name}', device_name='{device_name}': polling error — {result.error}",
             exc_info=True
         )
 
