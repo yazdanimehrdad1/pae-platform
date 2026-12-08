@@ -21,7 +21,6 @@ const STATIC_ROUTES = [
   "/reports",
   "/sld",
   "/simulation",
-  "/task-builder",
   "/notes",
   "/settings",
   "/users",

@@ -189,14 +189,14 @@ services:
   web-plusdas:
     image: ${REGISTRY}/pae-web-plusdas:${RELEASE}
     ports:
-      - "80:80"
+      - "80:8080"  # nginx runs as non-root, so it listens on 8080 in the container
     environment:
       - API_UPSTREAM=http://backend-ot:8000
       - POWERFLOW_UPSTREAM=http://powerflow:8000
       - INTELLI_GATEWAY_UPSTREAM=http://intelli-gateway:8000
     healthcheck:
       # 127.0.0.1, not localhost: busybox resolves localhost to ::1 and nginx listens on IPv4 only.
-      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1/"]
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/"]
       interval: 10s
       timeout: 3s
       retries: 6

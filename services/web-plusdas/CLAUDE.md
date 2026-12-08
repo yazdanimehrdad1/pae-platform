@@ -78,7 +78,7 @@ Dependencies point one way: `app` → `features` → `api` / `shared` / `compone
   `add-api-call` skill.
 - `src/features/<feature>/`: page(s) plus their `components/` (dialogs too), `hooks/`, `lib/` (pure
   logic, no React) and `types.ts` (types only that feature uses). A type used by one file stays in that file.
-- `src/mocks/`: **all** fake data and fake behavior (tasks).
+- `src/mocks/`: **all** fake data and fake behavior (empty right now; the rules stay for the next mock).
   `grep -r "@/mocks" src` shows what is still mocked, and `src/mocks/README.md` lists each mock
   with the backend gap it waits on. ESLint blocks `@/mocks` in `src/api` and `src/components`.
 - `src/shared/`: what 2+ features use: `components/` (asset tree, spreadsheet grid, theme, severity indicator, time zone toggle), `lib/` (alarm severity, site time, zoned wall time,
@@ -87,7 +87,7 @@ Dependencies point one way: `app` → `features` → `api` / `shared` / `compone
   It never imports features.
 - `src/components/ui/`: shadcn components (generated, keep edits minimal; `components.json`
   hooks alias is `@/shared/hooks`). `src/lib/utils.ts`: shadcn's `cn`.
-- `docker/`: `Dockerfile` (node:24 build → nginx:1.30 serve), `nginx/default.conf.template`,
+- `docker/`: `Dockerfile` (node:24 build → nginx 1.30 serve, non-root: `nginxinc/nginx-unprivileged`, uid 101, listens on 8080; only `/config.js` is writable), `nginx/default.conf.template`,
   `config.js.template` + `40-app-config.sh` (writes `/config.js` at container start).
 - `docs/`: `same-origin.md` (why no CORS), `backend-gaps.md` (what the mocked pages need from
   backend-ot).
@@ -174,7 +174,6 @@ too, which `md:` alone can't see: phone-only behaviour that must hold sideways u
   the result exactly as the AI gets it.
 - Site functions in the historian: `siteFunctionsApi.list` drops the ones backend-ot marks
   `user_visible: false` (written only for the AI assistant).
-- Still mocked: the Task Builder list (`src/mocks/`, see its README and `docs/backend-gaps.md`).
 - Times of a site show in the site's time zone (`site.timezone`), or the user's own when they flip
   "My time" (`useDisplayTimeZone`, remembered per browser, one switch for Historian, Alarms and
   Reports). Never format a site's time with the browser's zone directly.

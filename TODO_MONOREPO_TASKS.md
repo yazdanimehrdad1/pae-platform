@@ -39,7 +39,6 @@ Assistant tabs say "coming soon". The backend work comes first, then the app:
 - **backend-ot:** move to a `src/pae_backend_ot/` package (removing the flat top-level module
   names), and move black → `ruff format`.
 - **mock-modbus:** add a type checker (`make typecheck` is a placeholder today).
-- **web-plusdas:** run nginx as non-root (e.g. `nginxinc/nginx-unprivileged` listening on 8080).
 
 ## Point standard alignment
 

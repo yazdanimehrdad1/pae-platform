@@ -135,9 +135,10 @@ async function main() {
   }
 
   // client_max_body_size 2m: a body just over backend-ot's 1 MB CSV limit still reaches the
-  // upstream (which answers with its own message); a far bigger one is stopped by nginx (413).
+  // upstream (which answers with its own status); a far bigger one is stopped by nginx (413).
+  // Sent to the gateway's healthz, which only answers GET (405): no login attempt, no side effect.
   const postBody = async (bytes) => {
-    const response = await fetch(`${baseUrl}/intelli-gateway-api/v1/auth/login`, {
+    const response = await fetch(`${baseUrl}/intelli-gateway-api/healthz`, {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: "x".repeat(bytes),

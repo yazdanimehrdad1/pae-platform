@@ -65,13 +65,13 @@ describe('AppSidebar', () => {
     expect((box as HTMLInputElement).value).toBe('');
   });
 
-  it('lists Simulation between AI Tasks and AI Assistant for engineers', () => {
+  it('lists Simulation between Reports and AI Assistant for engineers', () => {
     role.current = 'engineer';
     renderSidebar();
     const titles = navTitles();
     const simulation = titles.indexOf('Simulation');
     expect(simulation).toBeGreaterThan(-1);
-    expect(titles[simulation - 1]).toBe('AI Tasks');
+    expect(titles[simulation - 1]).toBe('Reports');
     expect(titles[simulation + 1]).toBe('AI Assistant');
   });
 

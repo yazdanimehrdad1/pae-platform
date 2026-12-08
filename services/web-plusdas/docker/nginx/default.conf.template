@@ -23,7 +23,7 @@ map $cookie_plusdas_session $no_session {
 }
 
 server {
-    listen 80;
+    listen 8080;
     root /usr/share/nginx/html;
     # No nginx version in the Server header or on nginx's own error pages.
     server_tokens off;

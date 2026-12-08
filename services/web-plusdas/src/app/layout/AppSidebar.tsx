@@ -6,7 +6,6 @@ import {
   BellRing,
   BarChart3,
   FileText,
-  Bot,
   Cpu,
   Users,
   Settings,
@@ -86,13 +85,6 @@ const navigationItems: NavigationItem[] = [
     icon: FileText,
     path: '/reports',
     roles: ['engineer', 'admin', 'monitor']
-  },
-  {
-    id: 'task-builder',
-    title: 'AI Tasks',
-    icon: Bot,
-    path: '/task-builder',
-    roles: ['engineer']
   },
   {
     id: 'simulation',
