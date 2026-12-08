@@ -23,7 +23,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import type { UserRole } from "@/api/types/me";
-import { useAuth } from "@/shared/contexts/auth";
+import { useAuth } from "@/shared/hooks/useAuth";
 import { activeAlarmsText, useActiveAlarms, worstActiveSeverity } from "@/shared/hooks/useActiveAlarms";
 import { SEVERITY } from "@/shared/lib/alarmSeverity";
 import { cn } from "@/lib/utils";
@@ -201,7 +201,7 @@ function SidebarPanel({ isCollapsed, onToggleCollapse, onNavigate, className }: 
               <BarChart3 className="w-5 h-5 text-white" />
             </div>
             <div className="font-bold text-sidebar-foreground">
-              Industrial Analytics
+              PlusDAS
             </div>
           </div>
         )}

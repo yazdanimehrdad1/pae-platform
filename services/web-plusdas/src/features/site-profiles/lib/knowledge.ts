@@ -1,5 +1,5 @@
 import type {
-  GuideSeverity, KnowledgeChange, KnowledgeKind, LimitCondition, PointGuide, StateGuide, StateKind,
+  GuideSeverity, KnowledgeChange, KnowledgeDocument, KnowledgeKind, LimitCondition, PointGuide, SitePrompt, StateGuide, StateKind,
 } from '@/api/types/knowledge';
 import type { ProfilePoint } from '@/api/types/siteProfiles';
 import { statusOf } from './changes';
@@ -13,6 +13,13 @@ export const DOCUMENT_KIND_LABELS: Record<KnowledgeKind, string> = {
 export const LIMIT_CONDITION_LABELS: Record<LimitCondition, string> = { above: 'Above', below: 'Below' };
 export const SEVERITIES = Object.keys(SEVERITY_LABELS) as GuideSeverity[];
 export const DOCUMENT_KINDS = Object.keys(DOCUMENT_KIND_LABELS) as KnowledgeKind[];
+
+// A stored document or site prompt always has its id: the contract marks it optional only because
+// intelli-gateway fills it with a default factory.
+export type StoredDocument = KnowledgeDocument & { document_id: string };
+export type StoredPrompt = SitePrompt & { prompt_id: string };
+export const isStoredDocument = (document: KnowledgeDocument): document is StoredDocument => document.document_id !== undefined;
+export const isStoredPrompt = (prompt: SitePrompt): prompt is StoredPrompt => prompt.prompt_id !== undefined;
 
 export const knowledgeQueryKey = (siteId: number) => ['site-profiles', siteId, 'knowledge'] as const;
 

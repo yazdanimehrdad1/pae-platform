@@ -12,7 +12,7 @@ from config import settings
 def translate_modbus_error(
     error: Exception,
     host: str | None = None,
-    port: int | None = None,
+    port: int | str | None = None,
     timeout: float | None = None,
 ) -> tuple[int, str]:
     """

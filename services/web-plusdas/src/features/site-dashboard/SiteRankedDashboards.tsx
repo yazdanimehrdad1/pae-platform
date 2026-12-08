@@ -10,7 +10,7 @@ import { DashboardViewContext, useDashboardViewValue, viewTime } from "./context
 import { DashboardGrid } from "./components/DashboardGrid";
 import { useSiteCatalog } from "./hooks/useSiteCatalog";
 import { useSiteDashboards } from "./hooks/useSiteDashboards";
-import { problemsByPanel } from "./lib/layout";
+import { panelsOf, problemsByPanel } from "./lib/layout";
 import { MAX_RANK, rankedDashboards } from "./lib/ranking";
 import { RANGE_LABELS } from "./lib/series";
 
@@ -246,11 +246,11 @@ export default function SiteRankedDashboards({ siteId, siteTimeZone }: SiteRanke
             stepDirection === "previous" && "slide-in-from-left-8",
           )}
         >
-          {shown.definition.panels.length === 0 ? (
+          {panelsOf(shown.definition).length === 0 ? (
             <p className="py-4 text-center text-sm text-muted-foreground">This dashboard has no panels yet.</p>
           ) : (
             <DashboardViewContext.Provider value={view}>
-              <DashboardGrid panels={shown.definition.panels} problemsByPanel={problems} editing={false} />
+              <DashboardGrid panels={panelsOf(shown.definition)} problemsByPanel={problems} editing={false} />
             </DashboardViewContext.Provider>
           )}
         </div>

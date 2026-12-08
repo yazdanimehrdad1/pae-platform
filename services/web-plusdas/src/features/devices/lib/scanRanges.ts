@@ -19,7 +19,7 @@ export interface ScanRangeRow {
 export function scanRangeRows(scanRanges: DeviceScanRanges | null | undefined): ScanRangeRow[] {
   if (!scanRanges) return [];
   return SCAN_RANGE_KINDS.flatMap(kind =>
-    scanRanges[kind].map((range, index) => ({
+    (scanRanges[kind] ?? []).map((range, index) => ({
       type: kind.charAt(0).toUpperCase() + kind.slice(1),
       index,
       startIndex: range.start_index,
@@ -33,7 +33,7 @@ export function scanRangeRows(scanRanges: DeviceScanRanges | null | undefined): 
 export function toEditableScanRanges(scanRanges: DeviceScanRanges | null | undefined): EditableScanRanges {
   const source = scanRanges ?? { holding: [], input: [], coils: [] };
   const toRows = (kind: ScanRangeKind) =>
-    source[kind].map(range => ({ start_index: String(range.start_index), count: String(range.count) }));
+    (source[kind] ?? []).map(range => ({ start_index: String(range.start_index), count: String(range.count) }));
   return { holding: toRows("holding"), input: toRows("input"), coils: toRows("coils") };
 }
 

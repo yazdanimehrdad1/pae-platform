@@ -12,7 +12,7 @@ import {
   AlertDialog, AlertDialogContent, AlertDialogHeader, AlertDialogTitle, AlertDialogDescription,
   AlertDialogFooter, AlertDialogCancel, AlertDialogAction,
 } from "@/components/ui/alert-dialog";
-import { useAuth } from "@/shared/contexts/auth";
+import { useAuth } from "@/shared/hooks/useAuth";
 import { toast } from "@/shared/hooks/useToast";
 import { sitesApi } from "@/api";
 import { getErrorMessage } from "@/api/client";
@@ -133,7 +133,7 @@ export default function ManageSitesPage() {
     <TableRow key={site.site_id}>
       <TableCell className="font-medium">{site.name}</TableCell>
       <TableCell>{site.client_id}</TableCell>
-      <TableCell>{site.location.city}, {site.location.state}</TableCell>
+      <TableCell>{site.location?.city}, {site.location?.state}</TableCell>
       <TableCell>{site.operator}</TableCell>
       <TableCell>{site.capacity}</TableCell>
       <TableCell>{site.device_count}</TableCell>

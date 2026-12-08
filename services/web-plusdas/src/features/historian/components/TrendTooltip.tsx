@@ -15,13 +15,14 @@ export function TrendTooltip({ active, label, payload, lines, analogKeys, pointL
   pointLabels: Record<string, string>;
   colorByKey: Map<string, string>;
   formatTime: (timestamp: number) => string;
-  stepLayout: StepLayout;
+  stepLayout: StepLayout | null;
 }) {
   if (!active || typeof label !== 'number') return null;
   const analog = analogKeys
     .map(key => ({ key, value: latestAtOrBefore(lines[key] ?? [], key, label) }))
     .filter(entry => entry.value !== null);
-  const steps = (payload ?? []).filter(item => !analogKeys.includes(String(item.dataKey)) && item.value != null);
+  const steps = (payload ?? []).filter((item): item is typeof item & { value: number } =>
+    !analogKeys.includes(String(item.dataKey)) && item.value != null);
   if (analog.length === 0 && steps.length === 0) return null;
   return (
     <div className="rounded-lg border border-border bg-card p-2 text-sm shadow-sm">

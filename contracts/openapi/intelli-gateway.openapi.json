@@ -2312,11 +2312,10 @@
       "ReadinessResponse": {
         "properties": {
           "database": {
-            "description": "Its own Postgres: not_configured when DATABASE_URL is unset (forecasts in memory).",
+            "description": "Whether its own Postgres answers.",
             "enum": [
               "ok",
-              "unavailable",
-              "not_configured"
+              "unavailable"
             ],
             "title": "Database",
             "type": "string"
@@ -4067,7 +4066,7 @@
   "info": {
     "description": "AI helper for site engineers: Claude answers questions about a generation site using read-only tools",
     "title": "intelli-gateway",
-    "version": "0.6.0"
+    "version": "0.7.0"
   },
   "openapi": "3.1.0",
   "paths": {

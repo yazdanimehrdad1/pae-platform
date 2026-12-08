@@ -194,7 +194,8 @@ export function useHistorianSeries(
         : {}),
     };
     const seriesMaps: SeriesByKey[] = [
-      ...pointResults.map(result => (result.data as BackendPointReadings | undefined)?.readings).filter(Boolean),
+      ...pointResults.map(result => (result.data as BackendPointReadings | undefined)?.readings)
+        .filter((readings): readings is SeriesByKey => Boolean(readings)),
       Object.fromEntries(seriesByFunction),
       seriesByForecast,
     ];

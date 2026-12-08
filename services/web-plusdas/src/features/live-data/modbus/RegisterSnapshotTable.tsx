@@ -75,7 +75,7 @@ export function RegisterSnapshotTable({ session, snapshot, error, takenAt }: {
         Last {SNAPSHOT_SIZE} polls, oldest to newest (left to right)
         {takenAt > 0 && <> · taken at {new Date(takenAt).toLocaleTimeString()}</>}
       </p>
-      {error && <p className="text-sm text-destructive">{getErrorMessage(error, "Failed to take the snapshot")}</p>}
+      {error ? <p className="text-sm text-destructive">{getErrorMessage(error, "Failed to take the snapshot")}</p> : null}
       <SpreadsheetGrid columns={columns} rows={rows} readOnly noMatchMessage="No registers match the filters." />
     </div>
   );

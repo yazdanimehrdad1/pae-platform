@@ -31,7 +31,7 @@ export const DEVICE_RECORDS: DeviceRecord[] = [
   device(3, "pv-1", [point(70, "ac_power", { device_id: 3, unit: "kW" })]),
 ];
 
-export const LATEST: Map<number, LatestPointReadings> = new Map([
+export const LATEST = new Map<number, LatestPointReadings>([
   [2, {
     meta: { site_id: 1001, device_id: 2, total_count: 3 },
     readings: {

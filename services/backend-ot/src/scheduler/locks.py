@@ -103,7 +103,7 @@ class SchedulerLockManager:
                     return True
                 else:
                     self._is_leader = False
-                    logger.debug(f"Failed to acquire leadership - current leader: {current_leader}")
+                    logger.debug(f"Failed to acquire leadership - current leader: {current_leader!s}")
                     return False
 
         except Exception as e:

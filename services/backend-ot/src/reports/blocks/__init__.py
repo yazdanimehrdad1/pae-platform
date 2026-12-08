@@ -47,7 +47,10 @@ async def resolve_block(block: ReportBlock, context: BlockContext) -> BlockResul
     try:
         return await resolver(block, context)
     except Exception as error:
-        return result_model(block_id=block.id, title=block.title, error=block_error_message(error, f"block '{block.id}'"))
+        error_result: BlockResult = result_model(
+            block_id=block.id, title=block.title, error=block_error_message(error, f"block '{block.id}'")
+        )
+        return error_result
 
 
 __all__ = ["RESOLVERS", "BlockContext", "resolve_block"]

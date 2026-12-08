@@ -2,7 +2,7 @@ import { useMemo, useRef, useState } from "react";
 import { Loader2, RotateCcw, Smartphone } from "lucide-react";
 import { CartesianGrid, Legend, Line, LineChart, ResponsiveContainer, Tooltip as RechartsTooltip, XAxis, YAxis } from "recharts";
 import { Button } from "@/components/ui/button";
-import { useTheme } from "@/shared/components/ThemeProvider";
+import { useTheme } from "@/shared/hooks/useTheme";
 import { useBreakpoint } from "@/shared/hooks/useBreakpoint";
 import { isForecastSelection } from "@/shared/lib/discretePoints";
 import type { ChartRow, TimeWindow } from "../types";
@@ -11,7 +11,7 @@ import { useTrendSeries } from "../hooks/useTrendSeries";
 import { assignAxes, axisWidth, UNIT_AXIS_COLORS, valueRange, type AxisScale } from "../lib/axes";
 import { formatPhoneTick, formatTimestamp } from "../lib/chartTime";
 import type { DiscreteModeId } from "../lib/discreteModes";
-import { describeDiscreteSeries } from "../lib/discreteSeries";
+import { describeDiscreteSeries, type DiscreteSeries } from "../lib/discreteSeries";
 import { DASH_ARRAY, resolveSeriesStyles, type SeriesStyle } from "../lib/seriesStyles";
 import { PRESET_MS } from "../lib/timeWindows";
 import { AxisGroupedLegend } from "./AxisGroupedLegend";
@@ -66,11 +66,13 @@ export function TrendChart({ selectedPoints, timeWindow, timeZone, autoRefresh, 
   // Default colours by unit (what each line measures), so they come from backend-ot's metadata.
   const styleByKey = resolveSeriesStyles(selectedPoints, styles, unitOf);
   const colorByKey = new Map([...styleByKey].map(([key, style]) => [key, style.color]));
+  // The shown points are always among the selected ones (useHistorianSeries), so each has a style.
+  const styleOf = (key: string) => styleByKey.get(key)!;
 
   // Enum points and bitfield bits are drawn by the chosen discrete renderer; the rest are analog lines.
   const discreteSeries = shownPoints
-    .map(key => describeDiscreteSeries(key, pointsById, chartData, { name: pointLabels[key] ?? key, ...styleByKey.get(key) }, functionSeries))
-    .filter(Boolean);
+    .map(key => describeDiscreteSeries(key, pointsById, chartData, { name: pointLabels[key] ?? key, ...styleOf(key) }, functionSeries))
+    .filter((series): series is DiscreteSeries => series !== null);
   const discreteKeys = new Set(discreteSeries.map(series => series.key));
   const analogKeys = shownPoints.filter(key => !discreteKeys.has(key));
   const showLanes = discreteMode === 'lanes' && discreteSeries.length > 0;
@@ -201,7 +203,7 @@ export function TrendChart({ selectedPoints, timeWindow, timeZone, autoRefresh, 
                   // A PV forecast value is the mean of its 15-minute interval: drawn as a step (dashed
                   // by default), so it never blends into (or resamples) the seconds-level points next to it.
                   const isForecast = isForecastSelection(point);
-                  const style = styleByKey.get(point);
+                  const style = styleOf(point);
                   return (
                     <Line key={point} yAxisId={axisOf.get(point)} data={lines[point]} type={isForecast ? "stepAfter" : "linear"} isAnimationActive={false} dataKey={point} stroke={style.color} strokeWidth={style.width} strokeDasharray={DASH_ARRAY[style.dash]} dot={false} name={pointLabels[point] ?? point} />
                   );

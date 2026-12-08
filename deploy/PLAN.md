@@ -166,7 +166,7 @@ Only what the deployment needs. The service features listed under "Not in this w
 
 **Done:**
 - **Postgres image:** all three services (backend-ot, intelli-gateway, powerflow) pin `postgres:16.15-alpine` in `compose.yaml` and `compose.test.yaml`; prod uses the same image. backend-ot moved off `timescale/timescaledb:latest-pg16` (an old dev volume created by the Timescale image won't start on plain Postgres: recreate it once and reseed). `/health` `timescaledb_version` now returns `null` (no contract change).
-- **intelli-gateway `/api/readyz`:** 200 `{ok, database: "ok" | "not_configured"}`, 503 `database: "unavailable"` when its configured Postgres doesn't answer. Contract change, additive (new path + `ReadinessResponse`); web-plusdas `api-types` regenerated.
+- **intelli-gateway `/api/readyz`:** 200 `{ok, database: "ok"}`, 503 `database: "unavailable"` when its configured Postgres doesn't answer. Contract change, additive (new path + `ReadinessResponse`); web-plusdas `api-types` regenerated. (`not_configured`, returned while `DATABASE_URL` was optional, was removed in 0.7.0.)
 - **web-plusdas nginx:** `resolver ${NGINX_RESOLVER}` (default `127.0.0.11`, Docker's DNS; the cluster DNS on Kubernetes) and variable upstreams, with `rewrite` for the `/powerflow-api/` and `/intelli-gateway-api/` prefix swaps. nginx now starts while an upstream is down; that route answers 502 until it is back.
 
 **Decided not to change (and why):**

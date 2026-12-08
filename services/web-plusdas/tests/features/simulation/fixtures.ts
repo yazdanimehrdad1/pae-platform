@@ -68,4 +68,4 @@ export const TWO_COLLECTOR_SITE: SiteConfig = {
   bess: [bess('bess1'), { ...bess('bess3'), collector: 'mv2' }],
   loads: [{ ...REFERENCE_SITE.loads![0], transformer: { ...transformer(4000), vn_lv_kv: 0.48 } }],
   meters: [],
-} as SiteConfig;
+} as unknown as SiteConfig; // partial like REFERENCE_SITE (the BESS inverters leave out `priority`)

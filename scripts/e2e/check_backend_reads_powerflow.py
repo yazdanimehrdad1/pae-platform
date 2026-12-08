@@ -105,9 +105,13 @@ def _check_once(api: str, powerflow_api: str, site: str, paused_at: datetime) ->
             f"{api}/device-point-readings/site/{site_id}/device/{device['device_id']}/latest"
         )["readings"]
         reference = truth[(layout_device["kind"], layout_device["asset_id"])]
+        recorded = [point for point in points if point["record_enabled"]]
+        not_in_powerflow = [point["name"] for point in points if point["name"] not in reference]
         fresh = 0
         mismatches = []
-        for point in points:
+        for point in recorded:
+            if point["name"] not in reference:
+                continue
             reading = readings.get(str(point["id"]))
             if reading is None or reading.get("time") is None or _parse_time(reading["time"]) <= paused_at:
                 continue
@@ -121,11 +125,13 @@ def _check_once(api: str, powerflow_api: str, site: str, paused_at: datetime) ->
             actual = reading.get("value") or 0.0
             if abs(actual - expected) > max(abs(scale), 1e-9) * 1e-3 + 1e-6:
                 mismatches.append(f"{point['name']}@{point['address']}={actual} expected {expected}")
-        agrees = fresh == len(points) and not mismatches
+        agrees = fresh == len(recorded) and not mismatches and not not_in_powerflow
         complete &= agrees
         lines.append(
-            f"{name}: points={len(points)} fresh={fresh} mismatches={len(mismatches)}"
+            f"{name}: points={len(points)} recorded={len(recorded)} fresh={fresh} "
+            f"mismatches={len(mismatches)}"
             + (f"  e.g. {mismatches[:3]}" if mismatches else "")
+            + (f"  not powerflow points: {not_in_powerflow[:3]}" if not_in_powerflow else "")
         )
     return complete, lines
 

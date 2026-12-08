@@ -12,7 +12,7 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { useAuth } from "@/shared/contexts/auth";
+import { useAuth } from "@/shared/hooks/useAuth";
 import { formatDateTimeOrNever } from "@/shared/lib/format";
 import { EDIT_ON_LARGER_SCREEN, HideOnPhone } from "@/shared/components/HideOnPhone";
 import { toast } from "@/shared/hooks/useToast";

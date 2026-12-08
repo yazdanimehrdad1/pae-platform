@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { DeviceRecord, PvArrayConfig, PvArrayConfigRequest } from '@/api/types/devices';
-import type { VirtualPointCreateRequest } from '@/api/types/devicePoints';
+import type { DevicePoint, VirtualPointCreateRequest } from '@/api/types/devicePoints';
 import { devicesApi } from '@/api/devices';
 
 function stubFetch(status: number, body: unknown) {
@@ -10,6 +10,11 @@ function stubFetch(status: number, body: unknown) {
   vi.stubGlobal('fetch', fetchMock);
   return fetchMock;
 }
+
+const nativePoint: DevicePoint = {
+  id: 4, name: 'voltage', category: 'NATIVE', address: 1, size: 1, data_type: 'uint16',
+  byte_order: 'big', word_order: 'msw_first', device_id: 1, site_id: 1001, record_enabled: true,
+};
 
 const pvDevice: DeviceRecord = {
   device_id: 1,
@@ -32,10 +37,7 @@ const pvDevice: DeviceRecord = {
   updated_at: '2026-09-25T00:00:00Z',
   points: {
     standardized: [],
-    native: [{
-      id: 4, name: 'voltage', category: 'NATIVE', address: 1, size: 1, data_type: 'uint16',
-      byte_order: 'big', word_order: 'msw_first', device_id: 1, site_id: 1001, record_enabled: true,
-    }],
+    native: [nativePoint],
     virtual: [],
   },
 };
@@ -58,7 +60,7 @@ describe('devicesApi.deletePoints', () => {
 
 describe('devicesApi.getBySiteWithPoints', () => {
   const point = (id: number, name: string, category: string) => ({
-    ...pvDevice.points.native[0], id, name, category,
+    ...nativePoint, id, name, category,
   });
 
   it('groups points by category, sorts each group by name, and flattens standardized → virtual → native', async () => {
@@ -86,7 +88,7 @@ describe('devicesApi virtual points', () => {
   };
 
   it('creates through POST .../virtual with the definition in the body', async () => {
-    const fetchMock = stubFetch(201, { ...pvDevice.points.native[0], id: 9, name: 'SITE_POWER', category: 'VIRTUAL' });
+    const fetchMock = stubFetch(201, { ...nativePoint, id: 9, name: 'SITE_POWER', category: 'VIRTUAL' });
 
     const point = await devicesApi.createVirtualPoint('1001', 1, request);
 
@@ -97,7 +99,7 @@ describe('devicesApi virtual points', () => {
   });
 
   it('updates through PUT .../virtual/{point_id}', async () => {
-    const fetchMock = stubFetch(200, { ...pvDevice.points.native[0], id: 9 });
+    const fetchMock = stubFetch(200, { ...nativePoint, id: 9 });
 
     await devicesApi.updateVirtualPoint('1001', 1, 9, { unit: null });
 
@@ -109,7 +111,7 @@ describe('devicesApi virtual points', () => {
 
 describe('devicesApi standardized point links', () => {
   it('links through PUT .../{point_id}/link with the request body', async () => {
-    const fetchMock = stubFetch(200, { ...pvDevice.points.native[0], id: 57, category: 'STANDARDIZED', source_point_id: 4 });
+    const fetchMock = stubFetch(200, { ...nativePoint, id: 57, category: 'STANDARDIZED', source_point_id: 4 });
 
     const point = await devicesApi.linkPoint('1001', 1, 57, { source_point_id: 4, unit: 'kW', scale_factor: 0.001 });
 
@@ -120,7 +122,7 @@ describe('devicesApi standardized point links', () => {
   });
 
   it('unlinks through DELETE on the same path and returns the point', async () => {
-    const fetchMock = stubFetch(200, { ...pvDevice.points.native[0], id: 57, category: 'STANDARDIZED', source_point_id: null });
+    const fetchMock = stubFetch(200, { ...nativePoint, id: 57, category: 'STANDARDIZED', source_point_id: null });
 
     const point = await devicesApi.unlinkPoint('1001', 1, 57);
 

@@ -147,9 +147,10 @@ too, which `md:` alone can't see: phone-only behaviour that must hold sideways u
   Hover-only controls need `[@media(hover:hover)]:` so touch screens still see them.
 
 ## Gotchas
-- `strict: false` and `noImplicitAny: false` in tsconfig (inherited): the compiler won't catch
-  nulls, and `z.infer` marks every zod field optional (hence the cast in `ModbusStreamForm.toRequest`).
-- Login is real: PlusDAS users live in intelli-gateway (`shared/contexts/auth.tsx`, `src/api/me.ts`). The
+- `strict: true` in `tsconfig.app.json` (src and tests). Fields with a server-side default are
+  optional in the generated types even though the server always sends them: read them through one
+  guard (`devicePointGroups`, `panelsOf`, `isStoredDocument`/`isStoredPrompt`) rather than `!`.
+- Login is real: PlusDAS users live in intelli-gateway (`shared/contexts/auth.tsx` = `AuthProvider`, `shared/hooks/useAuth.ts` = the context and `useAuth`, `src/api/me.ts`). The
   session is an HttpOnly cookie (code never sees a token); any 401 sends the user to `/login`. nginx
   checks the session before `/api` and `/powerflow-api` (`auth_request` to the gateway's `/api/v1/me`,
   60 s cache; `/api/healthz` and `/powerflow-api/health` stay open). The Vite dev server (`make run`)
@@ -193,3 +194,6 @@ too, which `md:` alone can't see: phone-only behaviour that must hold sideways u
   repo. No code reads them; never read or edit them.
 - On Windows, a Node script that calls `process.exit()` after `fetch` can crash (libuv assertion).
   Set `process.exitCode` instead (see `scripts/check_same_origin.mjs`).
+- A `.tsx` file exports only components (`react-refresh/only-export-components`, so Fast Refresh
+  works): a provider's context and hook go in `shared/hooks/useX.ts` (`useAuth`, `useTheme`,
+  `useNotesSidebar`), a helper in the feature's `lib/`. Only shadcn's cva variants are allowed (`eslint.config.js`).

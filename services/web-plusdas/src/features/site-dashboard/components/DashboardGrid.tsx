@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useMemo, type RefObject } from "react";
 import ReactGridLayout, { useContainerWidth, type Layout } from "react-grid-layout";
 import "react-grid-layout/css/styles.css";
 import type { DashboardPanel } from "@/api/types/siteDashboards";
@@ -57,8 +57,9 @@ export function DashboardGrid({
     if (moved !== panels) onPanelsChange(moved);
   };
 
+  // react-grid-layout types its ref for React 19 (RefObject<T | null>); React 18 wants RefObject<T>.
   return (
-    <div ref={containerRef} className="w-full">
+    <div ref={containerRef as RefObject<HTMLDivElement>} className="w-full">
       {mounted && (
         <ReactGridLayout
           width={width}

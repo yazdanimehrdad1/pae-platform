@@ -162,3 +162,54 @@ class TestRelease:
         await replica_a.release_leader_lock()
 
         assert fake_redis.values[leader_lock_key()] == "replica-b"
+
+
+class TestRedisDown:
+    """Redis unreachable: every lock call answers 'not leader' instead of raising, so the
+    scheduler stops polling rather than crashing, and retries once Redis is back."""
+
+    @pytest.fixture
+    def redis_state(self, monkeypatch: pytest.MonkeyPatch) -> FakeRedis:
+        redis = FakeRedis()
+        self.redis_is_down = False
+
+        async def get_redis_client_or_fail() -> FakeRedis:
+            if self.redis_is_down:
+                raise ConnectionError("redis unreachable")
+            return redis
+
+        monkeypatch.setattr(locks, "get_redis_client", get_redis_client_or_fail)
+        return redis
+
+    async def test_acquire_fails_closed(self, redis_state: FakeRedis):
+        self.redis_is_down = True
+        replica_a = SchedulerLockManager(pod_id="replica-a")
+
+        assert await replica_a.acquire_leader_lock() is False
+        assert await replica_a.is_leader() is False
+
+    async def test_a_leader_loses_leadership_when_redis_goes_down(self, redis_state: FakeRedis):
+        replica_a = SchedulerLockManager(pod_id="replica-a")
+        assert await replica_a.acquire_leader_lock() is True
+
+        self.redis_is_down = True
+
+        assert await replica_a.renew_leader_lock() is False
+        assert await replica_a.is_leader() is False
+
+    async def test_release_does_not_raise(self, redis_state: FakeRedis):
+        replica_a = SchedulerLockManager(pod_id="replica-a")
+        await replica_a.acquire_leader_lock()
+        self.redis_is_down = True
+
+        await replica_a.release_leader_lock()
+
+    async def test_leadership_is_taken_again_once_redis_is_back(self, redis_state: FakeRedis):
+        replica_a = SchedulerLockManager(pod_id="replica-a")
+        self.redis_is_down = True
+        assert await replica_a.acquire_leader_lock() is False
+
+        self.redis_is_down = False
+
+        assert await replica_a.acquire_leader_lock() is True
+        assert await replica_a.is_leader() is True

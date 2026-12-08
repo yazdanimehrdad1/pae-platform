@@ -5,6 +5,7 @@ from pydantic import BaseModel
 from reports.blocks.context import BlockContext
 from reports.blocks.errors import block_error_message
 from schemas.reports import KpiBlock, KpiResult, KpiValue, PointStatKpi, SiteFunctionKpi
+from schemas.reports.definition import PointStat
 
 # Unit of a site function's result field, from the field's name suffix.
 _FIELD_UNIT_SUFFIXES = (("_mwh", "MWh"), ("_kwh", "kWh"), ("_mw", "MW"), ("_kw", "kW"), ("_pct", "%"), ("_hours", "h"))
@@ -29,7 +30,7 @@ async def resolve_kpi(block: KpiBlock, context: BlockContext) -> KpiResult:
     return KpiResult(block_id=block.id, title=block.title, items=items)
 
 
-async def _point_stats(block: KpiBlock, context: BlockContext) -> dict[int, dict[str, float | None]]:
+async def _point_stats(block: KpiBlock, context: BlockContext) -> dict[int, dict[PointStat, float | None]]:
     point_ids = sorted({item.point_id for item in block.items if isinstance(item, PointStatKpi)})
     stats = await context.data_source.get_point_stats(
         context.site_id, point_ids, context.window_start, context.window_end, "none", context.site_timezone.key
@@ -37,7 +38,7 @@ async def _point_stats(block: KpiBlock, context: BlockContext) -> dict[int, dict
     return {entry.point_id: dict(entry.values) for entry in stats}
 
 
-def _point_stat_value(item: PointStatKpi, stats: dict[int, dict[str, float | None]], context: BlockContext) -> KpiValue:
+def _point_stat_value(item: PointStatKpi, stats: dict[int, dict[PointStat, float | None]], context: BlockContext) -> KpiValue:
     found = context.site.find_point(item.point_id)
     point_name = found[0].name if found else f"point {item.point_id}"
     unit = found[0].unit if found and item.stat != "count" else None

@@ -1,3 +1,4 @@
+import { devicePointGroups } from "@/api/devices";
 import type { Device, DeviceRecord } from "@/api/types/devices";
 
 // What the Device details page shows about a device: backend-ot's record once it has loaded,
@@ -26,7 +27,7 @@ export function deviceSummary(device: Device, liveDevice: DeviceRecord | undefin
   const commStatus = liveDevice ? (liveDevice.poll_enabled ? "connected" : "timeout") : (device.commStatus ?? "");
   const updatedAt = liveDevice?.updated_at ?? device.lastUpdate ?? "";
   const pointsCount = liveDevice
-    ? liveDevice.points.standardized.length + liveDevice.points.native.length + liveDevice.points.virtual.length
+    ? Object.values(devicePointGroups(liveDevice)).reduce((total, points) => total + points.length, 0)
     : (device.points.length ?? 0);
 
   return {

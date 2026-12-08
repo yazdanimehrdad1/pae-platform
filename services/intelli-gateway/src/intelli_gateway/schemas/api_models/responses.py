@@ -103,10 +103,8 @@ class HealthResponse(BaseModel):
 
 class ReadinessResponse(BaseModel):
     ok: bool
-    database: Literal["ok", "unavailable", "not_configured"] = Field(
-        description=(
-            "Its own Postgres: not_configured when DATABASE_URL is unset (forecasts in memory)."
-        )
+    database: Literal["ok", "unavailable"] = Field(
+        description="Whether its own Postgres answers."
     )
 
 

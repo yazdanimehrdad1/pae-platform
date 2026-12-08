@@ -12,9 +12,11 @@ per point, like the raw readings query, so callers build PointReadings from it t
 
 from collections.abc import Sequence
 from datetime import datetime, timedelta
+from typing import Any
 
 from sqlalchemy import ColumnElement, Select, and_, cast, literal, null, or_, select, union_all
 from sqlalchemy import func as sql_func
+from sqlalchemy.orm import QueryableAttribute
 from sqlalchemy.sql.elements import Label
 
 from helpers.sampling.plot_values import DISCRETE_DATA_TYPES, SAMPLES_PER_SLICE
@@ -22,7 +24,7 @@ from schemas.db_models.orm_models import DevicePoint, DevicePointsReading
 
 
 def plot_values_statement(
-    point_columns: Sequence[Label[object] | ColumnElement[object]],
+    point_columns: Sequence[Label[Any] | QueryableAttribute[Any]],
     conditions: Sequence[ColumnElement[bool]],
     start: datetime,
     end: datetime,
@@ -33,7 +35,7 @@ def plot_values_statement(
     slices = max(1, max_points // SAMPLES_PER_SLICE)
     slice_seconds = (end - start).total_seconds() / slices
     reading_time = DevicePointsReading.timestamp
-    by_point_in_time = {"partition_by": DevicePointsReading.device_point_id, "order_by": reading_time}
+    point_id = DevicePointsReading.device_point_id
 
     readings = (
         select(
@@ -43,9 +45,11 @@ def plot_values_statement(
             sql_func.floor(
                 (sql_func.extract("epoch", reading_time) - literal(start.timestamp())) / literal(slice_seconds)
             ).label("slice"),
-            sql_func.lag(reading_time).over(**by_point_in_time).label("previous_time"),
-            sql_func.lead(reading_time).over(**by_point_in_time).label("next_time"),
-            sql_func.lag(DevicePointsReading.derived_value).over(**by_point_in_time).label("previous_value"),
+            sql_func.lag(reading_time).over(partition_by=point_id, order_by=reading_time).label("previous_time"),
+            sql_func.lead(reading_time).over(partition_by=point_id, order_by=reading_time).label("next_time"),
+            sql_func.lag(DevicePointsReading.derived_value)
+            .over(partition_by=point_id, order_by=reading_time)
+            .label("previous_value"),
         )
         .select_from(DevicePointsReading)
         .join(DevicePoint, DevicePointsReading.device_point_id == DevicePoint.id)

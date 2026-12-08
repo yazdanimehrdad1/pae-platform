@@ -53,7 +53,7 @@ export function TimeseriesPanelView({ panel }: { panel: TimeseriesPanel }) {
         />
         <Tooltip
           labelFormatter={time => formatSiteTime(Number(time), timeZone, { withDate: true })}
-          formatter={(value: number | null) => formatStatValue(value ?? null)}
+          formatter={value => formatStatValue(typeof value === "number" ? value : null)}
           contentStyle={{ fontSize: 12 }}
         />
         {(panel.show_legend ?? true) && <Legend wrapperStyle={{ fontSize: 12 }} />}

@@ -21,6 +21,7 @@ user can fix them all at once; nothing is applied while there is one.
 import csv
 import io
 import re
+from collections.abc import Sequence
 from typing import Literal, cast, get_args
 
 from schemas.api_models.types import DataType, PointClass, Severity, register_size
@@ -188,7 +189,7 @@ def template_csv() -> str:
     return _write([])
 
 
-def points_to_csv(points: list[StoredPoint]) -> str:
+def points_to_csv(points: Sequence[StoredPoint]) -> str:
     """The device's active NATIVE points, by poll kind then address."""
     native = [p for p in points if p.category == "NATIVE" and p.deleted_at is None]
     native.sort(key=lambda p: (p.poll_kind or "", p.address, p.name))

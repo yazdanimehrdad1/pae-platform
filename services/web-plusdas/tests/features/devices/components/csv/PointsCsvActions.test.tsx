@@ -9,7 +9,7 @@ import * as download from '@/shared/lib/download';
 
 vi.mock('@/shared/hooks/useToast', () => ({ toast: vi.fn() }));
 const role = vi.hoisted(() => ({ current: 'engineer' }));
-vi.mock('@/shared/contexts/auth', () => ({
+vi.mock('@/shared/hooks/useAuth', () => ({
   useAuth: () => ({ user: { id: 'u1', name: 'Test', email: 't@example.com', role: role.current } }),
 }));
 

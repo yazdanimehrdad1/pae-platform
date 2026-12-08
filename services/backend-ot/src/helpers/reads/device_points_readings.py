@@ -376,7 +376,7 @@ async def _select_latest(
     the cost doesn't grow with the history stored. Joining every reading and keeping the first
     (DISTINCT ON) scanned the whole table, and the alarm job runs this every poll interval.
     """
-    point_conditions = []
+    point_conditions: list[ColumnElement[bool]] = []
     if point_ids:
         point_conditions.append(DevicePoint.id.in_(point_ids))
     if device_id is not None:

@@ -16,7 +16,7 @@ the DAS data-acquisition API (`pae-das-api`), or any downstream dashboard/analyt
   `uv add` / `uv add --dev` (dev tools live in the `[dependency-groups] dev` group, never shipped
   in the image). The Dockerfile installs from the lock with `uv sync --frozen --no-dev`.
 - Divergences from the global Python rules: types are checked with **mypy, not pyright**
-  (`make typecheck`, not yet blocking); formatting is **black + ruff** (line-length 100).
+  (`make typecheck`, blocking); formatting is **black + ruff** (line-length 100).
 - Imports are flat — modules import as `from config import ...`, `from db.connection import ...`,
   NOT a package. pytest gets `src` via `pythonpath` in pyproject, so plain `uv run pytest` works;
   other entry points (`scripts/*.py`, the dev-only `tools/*.py` (contract + Postman export, not in the

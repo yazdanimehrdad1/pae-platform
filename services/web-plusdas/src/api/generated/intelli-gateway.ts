@@ -1853,10 +1853,10 @@ export interface components {
         ReadinessResponse: {
             /**
              * Database
-             * @description Its own Postgres: not_configured when DATABASE_URL is unset (forecasts in memory).
+             * @description Whether its own Postgres answers.
              * @enum {string}
              */
-            database: "ok" | "unavailable" | "not_configured";
+            database: "ok" | "unavailable";
             /** Ok */
             ok: boolean;
         };

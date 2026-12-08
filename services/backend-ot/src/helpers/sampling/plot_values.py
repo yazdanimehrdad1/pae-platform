@@ -145,7 +145,8 @@ def sample_series_response(
 ) -> ResponseT:
     """A series endpoint's response with its `series` (one PointTimeseries or a list) sampled
     for a chart; the rest of the response is untouched. The profile registry guarantees the field."""
-    series = response.series
+    # ResponseT is any BaseModel to mypy; the registry guarantees series endpoints declare `series`.
+    series: PointTimeseries | list[PointTimeseries] = getattr(response, "series")  # noqa: B009
     if isinstance(series, list):
         sampled: PointTimeseries | list[PointTimeseries] = [
             sample_point_timeseries(entry, start, end, max_points, max_gap) for entry in series

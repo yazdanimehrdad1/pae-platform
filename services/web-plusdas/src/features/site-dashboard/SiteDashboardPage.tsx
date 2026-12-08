@@ -33,7 +33,7 @@ import { isVersionConflict, useSiteDashboards } from "./hooks/useSiteDashboards"
 import { usePanelTypes } from "./hooks/usePanelTypes";
 import { useSiteCatalog } from "./hooks/useSiteCatalog";
 import {
-  duplicatePanel, emptyDefinition, MAX_PANELS, newPanel, PANEL_TYPE_DESCRIPTIONS, PANEL_TYPE_LABELS, problemsByPanel,
+  duplicatePanel, emptyDefinition, MAX_PANELS, newPanel, PANEL_TYPE_DESCRIPTIONS, PANEL_TYPE_LABELS, panelsOf, problemsByPanel,
 } from "./lib/layout";
 import { rankChoices, rankedDashboards, rankingWith } from "./lib/ranking";
 import { RANGE_LABELS, REFRESH_LABELS } from "./lib/series";
@@ -102,22 +102,22 @@ export default function SiteDashboardPage() {
 
   const addPanel = (spec: PanelTypeSpec) => {
     if (!draft) return;
-    const panel = newPanel(spec, draft.definition.panels);
-    setPanels([...draft.definition.panels, panel]);
+    const panel = newPanel(spec, panelsOf(draft.definition));
+    setPanels([...panelsOf(draft.definition), panel]);
     setEditingPanel(panel);
   };
 
   const applyPanel = (panel: DashboardPanel) => {
     if (!draft) return;
-    setPanels(draft.definition.panels.map(candidate => (candidate.id === panel.id ? panel : candidate)));
+    setPanels(panelsOf(draft.definition).map(candidate => (candidate.id === panel.id ? panel : candidate)));
     setEditingPanel(null);
   };
 
   // Closing the editor of a panel just added (never applied with data) takes it away again.
   const closePanelEditor = () => {
     if (draft && editingPanel && "targets" in editingPanel && editingPanel.targets.length === 0) {
-      const stored = draft.definition.panels.find(panel => panel.id === editingPanel.id);
-      if (stored && "targets" in stored && stored.targets.length === 0) setPanels(draft.definition.panels.filter(panel => panel.id !== editingPanel.id));
+      const stored = panelsOf(draft.definition).find(panel => panel.id === editingPanel.id);
+      if (stored && "targets" in stored && stored.targets.length === 0) setPanels(panelsOf(draft.definition).filter(panel => panel.id !== editingPanel.id));
     }
     setEditingPanel(null);
   };
@@ -234,7 +234,7 @@ export default function SiteDashboardPage() {
                 <>
                   <DropdownMenu>
                     <DropdownMenuTrigger asChild>
-                      <Button variant="outline" className="gap-2" disabled={draft.definition.panels.length >= MAX_PANELS}>
+                      <Button variant="outline" className="gap-2" disabled={panelsOf(draft.definition).length >= MAX_PANELS}>
                         <Plus className="h-4 w-4" /> Add panel <ChevronDown className="h-3.5 w-3.5" />
                       </Button>
                     </DropdownMenuTrigger>
@@ -386,7 +386,7 @@ export default function SiteDashboardPage() {
                 </HideOnPhone>
               </CardContent>
             </Card>
-          ) : definition.panels.length === 0 ? (
+          ) : panelsOf(definition).length === 0 ? (
             <Card>
               <CardContent className="py-12 text-center text-sm text-muted-foreground">
                 {editing ? "Add a panel to start." : "This dashboard has no panels yet. Edit it to add some."}
@@ -394,14 +394,14 @@ export default function SiteDashboardPage() {
             </Card>
           ) : (
             <DashboardGrid
-              panels={definition.panels}
+              panels={panelsOf(definition)}
               problemsByPanel={problems}
               editing={editing}
               onPanelsChange={setPanels}
               onEditPanel={setEditingPanel}
-              onDuplicatePanel={panel => draft && draft.definition.panels.length < MAX_PANELS
-                && setPanels([...draft.definition.panels, duplicatePanel(panel, draft.definition.panels)])}
-              onDeletePanel={panel => draft && setPanels(draft.definition.panels.filter(candidate => candidate.id !== panel.id))}
+              onDuplicatePanel={panel => draft && panelsOf(draft.definition).length < MAX_PANELS
+                && setPanels([...panelsOf(draft.definition), duplicatePanel(panel, panelsOf(draft.definition))])}
+              onDeletePanel={panel => draft && setPanels(panelsOf(draft.definition).filter(candidate => candidate.id !== panel.id))}
             />
           )}
         </div>

@@ -9,7 +9,7 @@ import { AppSidebar } from '@/app/layout/AppSidebar';
 import { stubViewport } from '../../shared/hooks/viewportStub';
 
 const role = vi.hoisted(() => ({ current: 'engineer' }));
-vi.mock('@/shared/contexts/auth', () => ({
+vi.mock('@/shared/hooks/useAuth', () => ({
   useAuth: () => ({ user: { id: 'u1', name: 'Test', email: 't@example.com', role: role.current }, logout: () => {} }),
 }));
 

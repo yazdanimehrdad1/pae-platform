@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { FilePlus2, History, Pencil, Send, Trash2, Undo2 } from "lucide-react";
 import { knowledgeApi } from "@/api";
 import { getErrorMessage } from "@/api/client";
-import type { DeviceFacts, KnowledgeChange, KnowledgeDocument, KnowledgeState, PointGuide } from "@/api/types/knowledge";
+import type { DeviceFacts, KnowledgeChange, KnowledgeState, PointGuide } from "@/api/types/knowledge";
 import type { ProfilePoint, ProfileVersion } from "@/api/types/siteProfiles";
 import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter,
@@ -26,7 +26,7 @@ import { PointGuideDialog } from "./PointGuideDialog";
 import { SitePrompts } from "./SitePrompts";
 import {
   DOCUMENT_KIND_LABELS, ITEM_STATUS_LABELS, type ItemStatus, documentKey, factsKey, guideKey, isDraftConflict, itemStatus,
-  knowledgeQueryKey,
+  isStoredDocument, knowledgeQueryKey, type StoredDocument,
 } from "../../lib/knowledge";
 import { useKnowledge, useKnowledgeEdit } from "../../hooks/useKnowledge";
 
@@ -194,9 +194,9 @@ function PointGuides({ siteId, profile, state }: { siteId: number; profile: Prof
 }
 
 function Documents({ siteId, profile, state }: { siteId: number; profile: ProfileVersion; state: KnowledgeState }) {
-  const [editing, setEditing] = useState<KnowledgeDocument | "new" | null>(null);
+  const [editing, setEditing] = useState<StoredDocument | "new" | null>(null);
   const devices = new Map(profile.catalog.devices.map(device => [device.device_id, device.name]));
-  const documents = state.content.documents ?? [];
+  const documents = (state.content.documents ?? []).filter(isStoredDocument);
   return (
     <div className="space-y-3">
       <HideOnPhone note={EDIT_ON_LARGER_SCREEN}>
@@ -221,7 +221,7 @@ function Documents({ siteId, profile, state }: { siteId: number; profile: Profil
                   <TableCell className="font-medium">{document.title}</TableCell>
                   <TableCell>{DOCUMENT_KIND_LABELS[document.kind]}</TableCell>
                   <TableCell>{document.device_id != null ? devices.get(document.device_id) ?? `#${document.device_id}` : "Site"}</TableCell>
-                  <TableCell><StatusBadge status={itemStatus(documentKey(document.document_id ?? ""), true, state.changes)} /></TableCell>
+                  <TableCell><StatusBadge status={itemStatus(documentKey(document.document_id), true, state.changes)} /></TableCell>
                   <TableCell className="text-right">
                     <HideOnPhone>
                       <Button variant="ghost" size="sm" aria-label={`Edit ${document.title}`} onClick={() => setEditing(document)}><Pencil className="w-4 h-4" /></Button>

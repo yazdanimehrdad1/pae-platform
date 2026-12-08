@@ -2,6 +2,7 @@
 or find missing on the device, and the problems only the device's points reveal. Pure: no database."""
 
 from collections import defaultdict
+from collections.abc import Sequence
 
 from helpers.device_points.points_csv import (
     COMPARED_FIELDS,
@@ -82,7 +83,7 @@ def _overlap_problems(ranges: list[RegisterRange]) -> list[CsvProblem]:
 
 
 def plan_import(
-    points: list[CsvPoint], existing: list[StoredPoint], *, delete_missing: bool
+    points: list[CsvPoint], existing: Sequence[StoredPoint], *, delete_missing: bool
 ) -> ImportPlan:
     """What importing `points` onto a device with `existing` points would do.
 

@@ -7,7 +7,7 @@ still due at the time read), so two workers never generate the same occurrence.
 
 from datetime import datetime, timedelta
 
-from sqlalchemy import delete, or_, select, update
+from sqlalchemy import ColumnElement, delete, or_, select, update
 from sqlalchemy import func as sql_func
 
 from db.connection import get_async_session_factory
@@ -134,7 +134,7 @@ async def prune_schedule_runs(schedule_id: int, keep_last: int | None, keep_days
     the newest `keep_last`, and none requested more than `keep_days` ago. Returns how many it deleted."""
     if keep_last is None and keep_days is None:
         return 0
-    conditions = []
+    conditions: list[ColumnElement[bool]] = []
     if keep_last is not None:
         newest = (
             select(ReportRun.id)

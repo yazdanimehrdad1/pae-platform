@@ -71,7 +71,7 @@ def _window(source: StoredSource, start_time: datetime, end_time: datetime) -> l
     ]
 
 
-def _scaled(source: StoredSource) -> ColumnElement[float]:
+def _scaled(source: StoredSource) -> ColumnElement[float | None]:
     return DevicePointsReading.derived_value * cast(literal(source.scale), Float)
 
 

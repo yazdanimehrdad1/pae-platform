@@ -10,10 +10,10 @@ import type { Site } from '@/api/types/sites';
 import LiveData from '@/features/live-data/LiveDataPage';
 
 // Not under test: the notes sidebar (kept collapsed) and the signed-in user the Modbus Debug tab reads.
-vi.mock('@/shared/contexts/NotesSidebarContext', () => ({
+vi.mock('@/shared/hooks/useNotesSidebar', () => ({
   useNotesSidebar: () => ({ isNotesCollapsed: true, setIsNotesCollapsed: () => {} }),
 }));
-vi.mock('@/shared/contexts/auth', () => ({
+vi.mock('@/shared/hooks/useAuth', () => ({
   useAuth: () => ({ user: { id: 'u1', name: 'Test', email: 'test@example.com', role: 'admin' } }),
 }));
 

@@ -51,7 +51,7 @@ help:
 	@echo "  install          uv sync (creates .venv from uv.lock, incl. dev group)"
 	@echo "  lint / lint-fix  ruff check src tests (CI-enforced) / auto-fix"
 	@echo "  format           black + ruff --fix on src/"
-	@echo "  typecheck        mypy src (not yet blocking)"
+	@echo "  typecheck        mypy src (blocking)"
 	@echo "  test             unit tests (fast, no Docker). TEST_PATH=... to narrow"
 	@echo "  test-integration integration tests on a throwaway postgres+redis stack (Docker)"
 	@echo "  test-all         test + test-integration"
@@ -88,9 +88,9 @@ format:
 	$(UV_RUN) black src
 	$(UV_RUN) ruff check --fix src
 
-# Not yet blocking: the codebase is not fully typed. Drop the `||` once `mypy src` is clean.
+# Blocking: mypy src must stay clean (config in pyproject [tool.mypy]).
 typecheck:
-	$(UV_RUN) mypy src || echo "typecheck: mypy reported issues (not yet blocking)"
+	$(UV_RUN) mypy src
 
 test:
 	$(UNIT_ENV) $(UV_RUN) pytest $(or $(TEST_PATH),tests/unit) -v --color=yes -rfE

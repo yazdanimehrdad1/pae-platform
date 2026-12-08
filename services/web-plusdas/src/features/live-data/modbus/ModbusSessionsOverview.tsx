@@ -1,7 +1,7 @@
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { getDisplayStatus } from "./ModbusSessionCard";
+import { getDisplayStatus } from "../lib/displayStatus";
 import { VIEW_MODE_LABELS } from "../lib/viewMode";
 import type { ModbusSessionState } from "../types";
 

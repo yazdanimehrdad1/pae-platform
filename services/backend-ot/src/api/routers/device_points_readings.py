@@ -1,6 +1,7 @@
 """Device point readings endpoints — query timeseries by device_point_id."""
 
 from datetime import datetime
+from typing import cast
 from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, HTTPException, Query, Response, status
@@ -149,7 +150,8 @@ async def get_timeseries_readings(
             readings[key] = series
         # Unvalidated: the reading is already typed, and a window holds tens of thousands of them.
         readings[key].timeseries.append(TimeseriesPoint.model_construct(
-            time=in_display_tz(reading.timestamp, display_tz),
+            # A stored reading always has a timestamp (only the latest-value query leaves it None).
+            time=cast(datetime, in_display_tz(reading.timestamp, display_tz)),
             value=reading.derived_value,
             translated_value=translate_reading(
                 reading.derived_value,

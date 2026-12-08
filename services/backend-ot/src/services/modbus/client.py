@@ -141,7 +141,7 @@ class ModbusClient:
                 result = client.read_coils(address=address, count=count, device_id=server_id)
                 if result.isError():
                     raise ModbusException(str(result))
-                return result.bits
+                return list[int | bool](result.bits)
 
     async def read_registers_async(
         self,

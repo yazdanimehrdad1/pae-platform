@@ -37,9 +37,9 @@ async def _check(site: ReportSiteContext, fields: ScheduleFields, now: datetime)
         raise ValidationError(f"Report template {fields.template_id} is not on this site") from error
     if fields.window_override is not None:
         start, end = resolve_window(fields.window_override, now, resolve_timezone(site.site.timezone))
-        error = window_length_error(start, end)
-        if error:
-            raise ValidationError(error)
+        length_error = window_length_error(start, end)
+        if length_error:
+            raise ValidationError(length_error)
 
 
 async def list_schedules(site_id: int, data_source: ReportDataSource) -> list[ReportScheduleResponse]:

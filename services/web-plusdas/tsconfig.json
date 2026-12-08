@@ -12,11 +12,9 @@
       "@contracts/powerflow": ["./src/api/generated/powerflow.ts"],
       "@contracts/intelli-gateway": ["./src/api/generated/intelli-gateway.ts"]
     },
-    "noImplicitAny": false,
     "noUnusedParameters": false,
     "skipLibCheck": true,
     "allowJs": true,
-    "noUnusedLocals": false,
-    "strictNullChecks": false
+    "noUnusedLocals": false
   }
 }

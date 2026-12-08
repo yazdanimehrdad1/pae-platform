@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Separator } from "@/components/ui/separator";
+import { devicePointGroups } from "@/api/devices";
 import type { DeviceRecord } from "@/api/types/devices";
 import type { SiteSld, SldDeviceLink, SldNodeType } from "@/api/types/sld";
 import {
@@ -134,7 +135,8 @@ function DeviceLinkFields({
   const roles = rolesForType(type);
   if (roles.length === 0) return null;
   const device = devices.find((candidate) => candidate.device_id === link?.device_id);
-  const points = device ? [...device.points.native, ...device.points.virtual, ...device.points.standardized] : [];
+  const pointGroups = device ? devicePointGroups(device) : null;
+  const points = pointGroups ? [...pointGroups.native, ...pointGroups.virtual, ...pointGroups.standardized] : [];
   const roleLabel = (role: string) =>
     INFO_ROWS[type]?.find((row) => row.kind === "value" && row.role === role)?.label ?? role;
 

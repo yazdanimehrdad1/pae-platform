@@ -140,7 +140,7 @@ export default function SiteDevices() {
 
   const { data, isLoading, isError } = useQuery({
     queryKey: ['site-devices', selectedSite?.id],
-    queryFn: () => devicesApi.getBySite(selectedSite.id),
+    queryFn: () => devicesApi.getBySite(selectedSite!.id),
     enabled: !!selectedSite,
   });
 

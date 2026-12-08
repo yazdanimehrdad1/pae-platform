@@ -128,7 +128,7 @@ export default function DeviceDetails() {
         />
       </div>
 
-      {hasDeviceIds && (
+      {hasDeviceIds && siteId && (
         <VirtualPointDialog
           open={virtualDialog.open}
           onOpenChange={(open) => setVirtualDialog(previous => ({ ...previous, open }))}
@@ -138,7 +138,7 @@ export default function DeviceDetails() {
         />
       )}
 
-      {hasDeviceIds && (
+      {hasDeviceIds && siteId && (
         <PointLinkDialog
           open={linkDialog.open}
           onOpenChange={(open) => setLinkDialog(previous => ({ ...previous, open }))}

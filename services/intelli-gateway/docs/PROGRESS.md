@@ -116,8 +116,8 @@ tools, and gives a hint about the likely issue and the checks to make.
 
 ### 5. Deployment readiness (2026-10-24; root `deploy/PLAN.md`, Stage 1)
 - `GET /api/readyz`: 200 with `database` `ok`, 503 with `unavailable` when its Postgres doesn't
-  answer (`not_configured` is still in the response schema but no longer returned: `DATABASE_URL`
-  is required since item 8) (`services/postgres/database.py::database_is_reachable`).
+  answer (`not_configured` left the response schema in API 0.7.0: `DATABASE_URL` is required
+  since item 8) (`services/postgres/database.py::database_is_reachable`).
   The production deploy waits on it. Contract change, additive.
 - Postgres pinned to `postgres:16.15-alpine` (dev and tests), the same image as prod.
 - `DevicePointResponse` gained `source_point_id`, catching up with backend-ot's contract.

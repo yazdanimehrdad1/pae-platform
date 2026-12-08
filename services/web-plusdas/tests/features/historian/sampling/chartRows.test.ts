@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { BackendPointReadings } from '@/api/types/historian';
-import { buildChartRows, buildLineSeries } from '@/features/historian/sampling/chartRows';
+import { buildChartRows, buildLineSeries, type SeriesByKey } from '@/features/historian/sampling/chartRows';
 
 const readings = (series: Record<string, Array<[string, number | null]>>) => (({
   readings: Object.fromEntries(Object.entries(series).map(([pointId, samples]) => [
@@ -23,7 +23,7 @@ describe('a seconds-level point next to a 15-minute forecast', () => {
         { time: '2026-10-21T12:15:00Z', value: 1000 },
       ],
     };
-    const maps = [{ '7': point }, { 'fc:site:pv_ac_kw': forecast }];
+    const maps: SeriesByKey[] = [{ '7': point }, { 'fc:site:pv_ac_kw': forecast }];
     const lines = buildLineSeries(maps, ['7', 'fc:site:pv_ac_kw']);
     expect(lines['7']).toHaveLength(900); // every second kept
     expect(lines['fc:site:pv_ac_kw']).toHaveLength(2);

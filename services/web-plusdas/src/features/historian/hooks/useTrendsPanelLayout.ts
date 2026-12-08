@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { useNotesSidebar } from "@/shared/contexts/NotesSidebarContext";
+import { useNotesSidebar } from "@/shared/hooks/useNotesSidebar";
 import { useBreakpoint } from "@/shared/hooks/useBreakpoint";
 
 /** Where the Trends panel is: a column beside the charts on laptops (it gives way to the Notes

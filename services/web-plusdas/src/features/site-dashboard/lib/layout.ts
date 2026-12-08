@@ -11,6 +11,10 @@ export const GRID_COLUMNS = 24;
 export const ROW_HEIGHT = 30;
 export const MAX_PANELS = 50;
 
+/** A definition's panels; backend-ot always sends the list (the contract marks it optional because it
+ * has a default). */
+export const panelsOf = (definition: DashboardDefinition): DashboardPanel[] => definition.panels ?? [];
+
 export const PANEL_TYPE_LABELS: Record<DashboardPanelType, string> = {
   timeseries: 'Time series',
   stat: 'Stat',
@@ -94,7 +98,7 @@ const RANGE_PAIRS: [string, string][] = [['y_min', 'y_max'], ['min', 'max'], ['c
 /** The defaults of a type's numeric options, as backend-ot's panel model has them. */
 function numberDefaults(spec: PanelTypeSpec): Record<string, number> {
   return Object.fromEntries(
-    Object.entries(spec.numbers ?? {}).filter(([, number]) => number.default != null).map(([field, number]) => [field, number.default]),
+    Object.entries(spec.numbers ?? {}).flatMap(([field, number]) => (number.default != null ? [[field, number.default] as const] : [])),
   );
 }
 

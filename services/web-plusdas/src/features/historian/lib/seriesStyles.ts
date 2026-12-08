@@ -122,7 +122,8 @@ export function resolveSeriesStyles(
     const override = overrides[key] ?? {};
     const defaultDash: LineDash = isForecastSelection(key) ? "dashed" : "solid";
     return [key, {
-      color: override.color ?? autoColorOf.get(key),
+      // A key without a picked colour is an auto key, so it has an auto colour.
+      color: override.color ?? autoColorOf.get(key)!,
       dash: override.dash ?? defaultDash,
       width: override.width ?? DEFAULT_LINE_WIDTH,
     }];

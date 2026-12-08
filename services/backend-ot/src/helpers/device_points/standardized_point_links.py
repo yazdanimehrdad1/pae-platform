@@ -31,7 +31,7 @@ def apply_point_link(point: DevicePoint, source: DevicePoint, request: Standardi
 
 
 async def _get_point(session, site_id: int, device_id: int, point_id: int) -> DevicePoint:
-    point = (await session.execute(
+    point: DevicePoint | None = (await session.execute(
         select(DevicePoint).where(
             DevicePoint.id == point_id,
             DevicePoint.site_id == site_id,

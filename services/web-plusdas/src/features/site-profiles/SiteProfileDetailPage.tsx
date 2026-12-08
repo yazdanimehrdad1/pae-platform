@@ -6,7 +6,7 @@ import { getErrorMessage } from "@/api/client";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { TimeZoneToggle } from "@/shared/components/TimeZoneToggle";
-import { useAuth } from "@/shared/contexts/auth";
+import { useAuth } from "@/shared/hooks/useAuth";
 import { useDisplayTimeZone } from "@/shared/hooks/useDisplayTimeZone";
 import { ApprovedProfilePanel } from "./components/ApprovedProfilePanel";
 import { PendingChangesPanel } from "./components/PendingChangesPanel";

@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { Pencil, Plus, Trash2 } from "lucide-react";
 import { knowledgeApi } from "@/api";
-import type { KnowledgeState, SitePrompt } from "@/api/types/knowledge";
+import type { KnowledgeState } from "@/api/types/knowledge";
 import type { ProfileVersion } from "@/api/types/siteProfiles";
 import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter,
@@ -13,7 +13,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { EDIT_ON_LARGER_SCREEN, HideOnPhone } from "@/shared/components/HideOnPhone";
-import { ITEM_STATUS_LABELS, itemStatus, promptKey } from "../../lib/knowledge";
+import { ITEM_STATUS_LABELS, isStoredPrompt, itemStatus, promptKey, type StoredPrompt } from "../../lib/knowledge";
 import { LinkBadges, PromptLinksEditor } from "./PromptLinks";
 import { linkOptions, linkValues, valuesToLinks } from "../../lib/knowledgeLinks";
 import { useKnowledgeEdit } from "../../hooks/useKnowledge";
@@ -27,7 +27,7 @@ const MAX_TEXT = 20_000;
 type Options = ReturnType<typeof linkOptions>;
 
 export function SitePrompts({ siteId, profile, state }: { siteId: number; profile: ProfileVersion; state: KnowledgeState }) {
-  const prompts = state.content.site_prompts ?? [];
+  const prompts = (state.content.site_prompts ?? []).filter(isStoredPrompt);
   const options = useMemo(() => linkOptions(profile, state), [profile, state]);
   const [editingId, setEditingId] = useState<string | null>(null);
 
@@ -68,7 +68,7 @@ function PromptView({ siteId, state, options, prompt, step, onEdit }: {
   siteId: number;
   state: KnowledgeState;
   options: Options;
-  prompt: SitePrompt;
+  prompt: StoredPrompt;
   step: number;
   onEdit: () => void;
 }) {
@@ -125,7 +125,7 @@ function PromptForm({ siteId, state, options, prompt, step, onDone }: {
   siteId: number;
   state: KnowledgeState;
   options: Options;
-  prompt?: SitePrompt;
+  prompt?: StoredPrompt;
   step: number;
   onDone?: () => void;
 }) {

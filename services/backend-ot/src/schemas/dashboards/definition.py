@@ -17,7 +17,7 @@ from helpers.common.date_time import TimeRange
 from helpers.common.read_limits import MAX_READINGS_PER_POINT
 from schemas.api_models.alarms import AlarmSeverity
 
-DASHBOARD_SCHEMA_VERSION = 1
+DASHBOARD_SCHEMA_VERSION: Literal[1] = 1
 
 GRID_COLUMNS = 24
 MAX_GRID_ROWS = 500

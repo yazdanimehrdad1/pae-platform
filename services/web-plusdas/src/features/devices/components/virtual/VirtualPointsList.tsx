@@ -10,14 +10,14 @@ import { describeDraft, draftFromPoint } from "../../lib/virtualDefinition";
 
 /** A device's active virtual points, each with a plain-text summary of its definition. */
 export function VirtualPointsList({ siteId, points, onEdit, onDelete }: {
-  siteId: string;
+  siteId: string | undefined;
   points: DevicePoint[];
   onEdit: (point: DevicePoint) => void;
   onDelete: (point: DevicePoint) => void;
 }) {
   const { data: siteDevices = [] } = useQuery({
     queryKey: ["site-devices-with-points", siteId],
-    queryFn: () => devicesApi.getBySiteWithPoints(siteId),
+    queryFn: () => devicesApi.getBySiteWithPoints(siteId!),
     enabled: points.length > 0 && !!siteId,
   });
   const pointsById = useMemo(

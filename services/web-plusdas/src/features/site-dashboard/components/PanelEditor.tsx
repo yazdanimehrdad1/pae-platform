@@ -68,7 +68,7 @@ export function PanelEditor({ siteName, panel, onApply, onClose }: PanelEditorPr
                   onChange={event => setDraft({ ...draft, title: event.target.value })} />
               </div>
               {!spec && <p className="text-sm text-muted-foreground">Loading the panel's options…</p>}
-              {spec?.targets && <TargetsSection siteName={siteName} panel={draft} spec={spec} onChange={setDraft} />}
+              {spec?.targets && <TargetsSection siteName={siteName} panel={draft} targetsSpec={spec.targets} onChange={setDraft} />}
               {spec && <OptionsSection panel={draft} spec={spec} onChange={setDraft} />}
             </div>
             <SheetFooter className="flex-row justify-end gap-2 border-t p-4">
@@ -88,13 +88,13 @@ function normalizePanel(panel: DashboardPanel): DashboardPanel {
   return panel;
 }
 
-function TargetsSection({ siteName, panel, spec, onChange }: {
-  siteName: string; panel: DashboardPanel; spec: PanelTypeSpec; onChange: (panel: DashboardPanel) => void;
+function TargetsSection({ siteName, panel, targetsSpec, onChange }: {
+  siteName: string; panel: DashboardPanel; targetsSpec: NonNullable<PanelTypeSpec["targets"]>; onChange: (panel: DashboardPanel) => void;
 }) {
   const { siteId, devices, formerDevices } = useDashboardView();
   const targets = panelTargets(panel);
-  const rule = spec.targets.accepts;
-  const limit = spec.targets.max_items;
+  const rule = targetsSpec.accepts;
+  const limit = targetsSpec.max_items;
   const withColors = TARGET_COLORS[panel.type];
 
   const setTargets = (next: DashboardTarget[]) => {

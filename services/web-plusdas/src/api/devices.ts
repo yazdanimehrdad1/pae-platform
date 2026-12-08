@@ -27,9 +27,20 @@ import { client, request } from './client';
 const byPointName = (left: DevicePoint, right: DevicePoint) =>
   left.name.localeCompare(right.name, undefined, { numeric: true, sensitivity: 'base' });
 
+/** A device's points by category. backend-ot always sends every list; the contract marks them
+ * optional only because they have defaults. */
+export function devicePointGroups(device: DeviceRecord): Record<PointGroup, DevicePoint[]> {
+  return {
+    standardized: device.points?.standardized ?? [],
+    virtual: device.points?.virtual ?? [],
+    native: device.points?.native ?? [],
+  };
+}
+
 function toPointsEntry(device: DeviceRecord): DevicePointsEntry {
+  const pointGroups = devicePointGroups(device);
   const groups = Object.fromEntries(
-    POINT_GROUP_ORDER.map(group => [group, [...device.points[group]].sort(byPointName)]),
+    POINT_GROUP_ORDER.map(group => [group, [...pointGroups[group]].sort(byPointName)]),
   ) as Record<PointGroup, DevicePoint[]>;
   return {
     deviceId: device.device_id,
@@ -41,11 +52,8 @@ function toPointsEntry(device: DeviceRecord): DevicePointsEntry {
 }
 
 function toDevice(device: DeviceRecord): Device {
-  const points = [
-    ...device.points.standardized,
-    ...device.points.native,
-    ...device.points.virtual,
-  ].map(point => point.name);
+  const { standardized, native, virtual } = devicePointGroups(device);
+  const points = [...standardized, ...native, ...virtual].map(point => point.name);
   return {
     id: String(device.device_id),
     name: device.name,
@@ -54,13 +62,13 @@ function toDevice(device: DeviceRecord): Device {
     location: device.host,
     lastUpdate: device.updated_at,
     points,
-    make: device.vendor,
-    model: device.model,
+    make: device.vendor ?? '',
+    model: device.model ?? '',
     serialNumber: String(device.device_id),
     commStatus: device.poll_enabled ? 'connected' : 'timeout',
     firmware: '',
     protocol: device.protocol,
-    description: device.description,
+    description: device.description ?? undefined,
     modbusConfig: device.protocol.toLowerCase() === 'modbus' ? {
       port: device.port,
       serverAddress: device.server_address,
@@ -69,9 +77,9 @@ function toDevice(device: DeviceRecord): Device {
       addressMode: device.modbus_address_mode,
       scanRangesLocked: device.scan_ranges_locked,
       scanRanges: device.scan_ranges ? {
-        holding: device.scan_ranges.holding.map(r => ({ startIndex: r.start_index, count: r.count })),
-        input: device.scan_ranges.input.map(r => ({ startIndex: r.start_index, count: r.count })),
-        coils: device.scan_ranges.coils.map(r => ({ startIndex: r.start_index, count: r.count })),
+        holding: (device.scan_ranges.holding ?? []).map(r => ({ startIndex: r.start_index, count: r.count })),
+        input: (device.scan_ranges.input ?? []).map(r => ({ startIndex: r.start_index, count: r.count })),
+        coils: (device.scan_ranges.coils ?? []).map(r => ({ startIndex: r.start_index, count: r.count })),
       } : null,
     } : undefined,
   };

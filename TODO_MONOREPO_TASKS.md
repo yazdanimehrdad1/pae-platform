@@ -5,12 +5,6 @@ backlog. Remove an item when it's done; the commit that closes it records the de
 
 ## Known debt (doesn't block feature work)
 
-- **backend-ot's mypy reports 207 errors.** `make typecheck` is non-blocking by design
-  (`mypy src || echo ...`). Fix them as part of hardening (below), then make it blocking.
-- **web-plusdas still has loose TypeScript settings** (`strict: false`, `noImplicitAny: false`
-  in `tsconfig.json` / `tsconfig.app.json`) **and 13 lint warnings** (`react-refresh/only-export-components`,
-  two `react-hooks/exhaustive-deps` in `HistorianPage.tsx`). Turn on `strict` and fix what it
-  finds, then clear the warnings.
 - **Health and the SLD page still run on mock or partial data** in web-plusdas (login and Notes
   are real now, in intelli-gateway).
   `services/web-plusdas/docs/backend-gaps.md` lists what backend-ot needs to add for each. It's
@@ -43,7 +37,7 @@ Assistant tabs say "coming soon". The backend work comes first, then the app:
 ## Hardening
 
 - **backend-ot:** move to a `src/pae_backend_ot/` package (removing the flat top-level module
-  names), make mypy blocking or switch to pyright, and move black → `ruff format`.
+  names), and move black → `ruff format`.
 - **mock-modbus:** add a type checker (`make typecheck` is a placeholder today).
 - **web-plusdas:** run nginx as non-root (e.g. `nginxinc/nginx-unprivileged` listening on 8080).
 

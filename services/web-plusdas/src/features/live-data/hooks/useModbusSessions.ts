@@ -137,7 +137,8 @@ export function useModbusSessions() {
           sessionId = newSessionId;
           abortControllersRef.current.set(newSessionId, controller);
           const startedAt = new Date().toISOString();
-          cacheRef.current = { ...cacheRef.current, [newSessionId]: { slot, registerConfigs: request.register_configs, startedAt, viewMode } };
+          const registerConfigs = request.register_configs ?? {};
+          cacheRef.current = { ...cacheRef.current, [newSessionId]: { slot, registerConfigs, startedAt, viewMode } };
           persistCache();
           setSessions(prev => [...prev, {
             sessionId: newSessionId,
@@ -157,7 +158,7 @@ export function useModbusSessions() {
             pollCount: 0,
             lastTimestamp: null,
             registers: {},
-            registerConfigs: request.register_configs,
+            registerConfigs,
             error: null,
             startedAt,
           }]);

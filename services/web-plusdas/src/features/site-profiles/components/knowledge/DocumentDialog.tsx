@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { knowledgeApi } from "@/api";
-import type { KnowledgeDocument, KnowledgeKind } from "@/api/types/knowledge";
+import type { KnowledgeKind } from "@/api/types/knowledge";
 import type { ProfileDevice } from "@/api/types/siteProfiles";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -8,7 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
-import { DOCUMENT_KINDS, DOCUMENT_KIND_LABELS } from "../../lib/knowledge";
+import { DOCUMENT_KINDS, DOCUMENT_KIND_LABELS, type StoredDocument } from "../../lib/knowledge";
 import { useKnowledgeEdit } from "../../hooks/useKnowledge";
 
 // A manual, IM script, procedure or experience note: pasted text, optionally about one device.
@@ -19,7 +19,7 @@ const MAX_BODY = 50_000;
 
 export function DocumentDialog({ siteId, document, devices, draftRevision, onClose }: {
   siteId: number;
-  document?: KnowledgeDocument;
+  document?: StoredDocument;
   devices: ProfileDevice[];
   draftRevision: number;
   onClose: () => void;

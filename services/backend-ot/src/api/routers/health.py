@@ -80,7 +80,8 @@ async def _probe(host: str, port: int, timeout: float) -> ReachabilityProbe:
     def _connect() -> bool:
         client = ModbusTcpClient(host=host, port=port, timeout=timeout)
         try:
-            return client.connect()
+            connected: bool = client.connect()  # pymodbus leaves connect() untyped
+            return connected
         finally:
             client.close()
 

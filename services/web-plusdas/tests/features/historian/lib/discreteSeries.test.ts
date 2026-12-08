@@ -33,7 +33,7 @@ describe('describeDiscreteSeries', () => {
 
 describe('describeDiscreteSeries for function series', () => {
   const functionSeries = (dataType: string, enumMap?: Record<string, string>) => new Map([
-    ['fn:site-mode', { id: 0, name: 'mode', data_type: dataType, enum_map: enumMap, timeseries: [] } as PointTimeseries],
+    ['fn:site-mode', { id: 0, name: 'mode', data_type: dataType, enum_map: enumMap, count: 0, timeseries: [] } as PointTimeseries],
   ]);
 
   it('reads the enum states from the returned series, not the point catalog', () => {

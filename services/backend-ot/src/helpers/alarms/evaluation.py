@@ -59,7 +59,7 @@ async def evaluate_site_alarms(site_id: int, now: datetime) -> list[AlarmTransit
         return []
     devices = await devices_db.get_all_devices(site_id)
     context = AlarmContext(site=site, devices=devices, now=now)
-    profile = SITE_PROFILES_BY_KEY.get(site.profile)
+    profile = SITE_PROFILES_BY_KEY.get(site.profile) if site.profile is not None else None
 
     session_factory = get_async_session_factory()
     async with session_factory() as session:
@@ -126,7 +126,9 @@ async def _observe(
     """The observation for one alarm, the delay before it may raise, and the delay before it may clear."""
     none = timedelta(0)
     if alarm.source == "PROFILE":
-        declared = profile.find_alarm(alarm.profile_alarm_key) if profile else None
+        declared = (
+            profile.find_alarm(alarm.profile_alarm_key) if profile and alarm.profile_alarm_key is not None else None
+        )
         if declared is None:
             return None, none, none
         check = await declared.evaluate(context)
@@ -144,11 +146,9 @@ async def _observe(
     rule = alarm.rule
     match rule:
         case ThresholdAlarm():
-            observation = observe_threshold(rule, values, device_of)
-            return observation, timedelta(seconds=rule.delay_sec), timedelta(seconds=rule.clear_delay_sec)
+            return observe_threshold(rule, values, device_of), timedelta(seconds=rule.delay_sec), timedelta(seconds=rule.clear_delay_sec)
         case ConditionAlarm():
-            observation = observe_condition(rule, values, device_of)
-            return observation, timedelta(seconds=rule.delay_sec), timedelta(seconds=rule.clear_delay_sec)
+            return observe_condition(rule, values, device_of), timedelta(seconds=rule.delay_sec), timedelta(seconds=rule.clear_delay_sec)
         case CommsStaleAlarm():
             return observe_comms_stale(rule, last_success.get(rule.device_id), now), none, none
         case _:

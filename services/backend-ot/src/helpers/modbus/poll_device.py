@@ -7,6 +7,7 @@ answer (or time out), and the devices of a site are read in parallel.
 
 import asyncio
 from datetime import UTC, datetime
+from typing import TypeVar, cast
 
 from config import settings
 from constants import MODBUS_MAX_REGISTERS_PER_READ
@@ -18,7 +19,7 @@ from helpers.sites import get_complete_site_data_with_points
 from logger import get_logger
 from schemas.api_models import (
     DeviceListItem,
-    DeviceWithPoints,
+    DeviceScanRanges,
     ModbusRegisterValues,
     PollingConfig,
     PollResult,
@@ -30,10 +31,12 @@ logger = get_logger(__name__)
 
 modbus_client = ModbusClient()
 
+DeviceT = TypeVar("DeviceT", bound=DeviceListItem)
+
 
 async def get_enabled_devices_to_poll(
-    site_devices: list[DeviceListItem], site_name: str = ""
-) -> list[DeviceListItem]:
+    site_devices: list[DeviceT], site_name: str = ""
+) -> list[DeviceT]:
     """Return the devices of a site that have polling enabled."""
     devices_to_poll = []
     for device in site_devices:
@@ -133,7 +136,7 @@ async def poll_modbus_registers_per_site(site_id: int) -> None:
 
         enabled_devices_to_poll = await get_enabled_devices_to_poll(devices_list, site_name)
 
-        results: list[PollResult] = await asyncio.gather(
+        results: list[PollResult | BaseException] = await asyncio.gather(
             *[poll_single_device_modbus(site_name, device) for device in enabled_devices_to_poll],
             return_exceptions=True
         )
@@ -145,14 +148,13 @@ async def poll_modbus_registers_per_site(site_id: int) -> None:
                 logger.error(f"Unexpected error polling device '{device_name}': {result}", exc_info=True)
                 processed_results.append(PollResult(device_name=device_name, error=str(result)))
             else:
-                processed_results.append(result)
+                # A PollResult (a cancelled poll's BaseException would fail on .success below).
+                processed_results.append(cast(PollResult, result))
 
-        results = processed_results
-
-        successful_devices = sum(1 for r in results if r.success)
-        failed_devices = len(results) - successful_devices
-        total_db_successful = sum(r.db_successful for r in results)
-        total_db_failed = sum(r.db_failed for r in results)
+        successful_devices = sum(1 for r in processed_results if r.success)
+        failed_devices = len(processed_results) - successful_devices
+        total_db_successful = sum(r.db_successful for r in processed_results)
+        total_db_failed = sum(r.db_failed for r in processed_results)
 
         logger.info(
             f"Modbus polling job completed: "
@@ -160,18 +162,18 @@ async def poll_modbus_registers_per_site(site_id: int) -> None:
             f"Database: {total_db_successful} successful, {total_db_failed} failed"
         )
 
-        for result in results:
-            if not result.success:
+        for poll_result in processed_results:
+            if not poll_result.success:
                 logger.warning(
-                    f"Device '{result.device_name}' polling failed: "
-                    f"{result.error or 'Unknown error'}"
+                    f"Device '{poll_result.device_name}' polling failed: "
+                    f"{poll_result.error or 'Unknown error'}"
                 )
 
     except Exception as e:
         logger.error(f"Error in Modbus polling job: {e}", exc_info=True)
 
 
-async def poll_single_device_modbus(site_name: str, device: DeviceWithPoints) -> PollResult:
+async def poll_single_device_modbus(site_name: str, device: DeviceListItem) -> PollResult:
     """
     Poll a single device using its scan_ranges.
     If scan_ranges is None the device is skipped (no ranges configured yet).
@@ -181,7 +183,8 @@ async def poll_single_device_modbus(site_name: str, device: DeviceWithPoints) ->
     device_name = device.name
     result = PollResult(device_name=device_name)
 
-    if device.scan_ranges is None:
+    scan_ranges = device.scan_ranges
+    if scan_ranges is None:
         result.error = "No scan_ranges configured — set them via POST /device or PUT /scan-ranges"
         logger.warning(
             "site_name='%s', device_name='%s': no scan_ranges configured, skipping poll",
@@ -217,7 +220,7 @@ async def poll_single_device_modbus(site_name: str, device: DeviceWithPoints) ->
         timestamp_dt = datetime.now(UTC)
 
         scan_poll_result: DevicePollResult = await _poll_device_scan_ranges(
-            device, site_name
+            device, scan_ranges, site_name
         )
         if scan_poll_result.failed_ranges:
             logger.warning(
@@ -288,6 +291,7 @@ async def poll_single_device_modbus(site_name: str, device: DeviceWithPoints) ->
 
 async def _poll_device_scan_ranges(
     device: DeviceListItem,
+    scan_ranges: DeviceScanRanges,
     site_name: str,
 ) -> DevicePollResult:
     """
@@ -299,9 +303,9 @@ async def _poll_device_scan_ranges(
     addr_offset = -1 if device.modbus_address_mode == "one_based" else 0
 
     for poll_kind, range_list in [
-        ("holding", device.scan_ranges.holding),
-        ("input", device.scan_ranges.input),
-        ("coils", device.scan_ranges.coils),
+        ("holding", scan_ranges.holding),
+        ("input", scan_ranges.input),
+        ("coils", scan_ranges.coils),
     ]:
         for range_block in range_list:
             request_address = range_block.start_index + addr_offset

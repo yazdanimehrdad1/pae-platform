@@ -60,7 +60,7 @@ def _number_type(annotation: object) -> type | None:
         return _number_type(members[0]) if len(members) == 1 else None
     if annotation is bool or get_origin(annotation) is Literal:
         return None
-    return annotation if annotation in (int, float) else None  # type: ignore[return-value]
+    return annotation if annotation in (int, float) else None
 
 
 def _number_spec(field: FieldInfo, number_type: type) -> PanelNumberSpec:
