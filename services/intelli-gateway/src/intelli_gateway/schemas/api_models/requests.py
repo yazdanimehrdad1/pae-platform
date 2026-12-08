@@ -4,6 +4,7 @@ from typing import Literal
 
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field
 
+from intelli_gateway.auth.passwords import MIN_PASSWORD_LENGTH
 from intelli_gateway.schemas.tools import JSONValue
 
 
@@ -79,7 +80,7 @@ class UserCreateRequest(BaseModel):
     )
     display_name: str = Field(min_length=1, max_length=200)
     role: Literal["engineer", "admin", "monitor"]
-    password: str = Field(min_length=10, max_length=1024)
+    password: str = Field(min_length=MIN_PASSWORD_LENGTH, max_length=1024)
 
 
 class UserUpdateRequest(BaseModel):
@@ -95,11 +96,11 @@ class UserUpdateRequest(BaseModel):
 class PasswordResetRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    password: str = Field(min_length=10, max_length=1024)
+    password: str = Field(min_length=MIN_PASSWORD_LENGTH, max_length=1024)
 
 
 class PasswordChangeRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     current_password: str = Field(min_length=1, max_length=1024)
-    new_password: str = Field(min_length=10, max_length=1024)
+    new_password: str = Field(min_length=MIN_PASSWORD_LENGTH, max_length=1024)

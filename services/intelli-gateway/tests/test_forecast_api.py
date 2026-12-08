@@ -7,14 +7,14 @@ role; nothing stored is 404; a missing or reversed window is 422; the removed ro
 """
 
 import httpx
+from doubles.fakes import ScriptedLLMClient, make_settings
 from doubles.forecast import (
     FakePvPowerSource,
     FakeSiteConfigSource,
     FakeWeatherProvider,
 )
+from doubles.forecast_fakes import SITE, fixed_now
 from doubles.services import build_test_services
-from fakes import ScriptedLLMClient, make_settings
-from forecast_fakes import SITE, fixed_now
 
 from intelli_gateway.app import create_app
 from intelli_gateway.interfaces.pv_forecast_source import PvForecastSource

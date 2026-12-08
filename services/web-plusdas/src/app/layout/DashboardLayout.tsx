@@ -1,6 +1,6 @@
 import { ReactNode, useEffect, useState } from "react";
 import { Navigate, useLocation } from "react-router-dom";
-import { useAuth } from "@/shared/contexts/auth";
+import { useAuth } from "@/shared/hooks/useAuth";
 import { AppSidebar } from "./AppSidebar";
 import { MobileTopBar } from "./MobileTopBar";
 import { Notes } from "@/features/notes/components/Notes";
@@ -8,8 +8,8 @@ import { PanelLeftClose, PanelLeftOpen } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { Loader2 } from "lucide-react";
-import { useNotesSidebar } from "@/shared/contexts/NotesSidebarContext";
-import { useBreakpoint } from "@/shared/hooks/use-mobile";
+import { useNotesSidebar } from "@/shared/hooks/useNotesSidebar";
+import { useBreakpoint } from "@/shared/hooks/useBreakpoint";
 import { useBrowserDataImport } from "../useBrowserDataImport";
 import { useThemePreference } from "@/shared/hooks/useThemePreference";
 

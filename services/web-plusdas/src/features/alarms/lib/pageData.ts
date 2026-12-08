@@ -59,7 +59,7 @@ const sortedPoints = (points: DevicePoint[] | undefined) => [...(points ?? [])].
 /** A device's points as the asset tree and the condition picker list them: standardized, virtual, native, each by name. */
 function toPointsEntry(device: DeviceRecord): DevicePointsEntry {
   const groups = {
-    standardized: sortedPoints(device.points.standardized), virtual: sortedPoints(device.points.virtual), native: sortedPoints(device.points.native),
+    standardized: sortedPoints(device.points?.standardized), virtual: sortedPoints(device.points?.virtual), native: sortedPoints(device.points?.native),
   };
   return { deviceId: device.device_id, deviceName: device.name, deviceType: device.type, groups, points: [...groups.standardized, ...groups.virtual, ...groups.native] };
 }

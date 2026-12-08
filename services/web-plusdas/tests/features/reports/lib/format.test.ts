@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { ReportRunStatus } from '@/api/types/reports';
-import { formatReportTime, formatValue, isPending, windowLabel } from '@/features/reports/lib/format';
+import { formatReportTime, isPending, windowLabel } from '@/features/reports/lib/format';
+import { formatMagnitudeValue as formatValue } from '@/shared/lib/format';
 
 describe('formatReportTime', () => {
   it("shows the instant in the site's zone", () => {

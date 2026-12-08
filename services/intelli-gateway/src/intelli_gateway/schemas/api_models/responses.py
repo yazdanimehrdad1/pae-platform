@@ -93,6 +93,8 @@ class ToolSpecResponse(BaseModel):
 
 class ErrorResponse(BaseModel):
     detail: str
+    # The request's id (also the X-Request-Id header): quote it to find the server's log entry.
+    request_id: str | None = None
 
 
 class HealthResponse(BaseModel):
@@ -101,10 +103,8 @@ class HealthResponse(BaseModel):
 
 class ReadinessResponse(BaseModel):
     ok: bool
-    database: Literal["ok", "unavailable", "not_configured"] = Field(
-        description=(
-            "Its own Postgres: not_configured when DATABASE_URL is unset (forecasts in memory)."
-        )
+    database: Literal["ok", "unavailable"] = Field(
+        description="Whether its own Postgres answers."
     )
 
 

@@ -1,7 +1,6 @@
 import type { DevicePoint } from "@/api/types/devicePoints";
 import { POINT_GROUP_ORDER, type DevicePointsEntry, type PointGroup } from "@/api/types/devices";
 import type { BackendPointReadings } from "@/api/types/historian";
-import { decodeBit, decodeEnum, isBitfieldPoint, isEnumPoint, sortedBits } from "@/shared/lib/discretePoints";
 
 // A device's readings snapshot as a table: one row per point (grouped standardized, virtual,
 // native), one column per recent poll time. A device's points are polled together, and virtual
@@ -64,16 +63,3 @@ export function buildReadingsTable(device: DevicePointsEntry, readings: BackendP
   return { columns, groups };
 }
 
-/** A cell as text: an enum's state label, a bitfield in hex (its set bits as the title), else the number. */
-export function formatReading(point: DevicePoint, value: number | null): { text: string; title?: string } {
-  if (value === null) return { text: "—" };
-  if (isEnumPoint(point)) return { text: decodeEnum(value, point.enum_detail), title: String(value) };
-  if (isBitfieldPoint(point)) {
-    const setBits = sortedBits(point.bitfield_detail).filter(definition => decodeBit(value, definition.bit) === 1);
-    return {
-      text: `0x${Math.round(value).toString(16).toUpperCase()}`,
-      title: setBits.length ? setBits.map(definition => `${definition.bit}: ${definition.label}`).join(", ") : "no labelled bit set",
-    };
-  }
-  return { text: String(Number(value.toPrecision(10))) };
-}

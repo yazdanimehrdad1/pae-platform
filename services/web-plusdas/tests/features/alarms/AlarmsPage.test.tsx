@@ -6,7 +6,7 @@ import { alarmsApi, devicesApi, historianApi, sitesApi } from '@/api';
 import type { AlarmDefinitionRecord, AlarmDefinitionUpdateRequest } from '@/api/types/alarms';
 import type { Site } from '@/api/types/sites';
 import AlarmsPage from '@/features/alarms/AlarmsPage';
-import { DEVICE_RECORDS, LATEST, SNAPSHOT_RECORD } from '@/features/alarms/lib/testData';
+import { DEVICE_RECORDS, LATEST, SNAPSHOT_RECORD } from './lib/testData';
 
 // A stateful stand-in for backend-ot: updates and deletes change what the next snapshot returns.
 let definitions: AlarmDefinitionRecord[];

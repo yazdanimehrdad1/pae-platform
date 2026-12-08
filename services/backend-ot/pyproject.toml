@@ -19,11 +19,6 @@ dependencies = [
     "apscheduler>=3.10.0",  # Scheduler for cron jobs
     "asyncpg>=0.29.0",  # PostgreSQL async driver
     "sqlalchemy[asyncio]>=2.0.0",  # SQLAlchemy 2.0+ with async support
-    "httpx>=0.25.0",  # HTTP client for cross-service communication
-    # TODO: Add when implementing migrations
-    # "alembic>=1.13.0",
-    # TODO: Add when implementing metrics
-    # "prometheus-client>=0.19.0",
 ]
 
 # PEP 735 dependency group: `uv sync` installs it by default; never shipped in the image.
@@ -55,6 +50,8 @@ include = '\.pyi?$'
 [tool.ruff]
 line-length = 100
 target-version = "py311"
+# First-party import roots: the default (".", "src") plus the dev-only tools/.
+src = [".", "src", "tools"]
 
 [tool.ruff.lint]
 select = [
@@ -76,6 +73,13 @@ ignore = [
 
 [tool.mypy]
 python_version = "3.11"
+# Imports are flat (`from config import ...`) from src/, which is also installed into the venv as
+# top-level packages. Point mypy at src/ so it analyses the source, not the installed copy
+# (without py.typed it would skip that copy as untyped).
+mypy_path = "src"
+explicit_package_bases = true
+# Ships with pydantic (no extra dependency): understands Field(None, ...) defaults and model __init__.
+plugins = ["pydantic.mypy"]
 warn_return_any = true
 warn_unused_configs = true
 disallow_untyped_defs = false
@@ -86,10 +90,15 @@ warn_redundant_casts = true
 warn_unused_ignores = true
 warn_no_return = true
 
+# APScheduler 3.x ships no type information (no py.typed, no stub package).
+[[tool.mypy.overrides]]
+module = ["apscheduler.*"]
+ignore_missing_imports = true
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-# Flat src/ imports (`from config import settings`) — no PYTHONPATH needed by callers.
-pythonpath = ["src"]
+# Flat src/ (and dev-only tools/) imports (`from config import settings`) — no PYTHONPATH needed by callers.
+pythonpath = ["src", "tools"]
 python_files = ["test_*.py"]
 python_classes = ["Test*"]
 python_functions = ["test_*"]

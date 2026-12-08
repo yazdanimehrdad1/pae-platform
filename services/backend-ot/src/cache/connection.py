@@ -6,6 +6,8 @@ Handles Redis client creation, connection pooling, and lifecycle management.
 
 
 import redis.asyncio as aioredis
+from redis.asyncio.retry import Retry
+from redis.backoff import ExponentialBackoff
 
 from config import settings
 from logger import get_logger
@@ -14,6 +16,31 @@ logger = get_logger(__name__)
 
 # Global Redis client instance
 _redis_client: aioredis.Redis | None = None
+
+
+def build_redis_client() -> aioredis.Redis:
+    """
+    Create the Redis client from settings (no I/O: it connects on first use).
+
+    The retry policy is explicit: REDIS_RETRIES retries on connection and timeout errors,
+    with exponential backoff capped at REDIS_RETRY_BACKOFF_CAP_S. redis-py's default would
+    retry 10 times (~30 s per call while Redis is down).
+    """
+    return aioredis.Redis(
+        host=settings.redis_host,
+        port=settings.redis_port,
+        db=settings.redis_db,
+        password=settings.redis_password,
+        socket_timeout=settings.redis_socket_timeout,
+        socket_connect_timeout=settings.redis_socket_connect_timeout,
+        max_connections=settings.redis_max_connections,
+        decode_responses=settings.redis_decode_responses,
+        health_check_interval=settings.redis_health_check_interval,
+        retry=Retry(
+            ExponentialBackoff(cap=settings.redis_retry_backoff_cap_s),
+            settings.redis_retries,
+        ),
+    )
 
 
 async def get_redis_client() -> aioredis.Redis:
@@ -36,17 +63,7 @@ async def get_redis_client() -> aioredis.Redis:
         )
 
         try:
-            _redis_client = aioredis.Redis(
-                host=settings.redis_host,
-                port=settings.redis_port,
-                db=settings.redis_db,
-                password=settings.redis_password,
-                socket_timeout=settings.redis_socket_timeout,
-                socket_connect_timeout=settings.redis_socket_connect_timeout,
-                max_connections=settings.redis_max_connections,
-                decode_responses=settings.redis_decode_responses,
-                health_check_interval=settings.redis_health_check_interval,
-            )
+            _redis_client = build_redis_client()
 
             # Test connection
             await _redis_client.ping()

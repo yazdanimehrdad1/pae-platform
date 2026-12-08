@@ -1,7 +1,8 @@
 import { Bar, BarChart, CartesianGrid, Legend, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import type { ChartBlockResult } from "@/api/types/reports";
 import { SERIES_COLORS, seriesLabel, toBarRows, toSamples } from "../../lib/chartData";
-import { formatReportTime, formatValue } from "../../lib/format";
+import { formatMagnitudeValue } from "@/shared/lib/format";
+import { formatReportTime } from "../../lib/format";
 import { BlockSection } from "./BlockSection";
 
 const CHART_HEIGHT = 280;
@@ -26,7 +27,7 @@ export function ChartBlockView({ block, windowStart, windowEnd, timeZone }: {
   const tooltip = (
     <Tooltip
       labelFormatter={time => formatReportTime(Number(time), timeZone)}
-      formatter={(value: number) => formatValue(value)}
+      formatter={(value: number) => formatMagnitudeValue(value)}
     />
   );
 

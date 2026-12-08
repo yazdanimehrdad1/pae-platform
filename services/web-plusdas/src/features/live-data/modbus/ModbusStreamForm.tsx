@@ -137,9 +137,7 @@ function toRequest(values: FormValues): ModbusLiveStreamRequest {
     };
   }
   const { registerConfigs, alias, viewMode, ...rest } = values;
-  // formSchema requires every field; z.infer only marks them optional because tsconfig has
-  // strictNullChecks off, so the cast restores what the schema already guarantees.
-  return { ...(rest as Omit<ModbusLiveStreamRequest, 'register_configs'>), register_configs };
+  return { ...rest, register_configs };
 }
 
 function fromRequest(request: ModbusLiveStreamRequest, alias: string, viewMode: ModbusViewMode): FormValues {
@@ -147,7 +145,7 @@ function fromRequest(request: ModbusLiveStreamRequest, alias: string, viewMode: 
   const registerConfigs: FormValues['registerConfigs'] = [];
   for (let addr = rest.start_address; addr <= rest.end_address; addr++) {
     const key = String(addr);
-    const config = register_configs[key];
+    const config = register_configs?.[key];
     registerConfigs.push({
       key: newRowKey(),
       address: key,

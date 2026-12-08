@@ -127,9 +127,12 @@ export function groupByAxis<Entry>(
   axisOf: Map<string, string>,
 ): { axis: ChartAxis | null; entries: Entry[] }[] {
   const groups = [...axes, null].map(axis => ({ axis, entries: [] as Entry[] }));
-  const groupOf = new Map(groups.filter(group => group.axis).map(group => [group.axis.id, group]));
+  const groupOf = new Map(groups.flatMap(group => (group.axis ? [[group.axis.id, group] as const] : [])));
   const unassigned = groups[groups.length - 1];
-  for (const entry of entries) (groupOf.get(axisOf.get(keyOf(entry))) ?? unassigned).entries.push(entry);
+  for (const entry of entries) {
+    const axisId = axisOf.get(keyOf(entry));
+    ((axisId !== undefined ? groupOf.get(axisId) : undefined) ?? unassigned).entries.push(entry);
+  }
   return groups.filter(group => group.entries.length > 0);
 }
 

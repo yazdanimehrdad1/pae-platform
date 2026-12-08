@@ -44,7 +44,7 @@ async def get_live_stream_register_snapshot(session_id: str = Query(..., descrip
     registers = [
         LiveStreamRegisterSnapshotEntry(
             address=addr,
-            values=[snap.get(str(addr)).value if snap.get(str(addr)) else None
+            values=[register.value if (register := snap.get(str(addr))) else None
                     for snap in decoded_snapshots],
             label=decoded_snapshots[0][str(addr)].label,
             data_type=decoded_snapshots[0][str(addr)].data_type,

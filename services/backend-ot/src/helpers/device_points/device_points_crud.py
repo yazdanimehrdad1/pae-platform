@@ -278,19 +278,19 @@ async def bulk_upsert_device_points(
     Points are matched by name: existing names are updated, new names are created.
     Scan range recompute runs once at the end.
     """
-    for point in bulk.points:
-        if point.category == "VIRTUAL":
+    for requested_point in bulk.points:
+        if requested_point.category == "VIRTUAL":
             raise ValidationError(
-                f"'{point.name}': VIRTUAL points need a definition; create them with POST .../virtual"
+                f"'{requested_point.name}': VIRTUAL points need a definition; create them with POST .../virtual"
             )
-        if point.category == "NATIVE":
-            if point.poll_kind is None:
-                raise ValidationError(f"poll_kind is required for NATIVE point '{point.name}'")
-            if point.address is None:
-                raise ValidationError(f"address is required for NATIVE point '{point.name}'")
-        elif not point.record_enabled:
+        if requested_point.category == "NATIVE":
+            if requested_point.poll_kind is None:
+                raise ValidationError(f"poll_kind is required for NATIVE point '{requested_point.name}'")
+            if requested_point.address is None:
+                raise ValidationError(f"address is required for NATIVE point '{requested_point.name}'")
+        elif not requested_point.record_enabled:
             raise ValidationError(
-                f"'{point.name}' is {point.category}; only NATIVE points can stop being recorded"
+                f"'{requested_point.name}' is {requested_point.category}; only NATIVE points can stop being recorded"
             )
 
     session_factory = get_async_session_factory()
@@ -312,7 +312,10 @@ async def bulk_upsert_device_points(
         for data in bulk.points:
             if data.category == "NATIVE":
                 native_candidates.append(
-                    NativePointRange(name=data.name, poll_kind=data.poll_kind, address=data.address, size=data.size)
+                    # A NATIVE point's address was required above.
+                    NativePointRange(
+                        name=data.name, poll_kind=data.poll_kind, address=cast(int, data.address), size=data.size
+                    )
                 )
         # Ensures no two NATIVE points share registers within the same poll_kind.
         # A point occupies [address, address + size - 1] inclusive; overlap across

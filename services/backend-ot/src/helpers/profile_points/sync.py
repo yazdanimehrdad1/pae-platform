@@ -17,14 +17,14 @@ from sqlalchemy import select
 
 from db.connection import get_async_session_factory
 from logger import get_logger
-from schemas.api_models import register_size
+from schemas.api_models import DataType, register_size
 from schemas.db_models.orm_models import Device, DevicePoint, Site
 from site_profiles.declarations.virtual_point import SiteVirtualPoint
 from site_profiles.profile_registry import SITE_PROFILES_BY_KEY
 
 logger = get_logger(__name__)
 
-PROFILE_POINT_DATA_TYPE = "float32"
+PROFILE_POINT_DATA_TYPE: DataType = "float32"
 
 
 class ExistingPoint(BaseModel):

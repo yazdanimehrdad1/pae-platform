@@ -13,11 +13,11 @@ Invariant guarded:
 """
 
 import pytest
+from doubles.fakes import FIXED_NOW, fixed_clock
 from doubles.knowledge_authoring_store import InMemoryKnowledgeAuthoringStore
 from doubles.models import FakeSite
+from doubles.site_profile_fakes import SITE_ID, backend, mesa
 from doubles.site_profile_store import InMemorySiteProfileStore
-from fakes import FIXED_NOW, fixed_clock
-from site_profile_fakes import SITE_ID, backend, mesa
 
 from intelli_gateway.knowledge.loader import render_knowledge
 from intelli_gateway.knowledge.published_store import PublishedKnowledgeStore

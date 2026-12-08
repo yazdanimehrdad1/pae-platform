@@ -150,6 +150,7 @@ def _decode_modbus_point_value(
 
         data_type = data_type.lower()
 
+        value: bool | int | float
         if data_type == "bool":
             value = bool(ordered_registers[0])
 

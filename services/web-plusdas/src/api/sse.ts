@@ -1,3 +1,5 @@
+import { ApiError, notifyUnauthorized, readErrorBody } from './client';
+
 export interface SseEvent {
   event: string;
   data: string;
@@ -33,9 +35,15 @@ export async function streamSse(url: string, init: StreamSseInit, onEvent: (evt:
   });
 
   if (!response.ok) {
-    // FastAPI's `detail` (e.g. "Session is already active") says more than the status line.
-    const detail = await response.json().then(body => body?.detail).catch(() => undefined);
-    throw new Error(typeof detail === 'string' ? detail : `Modbus stream request failed: ${response.status} ${response.statusText}`);
+    // FastAPI's `detail` (e.g. "Session is already active") says more than the status line. A 401
+    // (the session expired) sends the user to login, like any other request.
+    const body = await readErrorBody(response);
+    if (response.status === 401) notifyUnauthorized();
+    throw new ApiError(
+      response.status,
+      body,
+      typeof body.detail === 'string' ? body.detail : `Modbus stream request failed: ${response.status} ${response.statusText}`,
+    );
   }
   if (!response.body) {
     throw new Error('Modbus stream response has no body');

@@ -12,13 +12,13 @@ import {
 import type { ChartRow, TimeWindow } from '../types';
 import { buildChartRows, buildLineSeries, type LinePoint, type SeriesByKey } from '../sampling/chartRows';
 import { PLOT_POINTS } from '../sampling/constants';
+import { HISTORIAN_AUTO_REFRESH_MS } from '@/shared/config/polling';
 import { usePointCatalog } from './usePointCatalog';
 import { forecastRange } from '../lib/timeWindows';
 
 // Readings are fetched when a chart needs them (a new point, window or zoom), and again only when
-// the user asks: the Refresh button, or Auto refresh (off by default) every AUTO_REFRESH_MS. So no
+// the user asks: the Refresh button, or Auto refresh (off by default) every HISTORIAN_AUTO_REFRESH_MS. So no
 // refetch on a timer, on window focus, on reconnect or when a chart remounts.
-export const AUTO_REFRESH_MS = 60_000;
 const SERIES_KEY = 'historian-series';
 const FUNCTION_KEY = 'historian-fn';
 const FORECAST_KEY = 'historian-forecast';
@@ -40,7 +40,7 @@ function isNotFound(error: unknown): boolean {
 
 const fetchOnRequestOnly = (autoRefresh: boolean) => ({
   staleTime: Infinity,
-  refetchInterval: autoRefresh ? AUTO_REFRESH_MS : false,
+  refetchInterval: autoRefresh ? HISTORIAN_AUTO_REFRESH_MS : false,
   refetchOnWindowFocus: false,
   refetchOnReconnect: false,
 } as const);
@@ -194,7 +194,8 @@ export function useHistorianSeries(
         : {}),
     };
     const seriesMaps: SeriesByKey[] = [
-      ...pointResults.map(result => (result.data as BackendPointReadings | undefined)?.readings).filter(Boolean),
+      ...pointResults.map(result => (result.data as BackendPointReadings | undefined)?.readings)
+        .filter((readings): readings is SeriesByKey => Boolean(readings)),
       Object.fromEntries(seriesByFunction),
       seriesByForecast,
     ];

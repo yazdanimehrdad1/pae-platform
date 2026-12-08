@@ -12,16 +12,17 @@ from dataclasses import dataclass
 
 import httpx
 import pytest
-from backend_ot_fake import FakeBackendOt
+from doubles.backend_ot_fake import FakeBackendOt
+from doubles.fakes import ScriptedLLMClient, fixed_clock, make_settings
 from doubles.services import build_test_services
+from doubles.site_profile_fakes import SITE_ID, backend, mesa
 from doubles.site_profile_store import InMemorySiteProfileStore
-from fakes import ScriptedLLMClient, fixed_clock, make_settings
-from site_profile_fakes import SITE_ID, backend, mesa
 
 from intelli_gateway.app import create_app
 from intelli_gateway.interfaces.site_data import SiteDataConnector
 from intelli_gateway.services.backend_ot.client import BackendOtClient
 from intelli_gateway.services.backend_ot.site_data import BackendOtSiteDataConnector
+from intelli_gateway.utils.exceptions import BackendOtError
 from intelli_gateway.wiring import Services
 
 PASSWORD = "correct horse battery"
@@ -138,5 +139,6 @@ async def test_a_sync_while_backend_ot_is_down_is_a_503() -> None:
     async with setup.client(ADMIN) as admin:
         response = await admin.post("/api/v1/sites/7/profile/sync")
         assert response.status_code == 503
-        assert "backend-ot" in response.json()["detail"]
+        # The cause is logged; the client sees only the public message.
+        assert response.json()["detail"] == BackendOtError.public_message
         assert (await admin.get("/api/v1/site-profiles")).json() == []

@@ -2,6 +2,11 @@ import type {
   AssetsResponse,
   AutoDispatchReport,
   AutoDispatchRequest,
+  RandomEventsReport,
+  RandomEventsRequest,
+  RunPreset,
+  RunPresetRequest,
+  RunPresetStatus,
   BessAssetResponse,
   BessBatteryRequest,
   BessBatteryState,
@@ -69,6 +74,18 @@ export const powerflowApi = {
   // A reset turns it off.
   getAutoDispatch: () => api.get<AutoDispatchReport>('/sim/auto-dispatch'),
   setAutoDispatch: (request: AutoDispatchRequest) => api.put<AutoDispatchReport>('/sim/auto-dispatch', request),
+
+  // -- run modes -------------------------------------------------------------------------------
+  // A run preset: each BESS jumps to a random SOC in its range at its efficiency, then auto
+  // dispatch starts with its settings. name null = manual (nothing changes). A change to auto
+  // dispatch or a battery by hand, activate and reset all return to manual.
+  listRunPresets: () => api.get<RunPreset[]>('/sim/run-presets'),
+  getRunPreset: () => api.get<RunPresetStatus>('/sim/run-preset'),
+  setRunPreset: (request: RunPresetRequest) => api.put<RunPresetStatus>('/sim/run-preset', request),
+  // Random events: events_per_day of the site's event scenarios start at random times each sim
+  // day (a still-running one is skipped). Activate and reset turn it off.
+  getRandomEvents: () => api.get<RandomEventsReport>('/sim/random-events'),
+  setRandomEvents: (request: RandomEventsRequest) => api.put<RandomEventsReport>('/sim/random-events', request),
 
   // -- sites -----------------------------------------------------------------------------------
   listSites: () => api.get<SiteList>('/sites'),

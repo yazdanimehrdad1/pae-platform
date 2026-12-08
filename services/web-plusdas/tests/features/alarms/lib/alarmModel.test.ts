@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { buildAlarmModel, describeCondition, formatLimit, formatPointValue, ruleDeviceId } from '@/features/alarms/lib/alarmModel';
-import { testSnapshot } from '@/features/alarms/lib/testData';
+import { testSnapshot } from './testData';
 
 const snapshot = testSnapshot();
 const model = buildAlarmModel(snapshot);

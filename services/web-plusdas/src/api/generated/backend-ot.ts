@@ -119,159 +119,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/cache/clear": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post?: never;
-        /**
-         * Cache Clear All
-         * @description Delete all cache keys and associated data.
-         *
-         *     WARNING: This is a destructive operation that will permanently delete
-         *     all cached data. Use with caution.
-         *
-         *     Returns:
-         *         Dictionary with number of keys deleted
-         */
-        delete: operations["cache_clear_all_api_cache_clear_delete"];
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/cache/delete/{key}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post?: never;
-        /**
-         * Cache Delete
-         * @description Delete a key from cache.
-         */
-        delete: operations["cache_delete_api_cache_delete__key__delete"];
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/cache/exists/{key}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Cache Exists
-         * @description Check if a key exists in cache.
-         */
-        get: operations["cache_exists_api_cache_exists__key__get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/cache/get/{key}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Cache Get
-         * @description Get a value from cache.
-         */
-        get: operations["cache_get_api_cache_get__key__get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/cache/health": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Cache Health
-         * @description Check Redis cache health.
-         */
-        get: operations["cache_health_api_cache_health_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/cache/keys": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Cache List Keys
-         * @description List all cached keys with TTL, optionally filtered by pattern.
-         *
-         *     Args:
-         *         pattern: Optional pattern to match (e.g., "poll:*").
-         *                 If not provided, returns all keys.
-         *
-         *     Returns:
-         *         Dictionary with list of keys (with TTL) and count
-         */
-        get: operations["cache_list_keys_api_cache_keys_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/cache/set": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Cache Set
-         * @description Set a value in cache.
-         */
-        post: operations["cache_set_api_cache_set_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/csv-exports/raw-register-map-csv": {
         parameters: {
             query?: never;
@@ -306,7 +153,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/db_health": {
+    "/api/device-point-readings/heatmap/site/{site_id}": {
         parameters: {
             query?: never;
             header?: never;
@@ -314,13 +161,34 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Db Health
-         * @description Database health check endpoint with detailed information.
-         *
-         *     Returns:
-         *         Dictionary containing database connection status, configuration, and server information
+         * Hourly averages of a measured point, by local day and hour
+         * @description The average of every reading in each local hour of the window (hours without readings are
+         *     left out), computed from all stored readings, not plot values. A point not on the site is 404;
+         *     a status point (enum, bitfield, bool) or a point computed on read is 400.
          */
-        get: operations["db_health_api_db_health_get"];
+        get: operations["get_heatmap_readings_api_device_point_readings_heatmap_site__site_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/device-point-readings/histogram/site/{site_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * How measured points' readings spread over equal buckets
+         * @description Each point's readings in the window counted per bucket (all points share the buckets),
+         *     from all stored readings, not plot values; readings outside min..max are counted as below or
+         *     above. A point not on the site is 404; a status point or one computed on read is 400.
+         */
+        get: operations["get_histogram_readings_api_device_point_readings_histogram_site__site_id__get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -768,7 +636,8 @@ export interface paths {
         };
         /**
          * Health Check
-         * @description Health check endpoint that verifies API is running.
+         * @description Liveness: the API process is up. No I/O, and no configuration in the body: nginx serves
+         *     this without a login (Docker and deploy health checks use it).
          */
         get: operations["health_check_api_healthz_get"];
         put?: never;
@@ -978,33 +847,13 @@ export interface paths {
          *     Gates on the hard runtime dependencies — Postgres and Redis — using the
          *     lightweight shared health checks (a `SELECT 1` and a Redis PING). Returns
          *     HTTP 503 if either is unreachable so k8s stops routing traffic to the pod.
-         *     Kept intentionally cheap; the detailed /db_health and /redis_health endpoints
-         *     are too heavy to run on every probe interval.
+         *     Kept intentionally cheap: it runs on every probe interval.
+         *
+         *     Also 503 while the scheduler isn't running (still waiting for Redis, or it failed to
+         *     start): polling, alarms and reports would silently be off. SCHEDULER_ENABLED=false counts
+         *     as ready.
          */
         get: operations["readiness_check_api_readyz_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/redis_health": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Redis Health
-         * @description Redis health check endpoint with detailed information.
-         *
-         *     Returns:
-         *         Dictionary containing Redis connection status, configuration, and server information
-         */
-        get: operations["redis_health_api_redis_health_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1194,6 +1043,125 @@ export interface paths {
          * @description Returns the template as it was. Its generated reports stay, with template_id null.
          */
         delete: operations["delete_template_api_reports_site__site_id__templates__template_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/site-dashboards/panel-types": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The panel types a dashboard may hold, with their limits
+         * @description Each panel type in the order to offer them: what its targets may be (any series, points,
+         *     measured points or status points) and how many, the most items of its other lists, and the
+         *     bounds and defaults of its numeric options. Read from the panel models a save is checked
+         *     against, so the UI offers only what is accepted.
+         */
+        get: operations["list_panel_types_api_site_dashboards_panel_types_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/site-dashboards/site/{site_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List a site's dashboards, in order
+         * @description Each with its `problems`: what no longer fits the site (e.g. a deleted point).
+         */
+        get: operations["list_dashboards_api_site_dashboards_site__site_id__get"];
+        put?: never;
+        /**
+         * Create a dashboard
+         * @description Added after the site's other dashboards. Every point, device and site function the
+         *     definition names must be on this site and fit its panel (400, with `errors`); the name is
+         *     unique per site ignoring case (409).
+         */
+        post: operations["create_dashboard_api_site_dashboards_site__site_id__post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/site-dashboards/site/{site_id}/order": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set the order of a site's dashboards
+         * @description `dashboard_ids` must list every dashboard of the site once (400 otherwise).
+         */
+        put: operations["reorder_dashboards_api_site_dashboards_site__site_id__order_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/site-dashboards/site/{site_id}/ranking": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Rank a site's dashboards for the Sites page
+         * @description The Sites page shows a site's ranked dashboards (at most 5), rank 1 first. `dashboard_ids`
+         *     get ranks 1, 2, ... in order; the site's other dashboards lose theirs. A site's first dashboard
+         *     gets rank 1 when it is created. Returns the site's dashboards in tab order; versions are
+         *     unchanged (404 for a dashboard not on the site, 400 for one named twice).
+         */
+        put: operations["rank_dashboards_api_site_dashboards_site__site_id__ranking_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/site-dashboards/site/{site_id}/{dashboard_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get a dashboard */
+        get: operations["get_dashboard_api_site_dashboards_site__site_id___dashboard_id__get"];
+        /**
+         * Update a dashboard
+         * @description Omitted fields keep their value; a definition is checked like on create. `version` must be
+         *     the dashboard's current version (409 with `current_version` when someone saved in between);
+         *     every save bumps it.
+         */
+        put: operations["update_dashboard_api_site_dashboards_site__site_id___dashboard_id__put"];
+        post?: never;
+        /**
+         * Delete a dashboard
+         * @description Returns the dashboard as it was.
+         */
+        delete: operations["delete_dashboard_api_site_dashboards_site__site_id___dashboard_id__delete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -1989,6 +1957,96 @@ export interface components {
             site_id: number;
         };
         /**
+         * AlarmsPanel
+         * @description The site's active alarms (and recent events), optionally of one severity or some devices.
+         */
+        AlarmsPanel: {
+            /**
+             * Device Ids
+             * @description Only these devices; empty for all
+             */
+            device_ids?: number[];
+            grid: components["schemas"]["GridPosition"];
+            /**
+             * Id
+             * @description Identifier within the dashboard: lower-case letters, digits, _ and -
+             */
+            id: string;
+            /**
+             * Severity
+             * @description Only this severity; null for all
+             */
+            severity?: ("HIGH" | "MEDIUM" | "LOW") | null;
+            /**
+             * Show Recent
+             * @description Also list alarms that cleared recently
+             * @default true
+             */
+            show_recent: boolean;
+            /**
+             * Title
+             * @default
+             */
+            title: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "alarms";
+        };
+        /**
+         * BarGaugePanel
+         * @description Each target's reduced value as a bar between min and max, all on one scale.
+         */
+        BarGaugePanel: {
+            /** Decimals */
+            decimals?: number | null;
+            grid: components["schemas"]["GridPosition"];
+            /**
+             * Id
+             * @description Identifier within the dashboard: lower-case letters, digits, _ and -
+             */
+            id: string;
+            /**
+             * Max
+             * @default 100
+             */
+            max: number;
+            /**
+             * Min
+             * @default 0
+             */
+            min: number;
+            /**
+             * Orientation
+             * @default horizontal
+             * @enum {string}
+             */
+            orientation: "horizontal" | "vertical";
+            /**
+             * Reduce
+             * @default last
+             * @enum {string}
+             */
+            reduce: "last" | "min" | "max" | "avg";
+            /** Targets */
+            targets: (components["schemas"]["PointTarget"] | components["schemas"]["SiteFunctionTarget"] | components["schemas"]["PvForecastTarget"] | components["schemas"]["LoadForecastTarget"])[];
+            /** Thresholds */
+            thresholds?: components["schemas"]["Threshold"][];
+            /**
+             * Title
+             * @default
+             */
+            title: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "bar_gauge";
+            /** Unit */
+            unit?: string | null;
+        };
+        /**
          * BessRollingRoundTripEfficiencyResult
          * @description One BESS's round trip efficiency at every whole step in the window, each over the last
          *     lookback_days. The step follows the window: 1 min up to 1 hour, 15 min under a week, else 1 hour.
@@ -2051,48 +2109,6 @@ export interface components {
              * Format: date-time
              */
             start_time: string;
-        };
-        /**
-         * CacheGetResponse
-         * @description Response model for retrieving a value from the cache.
-         */
-        CacheGetResponse: {
-            /**
-             * Exists
-             * @description Whether the key exists in the cache
-             */
-            exists: boolean;
-            /**
-             * Key
-             * @description Cache key
-             */
-            key: string;
-            /**
-             * Value
-             * @description Cached value, or None if the key is absent
-             */
-            value: unknown;
-        };
-        /**
-         * CacheSetRequest
-         * @description Request model for setting a value in the cache.
-         */
-        CacheSetRequest: {
-            /**
-             * Key
-             * @description Cache key
-             */
-            key: string;
-            /**
-             * Ttl
-             * @description Time-to-live in seconds; None means no expiry
-             */
-            ttl?: number | null;
-            /**
-             * Value
-             * @description Value to cache
-             */
-            value: unknown;
         };
         /**
          * CalendarWindow
@@ -2277,6 +2293,73 @@ export interface components {
             time: string;
         };
         /**
+         * DashboardDefinition
+         * @description A dashboard: its default time range and its panels, placed on the grid.
+         */
+        DashboardDefinition: {
+            /** Panels */
+            panels?: (components["schemas"]["TimeseriesPanel"] | components["schemas"]["StatPanel"] | components["schemas"]["GaugePanel"] | components["schemas"]["LatestTablePanel"] | components["schemas"]["AlarmsPanel"] | components["schemas"]["TextPanel"] | components["schemas"]["HeatmapPanel"] | components["schemas"]["BarGaugePanel"] | components["schemas"]["StateTimelinePanel"] | components["schemas"]["TablePanel"] | components["schemas"]["HistogramPanel"] | components["schemas"]["DataFreshnessPanel"])[];
+            /**
+             * Schema Version
+             * @default 1
+             * @constant
+             */
+            schema_version: 1;
+            time?: components["schemas"]["DashboardTime"];
+        };
+        /**
+         * DashboardTime
+         * @description The time range the dashboard opens with: the last `range` up to now. Viewers can change it
+         *     on the page without saving.
+         */
+        DashboardTime: {
+            /**
+             * Range
+             * @default 1D
+             * @enum {string}
+             */
+            range: "1H" | "6H" | "12H" | "1D" | "2D" | "3D" | "1W" | "1M" | "3M";
+            /**
+             * Refresh Seconds
+             * @default 60
+             * @enum {integer}
+             */
+            refresh_seconds: 0 | 10 | 30 | 60 | 300 | 900;
+        };
+        /**
+         * DataFreshnessPanel
+         * @description When each device was last read (its newest measured reading), marked stale after
+         *     `stale_after_seconds`.
+         */
+        DataFreshnessPanel: {
+            /**
+             * Device Ids
+             * @description Only these devices; empty for all
+             */
+            device_ids?: number[];
+            grid: components["schemas"]["GridPosition"];
+            /**
+             * Id
+             * @description Identifier within the dashboard: lower-case letters, digits, _ and -
+             */
+            id: string;
+            /**
+             * Stale After Seconds
+             * @default 60
+             */
+            stale_after_seconds: number;
+            /**
+             * Title
+             * @default
+             */
+            title: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "data_freshness";
+        };
+        /**
          * DeviceAlarmStatus
          * @description One device's set ALARM points.
          */
@@ -2375,13 +2458,13 @@ export interface components {
             scan_ranges?: components["schemas"]["DeviceScanRanges"] | null;
             /**
              * Server Address
-             * @description Server address (default: 1)
+             * @description Modbus unit id, 1-255 (default: 1)
              * @default 1
              */
             server_address: number;
             /**
              * Timeout
-             * @description Optional timeout (seconds)
+             * @description Optional timeout (seconds); must be > 0, unset = MODBUS_TIMEOUT_S
              */
             timeout?: number | null;
             /**
@@ -2810,12 +2893,12 @@ export interface components {
             scan_ranges?: components["schemas"]["DeviceScanRanges"] | null;
             /**
              * Server Address
-             * @description Server address
+             * @description Modbus unit id, 1-255
              */
             server_address?: number | null;
             /**
              * Timeout
-             * @description Optional timeout (seconds)
+             * @description Optional timeout (seconds); must be > 0, unset = MODBUS_TIMEOUT_S
              */
             timeout?: number | null;
             /**
@@ -3007,6 +3090,66 @@ export interface components {
              */
             start_time: string;
         };
+        /**
+         * GaugePanel
+         * @description One target's reduced value on a dial between min and max.
+         */
+        GaugePanel: {
+            /** Decimals */
+            decimals?: number | null;
+            grid: components["schemas"]["GridPosition"];
+            /**
+             * Id
+             * @description Identifier within the dashboard: lower-case letters, digits, _ and -
+             */
+            id: string;
+            /**
+             * Max
+             * @default 100
+             */
+            max: number;
+            /**
+             * Min
+             * @default 0
+             */
+            min: number;
+            /**
+             * Reduce
+             * @default last
+             * @enum {string}
+             */
+            reduce: "last" | "min" | "max" | "avg";
+            /** Targets */
+            targets: (components["schemas"]["PointTarget"] | components["schemas"]["SiteFunctionTarget"] | components["schemas"]["PvForecastTarget"] | components["schemas"]["LoadForecastTarget"])[];
+            /** Thresholds */
+            thresholds?: components["schemas"]["Threshold"][];
+            /**
+             * Title
+             * @default
+             */
+            title: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "gauge";
+            /** Unit */
+            unit?: string | null;
+        };
+        /**
+         * GridPosition
+         * @description Where a panel sits: column x (0..GRID_COLUMNS-1), row y, width w columns, height h rows.
+         */
+        GridPosition: {
+            /** H */
+            h: number;
+            /** W */
+            w: number;
+            /** X */
+            x: number;
+            /** Y */
+            y: number;
+        };
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
@@ -3014,7 +3157,7 @@ export interface components {
         };
         /**
          * HealthResponse
-         * @description Response model for health check.
+         * @description Response model for the Modbus health check (GET /health_modbus_client).
          */
         HealthResponse: {
             /** Detail */
@@ -3030,6 +3173,201 @@ export interface components {
             ok: boolean;
             /** Port */
             port: number;
+        };
+        /**
+         * HeatmapCell
+         * @description The average of one hour's readings, in the requested time zone.
+         */
+        HeatmapCell: {
+            /** Avg */
+            avg: number;
+            /**
+             * Count
+             * @description Readings averaged
+             */
+            count: number;
+            /**
+             * Day
+             * Format: date
+             * @description Local date
+             */
+            day: string;
+            /**
+             * Hour
+             * @description Local hour of day (0-23)
+             */
+            hour: number;
+        };
+        /**
+         * HeatmapPanel
+         * @description One measured analog point's hourly average, day by hour of day, over the time range (computed
+         *     by backend-ot from every reading, in the site's time zone).
+         */
+        HeatmapPanel: {
+            /**
+             * Color Max
+             * @description Value drawn in the darkest colour; null: the highest average
+             */
+            color_max?: number | null;
+            /**
+             * Color Min
+             * @description Value drawn in the lightest colour; null: the lowest average
+             */
+            color_min?: number | null;
+            /** Decimals */
+            decimals?: number | null;
+            grid: components["schemas"]["GridPosition"];
+            /**
+             * Id
+             * @description Identifier within the dashboard: lower-case letters, digits, _ and -
+             */
+            id: string;
+            /** Targets */
+            targets: components["schemas"]["PointTarget"][];
+            /**
+             * Title
+             * @default
+             */
+            title: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "heatmap";
+            /** Unit */
+            unit?: string | null;
+        };
+        /** HeatmapResponse */
+        HeatmapResponse: {
+            /**
+             * Cells
+             * @description Hours with readings, oldest first
+             */
+            cells?: components["schemas"]["HeatmapCell"][];
+            /**
+             * End Time
+             * Format: date-time
+             */
+            end_time: string;
+            /** Point Id */
+            point_id: number;
+            /** Site Id */
+            site_id: number;
+            /**
+             * Start Time
+             * Format: date-time
+             */
+            start_time: string;
+            /**
+             * Tz
+             * @description The time zone days and hours are in
+             */
+            tz: string;
+        };
+        /**
+         * HistogramPanel
+         * @description How often each measured analog point's readings fall in each of `bins` equal buckets between
+         *     min and max (computed by backend-ot from every reading).
+         */
+        HistogramPanel: {
+            /**
+             * Bins
+             * @default 20
+             */
+            bins: number;
+            /** Decimals */
+            decimals?: number | null;
+            grid: components["schemas"]["GridPosition"];
+            /**
+             * Id
+             * @description Identifier within the dashboard: lower-case letters, digits, _ and -
+             */
+            id: string;
+            /**
+             * Max
+             * @description Upper edge of the last bucket; null: the highest reading
+             */
+            max?: number | null;
+            /**
+             * Min
+             * @description Lower edge of the first bucket; null: the lowest reading
+             */
+            min?: number | null;
+            /** Targets */
+            targets: components["schemas"]["PointTarget"][];
+            /**
+             * Title
+             * @default
+             */
+            title: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "histogram";
+            /** Unit */
+            unit?: string | null;
+        };
+        /**
+         * HistogramPointCounts
+         * @description One point's readings per bucket, plus those outside min..max.
+         */
+        HistogramPointCounts: {
+            /**
+             * Above
+             * @description Readings above max
+             * @default 0
+             */
+            above: number;
+            /**
+             * Below
+             * @description Readings below min
+             * @default 0
+             */
+            below: number;
+            /**
+             * Counts
+             * @description Readings per bucket, lowest bucket first
+             */
+            counts: number[];
+            /** Point Id */
+            point_id: number;
+            /**
+             * Total
+             * @description All readings in the window
+             */
+            total: number;
+        };
+        /** HistogramResponse */
+        HistogramResponse: {
+            /** Bin Width */
+            bin_width?: number | null;
+            /** Bins */
+            bins: number;
+            /**
+             * End Time
+             * Format: date-time
+             */
+            end_time: string;
+            /**
+             * Max
+             * @description Upper edge of the last bucket; null when there are no readings
+             */
+            max?: number | null;
+            /**
+             * Min
+             * @description Lower edge of the first bucket; null when there are no readings
+             */
+            min?: number | null;
+            /** Points */
+            points?: components["schemas"]["HistogramPointCounts"][];
+            /** Site Id */
+            site_id: number;
+            /**
+             * Start Time
+             * Format: date-time
+             */
+            start_time: string;
         };
         /**
          * HourlyCadence
@@ -3159,6 +3497,40 @@ export interface components {
             readings: {
                 [key: string]: components["schemas"]["PointLatest"];
             };
+        };
+        /**
+         * LatestTablePanel
+         * @description The latest reading of each point target: name, value, unit and when it was read.
+         */
+        LatestTablePanel: {
+            grid: components["schemas"]["GridPosition"];
+            /**
+             * Id
+             * @description Identifier within the dashboard: lower-case letters, digits, _ and -
+             */
+            id: string;
+            /**
+             * Show Device
+             * @default true
+             */
+            show_device: boolean;
+            /**
+             * Show Time
+             * @default true
+             */
+            show_time: boolean;
+            /** Targets */
+            targets: components["schemas"]["PointTarget"][];
+            /**
+             * Title
+             * @default
+             */
+            title: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "latest_table";
         };
         /** LiveStreamDeleteAllSessionsResponse */
         LiveStreamDeleteAllSessionsResponse: {
@@ -3322,6 +3694,42 @@ export interface components {
             stopped: string;
         };
         /**
+         * LivenessResponse
+         * @description GET /healthz: the process is up. Served without a login, so it carries no configuration.
+         */
+        LivenessResponse: {
+            /** Detail */
+            detail?: string | null;
+            /** Ok */
+            ok: boolean;
+        };
+        /**
+         * LoadForecastTarget
+         * @description The site load forecast from intelli-gateway (site total only).
+         */
+        LoadForecastTarget: {
+            /**
+             * Color
+             * @description #rrggbb; defaults to the panel's palette
+             */
+            color?: string | null;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "load_forecast";
+            /**
+             * Label
+             * @description Defaults to the point's or series' name
+             */
+            label?: string | null;
+            /**
+             * Variable
+             * @description The forecast variable, e.g. load_kw
+             */
+            variable: string;
+        };
+        /**
          * Location
          * @description Location model for site address details.
          */
@@ -3364,6 +3772,62 @@ export interface components {
              * @description HH:MM on the site's clock (24 h)
              */
             time: string;
+        };
+        /**
+         * PanelNumberSpec
+         * @description A numeric option of a panel type: its bounds (null: unbounded) and default (null: none).
+         */
+        PanelNumberSpec: {
+            /** Default */
+            default?: number | null;
+            /** Integer */
+            integer: boolean;
+            /** Maximum */
+            maximum?: number | null;
+            /** Minimum */
+            minimum?: number | null;
+        };
+        /**
+         * PanelTargetsSpec
+         * @description What a panel type's targets may be, and how many it takes.
+         */
+        PanelTargetsSpec: {
+            /**
+             * Accepts
+             * @enum {string}
+             */
+            accepts: "series" | "point" | "measured_point" | "status_point";
+            /** Max Items */
+            max_items: number;
+            /** Min Items */
+            min_items: number;
+        };
+        /**
+         * PanelTypeSpec
+         * @description One panel type, read from its panel model: what the UI may offer and backend-ot accepts.
+         */
+        PanelTypeSpec: {
+            /**
+             * Max Items
+             * @description Most items of its other list options, by option (thresholds, device_ids)
+             */
+            max_items?: {
+                [key: string]: number;
+            };
+            /**
+             * Numbers
+             * @description Its numeric options, by option
+             */
+            numbers?: {
+                [key: string]: components["schemas"]["PanelNumberSpec"];
+            };
+            /** @description null: the panel takes no targets */
+            targets: components["schemas"]["PanelTargetsSpec"] | null;
+            /**
+             * Type
+             * @enum {string}
+             */
+            type: "timeseries" | "stat" | "gauge" | "latest_table" | "alarms" | "text" | "heatmap" | "bar_gauge" | "state_timeline" | "table" | "histogram" | "data_freshness";
         };
         /** PoiPowerResult */
         PoiPowerResult: {
@@ -3527,6 +3991,34 @@ export interface components {
             stats?: ("min" | "max" | "avg" | "first" | "last" | "count")[];
             /** Title */
             title?: string | null;
+        };
+        /**
+         * PointTarget
+         * @description A point of the site, or one bit of a bitfield/status point.
+         */
+        PointTarget: {
+            /**
+             * Bit
+             * @description One bit of a bitfield point; null for the whole value
+             */
+            bit?: number | null;
+            /**
+             * Color
+             * @description #rrggbb; defaults to the panel's palette
+             */
+            color?: string | null;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "point";
+            /**
+             * Label
+             * @description Defaults to the point's or series' name
+             */
+            label?: string | null;
+            /** Point Id */
+            point_id: number;
         };
         /** PointTimeseries */
         PointTimeseries: {
@@ -3751,6 +4243,37 @@ export interface components {
              * @description Module tilt from horizontal, degrees (0 = flat)
              */
             tilt_deg: number;
+        };
+        /**
+         * PvForecastTarget
+         * @description A PV forecast series from intelli-gateway: the site's, or one PV device's.
+         */
+        PvForecastTarget: {
+            /**
+             * Color
+             * @description #rrggbb; defaults to the panel's palette
+             */
+            color?: string | null;
+            /**
+             * Device Id
+             * @description A PV device; null for the site total or weather
+             */
+            device_id?: number | null;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "pv_forecast";
+            /**
+             * Label
+             * @description Defaults to the point's or series' name
+             */
+            label?: string | null;
+            /**
+             * Variable
+             * @description The forecast variable, e.g. pv_ac_kw or ghi
+             */
+            variable: string;
         };
         /**
          * ReachabilityProbe
@@ -4416,6 +4939,93 @@ export interface components {
              */
             timezone?: string | null;
         };
+        /** SiteDashboardCreateRequest */
+        SiteDashboardCreateRequest: {
+            definition?: components["schemas"]["DashboardDefinition"];
+            /**
+             * Description
+             * @default
+             */
+            description: string;
+            /**
+             * Name
+             * @description Unique per site, ignoring case
+             */
+            name: string;
+        };
+        /**
+         * SiteDashboardOrderRequest
+         * @description Every dashboard of the site, in the order to show them.
+         */
+        SiteDashboardOrderRequest: {
+            /** Dashboard Ids */
+            dashboard_ids: number[];
+        };
+        /**
+         * SiteDashboardRankingRequest
+         * @description The site's ranked dashboards, best first: the first gets rank 1, the next 2, and so on.
+         *     Dashboards not listed lose their rank (an empty list: none ranked).
+         */
+        SiteDashboardRankingRequest: {
+            /**
+             * Dashboard Ids
+             * @description At most 5 dashboards of the site, each once
+             */
+            dashboard_ids: number[];
+        };
+        /** SiteDashboardResponse */
+        SiteDashboardResponse: {
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            definition: components["schemas"]["DashboardDefinition"];
+            /** Description */
+            description: string;
+            /** Id */
+            id: number;
+            /** Name */
+            name: string;
+            /** Position */
+            position: number;
+            /**
+             * Problems
+             * @description What no longer fits the site (e.g. a deleted point), each prefixed with its panel id; empty when all is well
+             */
+            problems?: string[];
+            /**
+             * Rank
+             * @description Its place on the Sites page (1 first, unique per site); null: not shown there
+             */
+            rank: number | null;
+            /** Site Id */
+            site_id: number;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+            /** Version */
+            version: number;
+        };
+        /**
+         * SiteDashboardUpdateRequest
+         * @description Omitted fields keep their value. `version` is the version being replaced: a save over a
+         *     newer one (someone else saved in the meantime) is refused with 409.
+         */
+        SiteDashboardUpdateRequest: {
+            definition?: components["schemas"]["DashboardDefinition"] | null;
+            /** Description */
+            description?: string | null;
+            /** Name */
+            name?: string | null;
+            /**
+             * Version
+             * @description The version this edit was made on
+             */
+            version: number;
+        };
         /**
          * SiteDeleteResponse
          * @description Response model for a deleted site.
@@ -4580,6 +5190,40 @@ export interface components {
              * @enum {string}
              */
             source: "site_function";
+        };
+        /**
+         * SiteFunctionTarget
+         * @description One series of a series site function the site's profile offers.
+         */
+        SiteFunctionTarget: {
+            /**
+             * Color
+             * @description #rrggbb; defaults to the panel's palette
+             */
+            color?: string | null;
+            /**
+             * Device Id
+             * @description Required for a device function, not allowed otherwise
+             */
+            device_id?: number | null;
+            /** Function */
+            function: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "site_function";
+            /**
+             * Label
+             * @description Defaults to the point's or series' name
+             */
+            label?: string | null;
+            /**
+             * Series Index
+             * @description Which of the function's series (0: the first)
+             * @default 0
+             */
+            series_index: number;
         };
         /**
          * SiteHealthResponse
@@ -5052,6 +5696,119 @@ export interface components {
             unit?: string | null;
         };
         /**
+         * StatPanel
+         * @description One big number per target: its value over the dashboard's time range, reduced.
+         */
+        StatPanel: {
+            /**
+             * Decimals
+             * @description null: automatic
+             */
+            decimals?: number | null;
+            grid: components["schemas"]["GridPosition"];
+            /**
+             * Id
+             * @description Identifier within the dashboard: lower-case letters, digits, _ and -
+             */
+            id: string;
+            /**
+             * Reduce
+             * @default last
+             * @enum {string}
+             */
+            reduce: "last" | "min" | "max" | "avg";
+            /**
+             * Show Sparkline
+             * @default true
+             */
+            show_sparkline: boolean;
+            /** Targets */
+            targets: (components["schemas"]["PointTarget"] | components["schemas"]["SiteFunctionTarget"] | components["schemas"]["PvForecastTarget"] | components["schemas"]["LoadForecastTarget"])[];
+            /** Thresholds */
+            thresholds?: components["schemas"]["Threshold"][];
+            /**
+             * Title
+             * @default
+             */
+            title: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "stat";
+            /**
+             * Unit
+             * @description Shown after the number; null: the point's unit
+             */
+            unit?: string | null;
+        };
+        /**
+         * StateTimelinePanel
+         * @description Status points (enum, bool, or one bit of a bitfield) as coloured bands of their named states
+         *     over the time range, one lane per target.
+         */
+        StateTimelinePanel: {
+            grid: components["schemas"]["GridPosition"];
+            /**
+             * Id
+             * @description Identifier within the dashboard: lower-case letters, digits, _ and -
+             */
+            id: string;
+            /**
+             * Show Legend
+             * @default true
+             */
+            show_legend: boolean;
+            /** Targets */
+            targets: components["schemas"]["PointTarget"][];
+            /**
+             * Title
+             * @default
+             */
+            title: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "state_timeline";
+        };
+        /**
+         * TablePanel
+         * @description Every reading of its points over the time range, one row per time and one column per point
+         *     (the newest `max_rows` per point), with a CSV download.
+         */
+        TablePanel: {
+            grid: components["schemas"]["GridPosition"];
+            /**
+             * Id
+             * @description Identifier within the dashboard: lower-case letters, digits, _ and -
+             */
+            id: string;
+            /**
+             * Max Rows
+             * @description Most readings per point, the newest
+             * @default 10000
+             */
+            max_rows: number;
+            /**
+             * Newest First
+             * @default true
+             */
+            newest_first: boolean;
+            /** Targets */
+            targets: components["schemas"]["PointTarget"][];
+            /**
+             * Title
+             * @default
+             */
+            title: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "table";
+        };
+        /**
          * TextBlock
          * @description A paragraph with variables filled in: the site's ({site_name}, {window_start}, ...), and any
          *     device's or point's on the site ({device:12.name}, {point:34.max}). See reports/text_variables.py.
@@ -5071,6 +5828,33 @@ export interface components {
             kind: "text";
             /** Title */
             title?: string | null;
+        };
+        /**
+         * TextPanel
+         * @description Markdown text: notes, instructions, links.
+         */
+        TextPanel: {
+            /**
+             * Body
+             * @default
+             */
+            body: string;
+            grid: components["schemas"]["GridPosition"];
+            /**
+             * Id
+             * @description Identifier within the dashboard: lower-case letters, digits, _ and -
+             */
+            id: string;
+            /**
+             * Title
+             * @default
+             */
+            title: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "text";
         };
         /** TextResult */
         TextResult: {
@@ -5093,6 +5877,16 @@ export interface components {
             kind: "text";
             /** Title */
             title?: string | null;
+        };
+        /**
+         * Threshold
+         * @description From `value` up (until the next threshold), the number is drawn in `color`.
+         */
+        Threshold: {
+            /** Color */
+            color: string;
+            /** Value */
+            value: number;
         };
         /**
          * ThresholdAlarm
@@ -5138,6 +5932,51 @@ export interface components {
             start_time?: string | null;
             /** Total Count */
             total_count: number;
+        };
+        /**
+         * TimeseriesPanel
+         * @description A time chart of its targets over the dashboard's time range.
+         */
+        TimeseriesPanel: {
+            grid: components["schemas"]["GridPosition"];
+            /**
+             * Id
+             * @description Identifier within the dashboard: lower-case letters, digits, _ and -
+             */
+            id: string;
+            /**
+             * Show Legend
+             * @default true
+             */
+            show_legend: boolean;
+            /**
+             * Style
+             * @default line
+             * @enum {string}
+             */
+            style: "line" | "step";
+            /** Targets */
+            targets: (components["schemas"]["PointTarget"] | components["schemas"]["SiteFunctionTarget"] | components["schemas"]["PvForecastTarget"] | components["schemas"]["LoadForecastTarget"])[];
+            /**
+             * Title
+             * @default
+             */
+            title: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "timeseries";
+            /**
+             * Y Max
+             * @description Fixed top of the value axis; null: automatic
+             */
+            y_max?: number | null;
+            /**
+             * Y Min
+             * @description Fixed bottom of the value axis; null: automatic
+             */
+            y_min?: number | null;
         };
         /** TimeseriesPoint */
         TimeseriesPoint: {
@@ -5678,205 +6517,6 @@ export interface operations {
             };
         };
     };
-    cache_clear_all_api_cache_clear_delete: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": unknown;
-                };
-            };
-        };
-    };
-    cache_delete_api_cache_delete__key__delete: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                key: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": unknown;
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    cache_exists_api_cache_exists__key__get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                key: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": unknown;
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    cache_get_api_cache_get__key__get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                key: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["CacheGetResponse"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    cache_health_api_cache_health_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": unknown;
-                };
-            };
-        };
-    };
-    cache_list_keys_api_cache_keys_get: {
-        parameters: {
-            query?: {
-                pattern?: string | null;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": unknown;
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    cache_set_api_cache_set_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["CacheSetRequest"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
     export_raw_register_map_csv_api_csv_exports_raw_register_map_csv_get: {
         parameters: {
             query: {
@@ -5909,11 +6549,24 @@ export interface operations {
             };
         };
     };
-    db_health_api_db_health_get: {
+    get_heatmap_readings_api_device_point_readings_heatmap_site__site_id__get: {
         parameters: {
-            query?: never;
+            query: {
+                /** @description A measured (stored, non-status) point of the site */
+                point_id: number;
+                /** @description Start time in ISO format. Must carry a UTC offset unless tz is supplied. Cannot be combined with time_range. */
+                start_time?: string | null;
+                /** @description End time in ISO format. Must carry a UTC offset unless tz is supplied. Cannot be combined with time_range. */
+                end_time?: string | null;
+                /** @description Relative time window ending now: 1H, 6H, 12H, 1D, 2D, 3D, 1W, 1M, 3M. Cannot be combined with start_time/end_time. */
+                time_range?: ("1H" | "6H" | "12H" | "1D" | "2D" | "3D" | "1W" | "1M" | "3M") | null;
+                /** @description IANA time zone the days and hours are in; default: the site's */
+                tz?: string | null;
+            };
             header?: never;
-            path?: never;
+            path: {
+                site_id: number;
+            };
             cookie?: never;
         };
         requestBody?: never;
@@ -5924,9 +6577,64 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["HeatmapResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_histogram_readings_api_device_point_readings_histogram_site__site_id__get: {
+        parameters: {
+            query: {
+                /** @description Comma-separated measured points of the site (1 to 4) */
+                point_ids: string;
+                /** @description Start time in ISO format. Must carry a UTC offset unless tz is supplied. Cannot be combined with time_range. */
+                start_time?: string | null;
+                /** @description End time in ISO format. Must carry a UTC offset unless tz is supplied. Cannot be combined with time_range. */
+                end_time?: string | null;
+                /** @description Relative time window ending now: 1H, 6H, 12H, 1D, 2D, 3D, 1W, 1M, 3M. Cannot be combined with start_time/end_time. */
+                time_range?: ("1H" | "6H" | "12H" | "1D" | "2D" | "3D" | "1W" | "1M" | "3M") | null;
+                /** @description Number of equal buckets */
+                bins?: number;
+                /** @description Lower edge of the first bucket; default: the lowest reading */
+                min?: number | null;
+                /** @description Upper edge of the last bucket; default: the highest reading */
+                max?: number | null;
+                /** @description IANA timezone, e.g. 'America/Los_Angeles', or a US shorthand such as 'PT'/'PDT'. Interprets naive start_time/end_time and renders response timestamps in this zone. An explicit offset on a timestamp takes precedence over this. */
+                tz?: string | null;
+            };
+            header?: never;
+            path: {
+                site_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HistogramResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
@@ -6920,7 +7628,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HealthResponse"];
+                    "application/json": components["schemas"]["LivenessResponse"];
                 };
             };
         };
@@ -7195,28 +7903,6 @@ export interface operations {
         };
     };
     readiness_check_api_readyz_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-        };
-    };
-    redis_health_api_redis_health_get: {
         parameters: {
             query?: never;
             header?: never;
@@ -7789,6 +8475,262 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ReportTemplateResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_panel_types_api_site_dashboards_panel_types_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PanelTypeSpec"][];
+                };
+            };
+        };
+    };
+    list_dashboards_api_site_dashboards_site__site_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                site_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SiteDashboardResponse"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_dashboard_api_site_dashboards_site__site_id__post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                site_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SiteDashboardCreateRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SiteDashboardResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    reorder_dashboards_api_site_dashboards_site__site_id__order_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                site_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SiteDashboardOrderRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SiteDashboardResponse"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    rank_dashboards_api_site_dashboards_site__site_id__ranking_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                site_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SiteDashboardRankingRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SiteDashboardResponse"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_dashboard_api_site_dashboards_site__site_id___dashboard_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                site_id: number;
+                dashboard_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SiteDashboardResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_dashboard_api_site_dashboards_site__site_id___dashboard_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                site_id: number;
+                dashboard_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SiteDashboardUpdateRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SiteDashboardResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_dashboard_api_site_dashboards_site__site_id___dashboard_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                site_id: number;
+                dashboard_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SiteDashboardResponse"];
                 };
             };
             /** @description Validation Error */

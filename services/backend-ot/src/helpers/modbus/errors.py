@@ -12,10 +12,13 @@ from config import settings
 def translate_modbus_error(
     error: Exception,
     host: str | None = None,
-    port: int | None = None
+    port: int | str | None = None,
+    timeout: float | None = None,
 ) -> tuple[int, str]:
     """
     Translate Modbus exceptions into appropriate HTTP status codes and messages.
+
+    timeout is the timeout the request actually used (None = settings.modbus_timeout_s).
     """
     if isinstance(error, ConnectionException):
         error_host = host or settings.modbus_host
@@ -32,7 +35,7 @@ def translate_modbus_error(
     if isinstance(error, TimeoutError):
         return (
             504,
-            f"Request timed out after {settings.modbus_timeout_s}s"
+            f"Request timed out after {timeout or settings.modbus_timeout_s}s"
         )
     return (
         500,

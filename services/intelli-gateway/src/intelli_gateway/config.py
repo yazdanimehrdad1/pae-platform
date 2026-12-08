@@ -42,6 +42,12 @@ class Settings(BaseSettings):
     # --- Agent loop ---
     agent_max_iterations: int = Field(default=10, ge=1, alias="AGENT_MAX_ITERATIONS")
     agent_timeout_s: float = Field(default=180.0, gt=0, alias="AGENT_TIMEOUT_S")
+    # Earlier questions of a conversation sent to Claude with a new one (each with its answer and
+    # tool calls). Older ones stay saved and shown, but Claude no longer sees them.
+    agent_history_max_turns: int = Field(default=10, ge=0, alias="AGENT_HISTORY_MAX_TURNS")
+    # Per user, shared by every instance (Postgres): at most this many asks in any rolling hour
+    # (0 = no hourly limit), and always one ask running at a time. Over it, /ask answers 429.
+    ask_quota_per_hour: int = Field(default=30, ge=0, alias="ASK_QUOTA_PER_HOUR")
 
     # --- Site knowledge ---
     # Above this many tokens, a warning is logged: the signal to add search/RAG.
@@ -108,7 +114,7 @@ class Settings(BaseSettings):
 
     # --- PV forecast (solar_forecast/; sources in services/<name>/) ---
     forecast_enabled: bool = Field(default=True, alias="FORECAST_ENABLED")
-    # A registered source name (solar_forecast/registry.py): open_meteo, noaa_hrrr, fake.
+    # A registered source name (solar_forecast/registry.py): open_meteo.
     forecast_source: str = Field(default="open_meteo", alias="FORECAST_SOURCE")
     # Tried in order when the primary fails; comma-separated, empty = no fallback.
     forecast_fallback_sources: Annotated[tuple[str, ...], NoDecode] = Field(

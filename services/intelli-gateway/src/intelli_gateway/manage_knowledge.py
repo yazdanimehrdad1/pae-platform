@@ -12,7 +12,7 @@ migrations first:
 `export` writes the published knowledge (or `--draft`) as JSON. `import` replaces the site's draft
 with a file's content, checked like edits in the UI (approved devices and points only, no
 secrets); then review it and `publish`. `seed` does both with a code-level seed
-(`knowledge/seeds/`, simulated powerflow sites only), on the site it names unless `--site` is
+(`dev_seeds/`, simulated powerflow sites only), on the site it names unless `--site` is
 given; it replaces the site's knowledge (earlier versions stay restorable). Keep export files
 out of the repository: they hold real plant knowledge. In the dev stack:
 `docker compose -p pae-dev exec intelli-gateway python -m intelli_gateway.manage_knowledge ...`
@@ -25,7 +25,6 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 from intelli_gateway.config import load_settings
-from intelli_gateway.knowledge.seeds import SEEDS
 from intelli_gateway.knowledge.service import KnowledgeState, SiteKnowledgeService
 from intelli_gateway.schemas.knowledge import SiteKnowledge
 from intelli_gateway.services.backend_ot.client import BackendOtClient
@@ -66,6 +65,8 @@ def _status_text(state: KnowledgeState) -> str:
 async def _seed(
     args: argparse.Namespace, profiles: SiteProfileService, knowledge: SiteKnowledgeService
 ) -> str:
+    from intelli_gateway.dev_seeds import SEEDS  # dev-only: loaded only by this command
+
     seed = SEEDS[args.name]
     site_id: int | None = args.site
     if site_id is None:
@@ -138,6 +139,8 @@ async def _run(args: argparse.Namespace) -> str:
 
 
 def main(argv: list[str] | None = None) -> None:
+    from intelli_gateway.dev_seeds import SEEDS  # dev-only: loaded only by this CLI
+
     parser = argparse.ArgumentParser(description="Manage a site's engineer knowledge.")
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("status", help="published version and draft").add_argument(

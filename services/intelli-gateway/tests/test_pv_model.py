@@ -10,7 +10,7 @@ from datetime import UTC, datetime, timedelta
 
 import pvlib
 import pytest
-from forecast_fakes import SITE, TWO_PLANE_SITE
+from doubles.forecast_fakes import SITE, TWO_PLANE_SITE
 
 from intelli_gateway.schemas.solar_forecast import (
     PvArrayConfig,

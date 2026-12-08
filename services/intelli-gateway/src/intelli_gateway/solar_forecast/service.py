@@ -6,7 +6,6 @@ sees a provider's format, pvlib or HTTP. Swapping a source changes the list it i
 """
 
 import logging
-import math
 from collections import defaultdict
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
@@ -34,10 +33,10 @@ from intelli_gateway.utils.exceptions import (
     ProviderError,
     UpstreamUnavailableError,
 )
+from intelli_gateway.utils.time_slots import floor_to_step
 
 logger = logging.getLogger(__name__)
 
-EPOCH = datetime(1970, 1, 1, tzinfo=UTC)
 # The as-forecast read spans at most this (a 7-day history plus the 72-hour horizon fits).
 MAX_AS_FORECAST_WINDOW = timedelta(days=11)
 
@@ -49,6 +48,12 @@ class ForecastSettings:
     resolution_minutes: int
     refresh_interval_minutes: int
     retention_days: int
+
+
+def needs_non_commercial_warning(enabled: bool, capabilities: SourceCapabilities) -> bool:
+    """Whether startup should warn that the primary source's licence forbids commercial use
+    (the free hosted Open-Meteo API). Only while the forecast is enabled."""
+    return enabled and not capabilities.commercial_use_allowed
 
 
 class ForecastService:
@@ -77,6 +82,26 @@ class ForecastService:
         """Capabilities of the primary source."""
         return self._sources[0].capabilities()
 
+    def warn_if_non_commercial(self) -> None:
+        """Log a startup warning when the primary source is for non-commercial use only. It
+        only logs: it never fails the startup."""
+        try:
+            warn = needs_non_commercial_warning(self._settings.enabled, self.source_capabilities())
+        except Exception:
+            logger.exception("forecast_source_capabilities_failed")
+            return
+        if warn:
+            logger.warning(
+                "forecast_source_non_commercial",
+                extra={
+                    "fields": {
+                        "source": self._sources[0].name,
+                        "hint": "the free hosted API is non-commercial only; use a paid key "
+                        "or a self-hosted server in production",
+                    }
+                },
+            )
+
     # --- refresh ---------------------------------------------------------------------------
 
     async def refresh(self, site_id: int | None = None) -> RefreshResult:
@@ -84,7 +109,10 @@ class ForecastService:
         first, then each fallback in order. Every attempt goes to the fetch log; each success is
         stored as a new run. Then forecasts past retention are dropped."""
         if not self._settings.enabled:
-            raise ConfigurationError("the PV forecast is disabled (FORECAST_ENABLED=false)")
+            raise ConfigurationError(
+                "the PV forecast is disabled (FORECAST_ENABLED=false)",
+                public_message="The PV forecast is turned off on this server.",
+            )
         started_at = self._clock()
         if site_id is None:
             sites = await self._sites.list_sites()
@@ -276,8 +304,7 @@ def resample(forecast: PVForecast, resolution_minutes: int) -> PVForecast:
     step = timedelta(minutes=resolution_minutes)
     buckets: defaultdict[datetime, list[PVInterval]] = defaultdict(list)
     for interval in forecast.intervals:
-        index = math.floor((interval.interval_start - EPOCH) / step)
-        buckets[EPOCH + index * step].append(interval)
+        buckets[floor_to_step(interval.interval_start, step)].append(interval)
     intervals: list[PVInterval] = []
     for bucket_start in sorted(buckets):
         members = buckets[bucket_start]

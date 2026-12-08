@@ -10,7 +10,7 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { TimeZoneToggle } from "@/shared/components/TimeZoneToggle";
 import { useDisplayTimeZone } from "@/shared/hooks/useDisplayTimeZone";
-import { toast } from "@/shared/hooks/use-toast";
+import { toast } from "@/shared/hooks/useToast";
 import { RunList } from "./components/RunList";
 import { ScheduleDialog, type ScheduleDraft } from "./components/ScheduleDialog";
 import { ScheduleList } from "./components/ScheduleList";

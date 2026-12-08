@@ -16,7 +16,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator, model_valida
 from helpers.common.date_time import TimeRange
 from schemas.api_models.alarms import AlarmSeverity
 
-DEFINITION_SCHEMA_VERSION = 1
+DEFINITION_SCHEMA_VERSION: Literal[1] = 1
 
 MAX_BLOCKS = 30
 MAX_CHART_SERIES = 8

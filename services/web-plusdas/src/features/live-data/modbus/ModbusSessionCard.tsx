@@ -4,32 +4,11 @@ import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Camera, Copy, RotateCw, Square, Trash2 } from "lucide-react";
 import { RegisterSnapshotTable } from "./RegisterSnapshotTable";
 import { RegisterValuesTable } from "./RegisterValuesTable";
-import { toast } from "@/shared/hooks/use-toast";
+import { toast } from "@/shared/hooks/useToast";
 import { useRegisterSnapshot } from "../hooks/useRegisterSnapshot";
 import { VIEW_MODE_LABELS } from "../lib/viewMode";
 import type { ModbusSessionState } from "../types";
-
-const ATTACHMENT_STYLES: Record<string, string> = {
-  connecting: "bg-warning/10 text-warning border-warning",
-  streaming: "bg-success/10 text-success border-success",
-  error: "bg-destructive/10 text-destructive border-destructive",
-};
-
-const SERVER_STATUS_STYLES: Record<string, string> = {
-  active: "bg-muted text-muted-foreground border-border",
-  stopped: "bg-secondary text-secondary-foreground border-border",
-  done: "bg-secondary text-secondary-foreground border-border",
-};
-
-export function getDisplayStatus(session: ModbusSessionState): { label: string; className: string } {
-  if (session.attachment !== 'idle') {
-    return { label: session.attachment, className: ATTACHMENT_STYLES[session.attachment] };
-  }
-  return {
-    label: session.serverStatus,
-    className: SERVER_STATUS_STYLES[session.serverStatus] ?? "bg-muted text-muted-foreground border-border",
-  };
-}
+import { getDisplayStatus } from "../lib/displayStatus";
 
 function ConfigField({ label, value }: { label: string; value: string | number }) {
   return (

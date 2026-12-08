@@ -1,7 +1,12 @@
 """API request/response models."""
 
+from schemas.api_models.reading_aggregates import (
+    HeatmapCell,
+    HeatmapResponse,
+    HistogramPointCounts,
+    HistogramResponse,
+)
 from schemas.api_models.requests import (
-    CacheSetRequest,
     Coordinates,
     DeviceCreateRequest,
     DevicePointCreateRequest,
@@ -21,7 +26,6 @@ from schemas.api_models.requests import (
     VirtualPointUpdateRequest,
 )
 from schemas.api_models.responses import (
-    CacheGetResponse,
     DeviceDeleteResponse,
     DeviceHealthStatus,
     DeviceListItem,
@@ -32,6 +36,7 @@ from schemas.api_models.responses import (
     HealthResponse,
     LatestMeta,
     LatestResponse,
+    LivenessResponse,
     PointLatest,
     PointsCsvChange,
     PointsCsvImportResult,
@@ -113,6 +118,7 @@ __all__ = [
     "ModbusRegisterValues",
     "PollResult",
     "HealthResponse",
+    "LivenessResponse",
     "DeviceCreateRequest",
     "DeviceUpdate",
     "SiteCreateRequest",
@@ -126,7 +132,6 @@ __all__ = [
     "DevicePointCreateRequest",
     "DevicePointUpdateRequest",
     "DevicePointsBulkRequest",
-    "CacheSetRequest",
     "DeviceListItem",
     "DeviceDeleteResponse",
     "DevicePoints",
@@ -144,7 +149,6 @@ __all__ = [
     "DeviceHealthStatus",
     "ReachabilityProbe",
     "SiteDevicesHealthResponse",
-    "CacheGetResponse",
     "VirtualPointCreateRequest",
     "VirtualPointUpdateRequest",
     "VirtualCalculationDefinition",
@@ -173,4 +177,8 @@ __all__ = [
     "AlarmCounts",
     "DeviceAlarmStatus",
     "SiteHealthResponse",
+    "HeatmapCell",
+    "HeatmapResponse",
+    "HistogramPointCounts",
+    "HistogramResponse",
 ]

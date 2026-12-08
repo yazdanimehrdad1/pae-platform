@@ -4,16 +4,14 @@ It depends on Protocols only: a LoadHistorySource (backend-ot) and a LoadForecas
 Each site's source point is chosen by its admin; sites without one aren't forecast."""
 
 import logging
-import math
 from collections import defaultdict
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
-from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from intelli_gateway.interfaces.load_forecast_repository import LoadForecastRepository
 from intelli_gateway.interfaces.load_history_source import LoadHistorySource
-from intelli_gateway.load_forecast.similar_day import SLOT, ProfileSettings, build_profile
+from intelli_gateway.load_forecast.similar_day import ProfileSettings, build_profile
 from intelli_gateway.schemas.load_forecast import (
     LoadForecast,
     LoadInterval,
@@ -26,10 +24,10 @@ from intelli_gateway.utils.exceptions import (
     InvalidRequestError,
     NotFoundError,
 )
+from intelli_gateway.utils.time_slots import floor_to_slot, floor_to_step, zone_info_or_none
 
 logger = logging.getLogger(__name__)
 
-EPOCH = datetime(1970, 1, 1, tzinfo=UTC)
 RESOLUTION_MINUTES = 15
 # The as-forecast read spans at most this (a 7-day history plus the 72-hour horizon fits).
 MAX_AS_FORECAST_WINDOW = timedelta(days=11)
@@ -104,7 +102,10 @@ class LoadForecastService:
     async def refresh(self, site_id: int | None = None) -> LoadRefreshResult:
         """Forecast one site or every site with a source, then drop runs past retention."""
         if not self._settings.enabled:
-            raise ConfigurationError("the load forecast is disabled (LOAD_FORECAST_ENABLED=false)")
+            raise ConfigurationError(
+                "the load forecast is disabled (LOAD_FORECAST_ENABLED=false)",
+                public_message="The load forecast is turned off on this server.",
+            )
         started_at = self._clock()
         if site_id is None:
             sources = await self._repository.list_sources()
@@ -140,10 +141,9 @@ class LoadForecastService:
         name = await self._history.site_timezone(source.site_id)
         if name is None:
             raise NotFoundError(f"site {source.site_id} not found in backend-ot")
-        try:
-            timezone = ZoneInfo(name)
-        except (ZoneInfoNotFoundError, ValueError) as error:
-            raise InvalidRequestError(f"unknown site timezone {name!r}") from error
+        timezone = zone_info_or_none(name)
+        if timezone is None:
+            raise InvalidRequestError(f"unknown site timezone {name!r}")
         issued_at = self._clock()
         start = floor_to_slot(issued_at)
         end = start + timedelta(hours=self._settings.horizon_hours)
@@ -208,10 +208,6 @@ class LoadForecastService:
 # --- pure helpers -------------------------------------------------------------------------
 
 
-def floor_to_slot(moment: datetime) -> datetime:
-    return EPOCH + math.floor((moment - EPOCH) / SLOT) * SLOT
-
-
 def resample(forecast: LoadForecast, resolution_minutes: int) -> LoadForecast:
     """Coarser intervals aligned to the UTC clock: each the mean of the intervals in it."""
     stored = forecast.resolution_minutes
@@ -224,9 +220,7 @@ def resample(forecast: LoadForecast, resolution_minutes: int) -> LoadForecast:
     step = timedelta(minutes=resolution_minutes)
     buckets: defaultdict[datetime, list[LoadInterval]] = defaultdict(list)
     for interval in forecast.intervals:
-        buckets[EPOCH + math.floor((interval.interval_start - EPOCH) / step) * step].append(
-            interval
-        )
+        buckets[floor_to_step(interval.interval_start, step)].append(interval)
     intervals = tuple(
         LoadInterval(
             interval_start=bucket_start,

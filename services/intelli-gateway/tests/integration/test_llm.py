@@ -4,8 +4,8 @@
 import os
 
 import pytest
+from doubles.fakes import fixed_clock
 from doubles.services import build_test_services
-from fakes import fixed_clock
 
 from intelli_gateway.config import load_settings
 from intelli_gateway.schemas.context import RequestContext

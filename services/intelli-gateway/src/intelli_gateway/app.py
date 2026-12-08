@@ -1,5 +1,6 @@
 """FastAPI application factory. Every route lives under /api and declares a response_model."""
 
+import logging
 from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager
 
@@ -27,30 +28,64 @@ from intelli_gateway.utils.exceptions import (
     ConfigurationError,
     ConflictError,
     ForbiddenError,
+    GatewayError,
     InvalidRequestError,
     LLMUnavailableError,
     NotFoundError,
+    RateLimitedError,
     UnauthorizedError,
     UpstreamUnavailableError,
 )
-from intelli_gateway.utils.logger import configure_logging
+from intelli_gateway.utils.logger import configure_logging, request_id_var
 from intelli_gateway.wiring import Services, build_services
 
 # The OpenAPI `info.version` is this service's contract version: bump it for a breaking change
 # (see contracts/README.md).
-API_VERSION = "0.6.0"
+API_VERSION = "0.7.0"
 DESCRIPTION = (
     "AI helper for site engineers: Claude answers questions about a generation site using "
     "read-only tools"
 )
 
 
+logger = logging.getLogger(__name__)
+
+
+def error_body(error: Exception, status_code: int) -> dict[str, str | None]:
+    """What a client sees: the error's public message when it has one (the full detail is
+    logged), else its message, which was written for the user (4xx); plus the request id."""
+    public = error.public_message if isinstance(error, GatewayError) else None
+    if public is not None:
+        logger.warning(
+            "request_failed",
+            extra={
+                "fields": {
+                    "status": status_code,
+                    "error": type(error).__name__,
+                    "detail": str(error),
+                }
+            },
+        )
+    return {
+        "detail": public if public is not None else str(error),
+        "request_id": request_id_var.get(),
+    }
+
+
 def _error(status_code: int) -> Callable[[Request, Exception], Awaitable[JSONResponse]]:
     async def handler(request: Request, error: Exception) -> JSONResponse:
         del request
-        return JSONResponse(status_code=status_code, content={"detail": str(error)})
+        return JSONResponse(status_code=status_code, content=error_body(error, status_code))
 
     return handler
+
+
+async def _rate_limited(request: Request, error: Exception) -> JSONResponse:
+    del request
+    headers: dict[str, str] = {}
+    if isinstance(error, RateLimitedError) and error.retry_after_s is not None:
+        headers["Retry-After"] = str(error.retry_after_s)
+    return JSONResponse(status_code=429, content=error_body(error, 429), headers=headers)
 
 
 def create_app(settings: Settings | None = None, services: Services | None = None) -> FastAPI:
@@ -68,6 +103,7 @@ def create_app(settings: Settings | None = None, services: Services | None = Non
             await wait_for_database(services.database)
             await migrate(services.database)
         await ensure_configured_accounts(services.auth, settings)
+        services.forecast.warn_if_non_commercial()
         services.forecast_job.start()
         services.load_forecast_job.start()
         services.site_profile_job.start()
@@ -90,6 +126,7 @@ def create_app(settings: Settings | None = None, services: Services | None = Non
     app.add_exception_handler(LLMUnavailableError, _error(503))
     app.add_exception_handler(UpstreamUnavailableError, _error(503))
     app.add_exception_handler(ConfigurationError, _error(503))
+    app.add_exception_handler(RateLimitedError, _rate_limited)
     app.include_router(health.router, prefix="/api")
     app.include_router(auth.router, prefix="/api")
     app.include_router(me.router, prefix="/api")

@@ -14,6 +14,7 @@ from intelli_gateway.agent.loop import AgentLoop
 from intelli_gateway.agent.service import GatewayService
 from intelli_gateway.auth.service import AuthService, SessionSettings
 from intelli_gateway.config import Settings
+from intelli_gateway.interfaces.ask_limiter import AskLimiter
 from intelli_gateway.interfaces.conversation_store import ConversationStore
 from intelli_gateway.interfaces.forecast_repository import ForecastRepository
 from intelli_gateway.interfaces.knowledge_authoring_store import KnowledgeAuthoringStore
@@ -31,11 +32,13 @@ from intelli_gateway.knowledge.loader import KnowledgeLoader
 from intelli_gateway.knowledge.published_store import PublishedKnowledgeStore
 from intelli_gateway.knowledge.service import SiteKnowledgeService
 from intelli_gateway.load_forecast.service import LoadForecastService, LoadForecastSettings
+from intelli_gateway.schemas.ask_limits import AskLimits
 from intelli_gateway.services.backend_ot.client import BackendOtClient
 from intelli_gateway.services.backend_ot.load_history import BackendOtLoadHistorySource
 from intelli_gateway.services.backend_ot.site_config import BackendOtSiteConfigSource
 from intelli_gateway.services.backend_ot.site_data import BackendOtSiteDataConnector
 from intelli_gateway.services.claude.client import AnthropicLLMClient
+from intelli_gateway.services.postgres.ask_limiter import PostgresAskLimiter
 from intelli_gateway.services.postgres.conversation_store import PostgresConversationStore
 from intelli_gateway.services.postgres.database import create_database_engine
 from intelli_gateway.services.postgres.forecast_repository import PostgresForecastRepository
@@ -49,10 +52,8 @@ from intelli_gateway.services.postgres.site_profile_store import PostgresSitePro
 from intelli_gateway.services.postgres.user_data_store import PostgresUserDataStore
 from intelli_gateway.services.postgres.user_store import PostgresUserStore
 from intelli_gateway.site_profile.gate import ApprovedSiteDataConnector
-from intelli_gateway.site_profile.scheduler import SiteProfileSyncJob
 from intelli_gateway.site_profile.service import SiteProfileService
 from intelli_gateway.solar_forecast.registry import build_sources
-from intelli_gateway.solar_forecast.scheduler import ForecastRefreshJob
 from intelli_gateway.solar_forecast.service import ForecastService, ForecastSettings
 from intelli_gateway.tools.base import ToolDefinition
 from intelli_gateway.tools.catalog import build_local_tools
@@ -62,6 +63,14 @@ from intelli_gateway.tools.load_forecast_tools import build_load_forecast_tools
 from intelli_gateway.tools.local_provider import LocalToolProvider
 from intelli_gateway.user_data.service import UserDataService
 from intelli_gateway.utils.exceptions import ConfigurationError
+from intelli_gateway.utils.refresh_job import (
+    RefreshJob,
+    forecast_refresh_job,
+    site_profile_sync_job,
+)
+
+# Added to AGENT_TIMEOUT_S for an ask's lease: loading the knowledge and saving the turn.
+ASK_LEASE_MARGIN_S = 60
 
 
 @dataclass
@@ -70,13 +79,13 @@ class Services:
     site_data: SiteDataConnector
     llm: LLMClient
     forecast: ForecastService
-    forecast_job: ForecastRefreshJob
+    forecast_job: RefreshJob
     load_forecast: LoadForecastService
-    load_forecast_job: ForecastRefreshJob
+    load_forecast_job: RefreshJob
     auth: AuthService
     user_data: UserDataService
     site_profiles: SiteProfileService
-    site_profile_job: SiteProfileSyncJob
+    site_profile_job: RefreshJob
     knowledge: SiteKnowledgeService
     # This service's Postgres (None only when tests passed every store). Migrated at startup.
     database: AsyncEngine | None = None
@@ -129,6 +138,7 @@ def build_services(
     site_profile_store: SiteProfileStore | None = None,
     knowledge_authoring_store: KnowledgeAuthoringStore | None = None,
     conversation_store: ConversationStore | None = None,
+    ask_limiter: AskLimiter | None = None,
 ) -> Services:
     # One backend-ot client for every backend-ot reader (none when tests passed both readers).
     backend_ot = None
@@ -161,6 +171,7 @@ def build_services(
         or site_profile_store is None
         or knowledge_authoring_store is None
         or conversation_store is None
+        or ask_limiter is None
     ):
         database = _database(settings)
         forecast_repository = forecast_repository or PostgresForecastRepository(database)
@@ -174,11 +185,12 @@ def build_services(
             database
         )
         conversation_store = conversation_store or PostgresConversationStore(database)
+        ask_limiter = ask_limiter or PostgresAskLimiter(database)
     user_data = UserDataService(user_data_store, clock)
     site_profiles = SiteProfileService(
         site_profile_store, source_data, clock, cache_ttl_s=settings.site_profile_cache_ttl_s
     )
-    site_profile_job = SiteProfileSyncJob(
+    site_profile_job = site_profile_sync_job(
         site_profiles, settings.site_profile_sync_interval_minutes
     )
     # The AI (tools, the agent service) reads only approved sites, devices and points.
@@ -210,7 +222,7 @@ def build_services(
         ),
         clock=clock,
     )
-    forecast_job = ForecastRefreshJob(
+    forecast_job = forecast_refresh_job(
         forecast,
         settings.forecast_fetch_interval_minutes if settings.forecast_enabled else 0,
     )
@@ -228,7 +240,7 @@ def build_services(
         ),
         clock=clock,
     )
-    load_forecast_job = ForecastRefreshJob(
+    load_forecast_job = forecast_refresh_job(
         load_forecast,
         settings.load_forecast_refresh_interval_minutes if settings.load_forecast_enabled else 0,
         name="load-forecast",
@@ -263,6 +275,13 @@ def build_services(
             max_iterations=settings.agent_max_iterations,
             timeout_s=settings.agent_timeout_s,
         ),
+        ask_limiter=ask_limiter,
+        ask_limits=AskLimits(
+            quota_per_hour=settings.ask_quota_per_hour,
+            # Longer than an ask can run (the agent timeout, plus loading knowledge and saving).
+            lease=timedelta(seconds=settings.agent_timeout_s + ASK_LEASE_MARGIN_S),
+        ),
+        history_max_turns=settings.agent_history_max_turns,
         clock=clock,
     )
     return Services(

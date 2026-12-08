@@ -1,6 +1,6 @@
 """The parts of the Claude client that don't need the network."""
 
-from fakes import text, tool_use
+from doubles.fakes import text, tool_use
 
 from intelli_gateway.schemas.agent import ContentBlock
 from intelli_gateway.services.claude.client import echo_content

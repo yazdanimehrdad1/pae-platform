@@ -1,7 +1,7 @@
 import pytest
+from doubles.fakes import fixed_clock, make_settings
 from doubles.knowledge_store import InMemoryKnowledgeStore
 from doubles.site_data import FakeSiteDataConnector
-from fakes import fixed_clock, make_settings
 
 from intelli_gateway.config import Settings
 from intelli_gateway.tools.catalog import build_local_tools

@@ -7,7 +7,6 @@ from datetime import datetime
 
 from intelli_gateway.config import Settings
 from intelli_gateway.interfaces.pv_forecast_source import PvForecastSource
-from intelli_gateway.services.noaa_hrrr.provider import NoaaHrrrProvider
 from intelli_gateway.services.open_meteo.provider import OpenMeteoProvider
 from intelli_gateway.solar_forecast.pv_model import PvlibPvModel
 from intelli_gateway.solar_forecast.weather_model_source import WeatherModelSource
@@ -29,14 +28,8 @@ def _open_meteo(settings: Settings, clock: Clock) -> PvForecastSource:
     return WeatherModelSource(provider, PvlibPvModel())
 
 
-def _noaa_hrrr(settings: Settings, clock: Clock) -> PvForecastSource:
-    del settings, clock
-    return WeatherModelSource(NoaaHrrrProvider(), PvlibPvModel())
-
-
 SOURCES: dict[str, SourceFactory] = {
     "open_meteo": _open_meteo,
-    "noaa_hrrr": _noaa_hrrr,
 }
 
 

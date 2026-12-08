@@ -54,6 +54,15 @@ async function main() {
     root.response.headers.get("cache-control") ?? "no header");
   check("index.html loads /config.js", root.body.includes('src="/config.js"'));
 
+  // server_tokens off: no nginx version in the Server header or on nginx's own error pages.
+  const hasVersion = (text) => /nginx\/\d/.test(text ?? "");
+  check("Server header has no nginx version", !hasVersion(root.response.headers.get("server")),
+    root.response.headers.get("server") ?? "no header");
+  const missingAsset = await get("/assets/does-not-exist.js");
+  check("nginx error page has no version",
+    missingAsset.response.status === 404 && !hasVersion(missingAsset.body),
+    `status ${missingAsset.response.status}`);
+
   const deepRoute = await get("/sites/manage");
   check("client-side route falls back to index.html",
     deepRoute.response.status === 200 && deepRoute.body.includes('<div id="root">'));
@@ -105,6 +114,42 @@ async function main() {
   const gatewayJson = (gateway.response.headers.get("content-type") ?? "").includes("application/json");
   check(`/intelli-gateway-api/healthz reaches intelli-gateway through ${baseUrl}`,
     gateway.response.status === 200 && gatewayJson, `status ${gateway.response.status}`);
+
+  // Security headers on every kind of response: the app shell, the locations with their own
+  // add_header (nginx drops inherited headers there), a proxied API answer and an error.
+  const SECURITY_HEADERS = {
+    "content-security-policy": "default-src 'self'",
+    "x-content-type-options": "nosniff",
+    "referrer-policy": "strict-origin-when-cross-origin",
+    "x-frame-options": "DENY",
+  };
+  const headerPaths = ["/", "/index.html", "/config.js", assetPath, "/api/healthz", "/api/sites"]
+    .filter(Boolean);
+  for (const path of headerPaths) {
+    const { response } = await get(path);
+    const missing = Object.entries(SECURITY_HEADERS)
+      .filter(([name, expected]) => !(response.headers.get(name) ?? "").includes(expected))
+      .map(([name]) => name);
+    check(`${path} sends the security headers`, missing.length === 0,
+      missing.length ? `missing: ${missing.join(", ")}` : `status ${response.status}`);
+  }
+
+  // client_max_body_size 2m: a body just over backend-ot's 1 MB CSV limit still reaches the
+  // upstream (which answers with its own status); a far bigger one is stopped by nginx (413).
+  // Sent to the gateway's healthz, which only answers GET (405): no login attempt, no side effect.
+  const postBody = async (bytes) => {
+    const response = await fetch(`${baseUrl}/intelli-gateway-api/healthz`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: "x".repeat(bytes),
+    });
+    await response.text();
+    return response.status;
+  };
+  const midStatus = await postBody(1_500_000);
+  check("a 1.5 MB body reaches the upstream", midStatus !== 413, `status ${midStatus}`);
+  const hugeStatus = await postBody(3_000_000);
+  check("a 3 MB body is stopped by nginx", hugeStatus === 413, `status ${hugeStatus}`);
 
   console.log(failures.length ? `RESULT: ${failures.length} check(s) failed` : "RESULT: same-origin OK");
   return failures.length ? 1 : 0;

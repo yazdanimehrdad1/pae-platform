@@ -1,7 +1,8 @@
 # intelli-gateway: progress and next steps
 
 This is a handover note, so work can pick up where it left off. It was last updated on
-2026-11-06. Keep it current: when a step lands, move it from "Next steps" to "Done".
+2026-12-06. Keep it current: when a step lands, move it from "Next steps" to "Done". Items under
+"Done" are history: a later item can supersede an earlier one (noted where it matters).
 
 For setup, the API, the tools and the layout, see [README.md](../README.md). For rules and
 gotchas, see [CLAUDE.md](../CLAUDE.md).
@@ -29,8 +30,8 @@ tools, and gives a hint about the likely issue and the checks to make.
   - `GET /api/v1/sites`, `GET /api/v1/tools` and `/api/healthz`.
 - **Auth placeholder:** dev headers `X-User-Id`, `X-Roles` and `X-Site-Ids` (marked
   `TODO(auth)`).
-- **Conversations:** kept in memory, append-only (thinking blocks are preserved), bound to one
-  user and one site.
+- **Conversations:** append-only (thinking blocks are preserved), bound to one user and one
+  site. Kept in memory then; saved in Postgres since item 17.
 - **Agent loop safeguards:** an iteration limit, a total timeout, parallel tool calls, refusal
   handling, and closing tool calls left without results.
 - **Logs:** structured JSON with `request_id`; every tool call and every Claude call is logged.
@@ -54,7 +55,8 @@ tools, and gives a hint about the likely issue and the checks to make.
   - `explain_point`, `lookup_fault`
   - `get_device_script`, `search_experience_notes`
   - `get_weather_forecast`, only when `EXTERNAL_API_URL` is set
-- **Fake data you can diagnose** (`fake_data/`), built on a small plant model:
+- **Fake data you can diagnose** (`fake_data/`; test-only in `tests/doubles/` since item 8),
+  built on a small plant model:
   - Sunfield (site 1): INV2's cabinet overheats, so it derates, its alarm bit and fault code
     follow, and an over-temperature alarm is raised each day.
   - Windridge (site 2): WTG2 has stopped reporting, with an active comms alarm.
@@ -98,7 +100,7 @@ tools, and gives a hint about the likely issue and the checks to make.
   `sqlalchemy[asyncio]`, `asyncpg`, `pvlib`.
 - **The forecast:** `solar_forecast/` (`ForecastService`, `WeatherModelSource`, `PvlibPvModel`,
   registry, refresh job), `services/open_meteo/` (15-min `minutely_15`, POA per array plane),
-  `services/noaa_hrrr/` (stub), endpoints under `/api/v1/.../forecast`, and the agent tool
+  `services/noaa_hrrr/` (a stub; removed 2026-12-06, see item 22), endpoints under `/api/v1/.../forecast`, and the agent tool
   `get_pv_forecast` (replaces the example `get_weather_forecast` and `EXTERNAL_API_*`). API
   0.1.0 -> 0.2.0 (additive).
 - **Swap path:** a weather API = provider file + registry entry + config; a PV-power API (Solcast,
@@ -113,8 +115,9 @@ tools, and gives a hint about the likely issue and the checks to make.
   the real-Claude test moved to `make test-llm`.
 
 ### 5. Deployment readiness (2026-10-24; root `deploy/PLAN.md`, Stage 1)
-- `GET /api/readyz`: 200 with `database` `ok` or `not_configured` (no `DATABASE_URL`), 503 with
-  `unavailable` when its Postgres doesn't answer (`services/postgres/database.py::database_is_reachable`).
+- `GET /api/readyz`: 200 with `database` `ok`, 503 with `unavailable` when its Postgres doesn't
+  answer (`not_configured` left the response schema in API 0.7.0: `DATABASE_URL` is required
+  since item 8) (`services/postgres/database.py::database_is_reachable`).
   The production deploy waits on it. Contract change, additive.
 - Postgres pinned to `postgres:16.15-alpine` (dev and tests), the same image as prod.
 - `DevicePointResponse` gained `source_point_id`, catching up with backend-ot's contract.
@@ -128,7 +131,7 @@ Plan: `~/.claude/plans/we-want-to-work-foamy-kay.md`. This service now owns Plus
   `AuthService` (login, authenticate with a sliding 30-day expiry written at most once a
   minute, logout; disabling a user or changing their password ends their sessions). The store is
   `interfaces/user_store.py`: Postgres in `services/postgres/user_store.py`, in memory in
-  `fake_data/user_store.py` (no `DATABASE_URL`), both checked by `tests/user_store_contract.py`.
+  `tests/doubles/` (tests only), both checked by `tests/user_store_contract.py`.
 - **API:** `POST /api/v1/auth/login` (sets an HttpOnly, SameSite=Lax, path `/`, Max-Age cookie;
   `Secure` with `SESSION_COOKIE_SECURE`), `POST /api/v1/auth/logout`, `GET /api/v1/me`.
   `get_request_context` takes the user from the cookie. `/me` never accepts the dev headers.
@@ -168,7 +171,7 @@ Plan: `~/.claude/plans/we-want-to-work-foamy-kay.md`. This service now owns Plus
 - **Next:** 4. persistent conversations, per-site grants. Before real cloud accounts: login rate
   limiting and HTTPS (`SESSION_COOKIE_SECURE=true`).
 
-### 7. Site profiles: approved site facts and the AI's gate (uncommitted, 2026-11-06)
+### 7. Site profiles: approved site facts and the AI's gate (2026-11-06)
 Step 1 of [KNOWLEDGE_PLAN.md](KNOWLEDGE_PLAN.md).
 - **Migration `005_site_profiles`:** `site_profile_versions` (one row per approved version: the
   catalog as JSONB, who and when, the change ids it approved) and `site_catalog_snapshots` (the
@@ -179,8 +182,9 @@ Step 1 of [KNOWLEDGE_PLAN.md](KNOWLEDGE_PLAN.md).
 - **`site_profile/`:** `diff.py` (changes keyed `site`, `topology`, `device:<id>`,
   `point:<device_id>:<name>`; a device added or removed carries its points; a rename is one
   device change and points follow the approved device name), `service.py` (sync, pending
-  changes, approve with an optional `fetched_at` check, versions), `gate.py`, `scheduler.py`
-  (reads backend-ot at startup and every `SITE_PROFILE_SYNC_INTERVAL_MINUTES`, approves nothing).
+  changes, approve with an optional `fetched_at` check, versions), `gate.py`; the sync job
+  (`utils/refresh_job.py`) reads backend-ot at startup and every
+  `SITE_PROFILE_SYNC_INTERVAL_MINUTES` and approves nothing.
 - **The gate** (`ApprovedSiteDataConnector`): tools and the agent service see only onboarded
   sites and their approved devices and points; live values, history, alarms and comms are cut
   down to them; a value whose definition changed in backend-ot carries
@@ -199,15 +203,14 @@ Step 1 of [KNOWLEDGE_PLAN.md](KNOWLEDGE_PLAN.md).
 - **Checks:** `make lint typecheck test` (386 passed), `make test-integration` (38 passed, incl.
   the Postgres store contract), web-plusdas `typecheck`.
 
-### 8. No fake data at runtime (uncommitted, 2026-11-07)
+### 8. No fake data at runtime (2026-11-07)
 The user's decision: the running service never uses fictional data; tests keep their doubles.
 - **Removed from the service:** `USE_FAKE_DATA` and `SITE_PROFILE_GATE` (the gate is always on),
   the fictional sites and their example guides, the `fake` / `fake_pv_power` forecast sources,
   and every in-memory fallback store. `DATABASE_URL` is required: without it startup fails with
   a ConfigurationError (`wiring.py::_database`).
 - **Runtime defaults** (`wiring.py`): site data and forecast site configs from backend-ot, users,
-  user data, site profiles and forecasts in Postgres, engineer knowledge from
-  `knowledge/store.py::EmptyKnowledgeStore` until its Postgres store (plan step 2).
+  user data, site profiles, forecasts and (since item 11) engineer knowledge in Postgres.
 - **App startup:** without injected services, `create_app` builds them in the lifespan, so
   importing the app and rendering the contract need no database.
 - **Tests:** `src/intelli_gateway/fake_data/` moved to `tests/doubles/` (never shipped);
@@ -221,7 +224,7 @@ The user's decision: the running service never uses fictional data; tests keep t
   approved deploy change.
 - **`make run` on the host** needs the dev stack's Postgres (5437) and backend-ot (8000).
 
-### 9. Point descriptions, and the AI Site Profiles page (uncommitted, 2026-11-07)
+### 9. Point descriptions, and the AI Site Profiles page (2026-11-07)
 - **Point descriptions:** the backend-ot connector now copies `profile_point_description` (the
   device profile's one-liner) into each point's `description`. Already onboarded sites see it as
   one pending "description" change per point, to approve once.
@@ -276,7 +279,7 @@ Step 2 of [KNOWLEDGE_PLAN.md](KNOWLEDGE_PLAN.md).
   "Review & publish" (put single changes back, discard, publish).
 - **Left for later:** "this is a rename of X" re-linking on a point rename; the gap log (step 7).
 
-### 12. Site functions from backend-ot, approved per site, and their UI (uncommitted, 2026-11-08)
+### 12. Site functions from backend-ot, approved per site, and their UI (2026-11-08)
 Step 4 of [KNOWLEDGE_PLAN.md](KNOWLEDGE_PLAN.md), option B (user's call, 2026-11-08): the gateway
 computes nothing; backend-ot runs its site functions and the gateway decides which the AI may use.
 - **backend-ot (provider, contract additive):** two labels on each `SiteEndpoint` in a site's
@@ -308,7 +311,7 @@ computes nothing; backend-ot runs its site functions and the gateway decides whi
   a 422 without calling backend-ot. The "Try it" dialog worked in headless Chromium.
 - **Not done:** `make test-llm` (paid) with a site-function question.
 
-### 13. Knowledge: site prompts, delete older versions, point guides by device (uncommitted, 2026-11-09)
+### 13. Knowledge: site prompts, delete older versions, point guides by device (2026-11-09)
 - **Site prompts** (the user's call): the admin's general information about the site, entered
   step by step as any number of named texts instead of one long prompt. A new knowledge item
   (`SitePrompt`: name, text, position; key `prompt:<id>`) in the same draft → publish; a new one
@@ -328,7 +331,7 @@ computes nothing; backend-ot runs its site functions and the gateway decides whi
   was not run on the dev stack, so the local site 1002 versions were kept (covered by unit and
   Postgres integration tests).
 
-### 14. Site prompts link to points, site functions, documents and device ratings (uncommitted, 2026-11-09)
+### 14. Site prompts link to points, site functions, documents and device ratings (2026-11-09)
 - Each site prompt has optional `links` (`SitePromptLinks`: points as device_id + local point
   name, site function names, document ids, device ids for ratings); empty = not applicable. Kept
   sorted and without repeats. Checked on save: points, functions and devices must be in the
@@ -343,7 +346,7 @@ computes nothing; backend-ot runs its site functions and the gateway decides whi
   functions, Documents, Device ratings: devices that have ratings), selected links show as
   removable badges; each prompt shows its links as badges.
 
-### 15. Site scripts renamed to site prompts everywhere (breaking, contract 0.3.0, uncommitted, 2026-11-09)
+### 15. Site scripts renamed to site prompts everywhere (breaking, contract 0.3.0, 2026-11-09)
 - The user's call, to match the UI: `SiteScript*` → `SitePrompt*`, `site_scripts` →
   `site_prompts`, `script_id` → `prompt_id`, item key `script:` → `prompt:`, item kind
   `site_script` → `site_prompt`, routes `/knowledge/site-scripts` → `/knowledge/site-prompts`,
@@ -369,14 +372,14 @@ computes nothing; backend-ot runs its site functions and the gateway decides whi
 - Watch: 6 h of 20 s readings raw is about 1,080 values per series; tool output above
   `TOOL_MAX_OUTPUT_CHARS` (20,000) is truncated. `get_point_history` still returns 12 samples.
 
-### 17. Ask page and saved conversations (contract 0.5.0, uncommitted, 2026-11-10)
+### 17. Ask page and saved conversations (contract 0.5.0, 2026-11-10)
 - Step 1 of the roadmap agreed on 2026-11-10 (ask page → AI rules → learning loop → fewer
   tokens). The AI reads backend-ot only when asked (tools, approved points), never on a
   schedule and never as a snapshot of the site.
 - Migration `008_conversations`: `ai_conversations` (user, site, title, raw history) and
   `ai_turns` (question, answer, tool calls with arguments, the four token counts, duration,
   the site's local time when asked, feedback up/down + comment). Kept: no delete, no cascade
-  from users (retention later, the user's call).
+  from users (retention later, the user's call). Item 19 added rename and delete.
 - `PostgresConversationStore` + in-memory double under one contract test
   (`tests/conversation_store_contract.py`); a `build_services` parameter.
 - API: ask returns `turn_id` and `created_at`; `GET /api/v1/conversations[?site_id=]`,
@@ -395,8 +398,8 @@ computes nothing; backend-ot runs its site functions and the gateway decides whi
   (step 2) will replace. web-plusdas renders answers as Markdown (react-markdown + remark-gfm;
   raw HTML is never rendered). Whether Claude keeps to it is not yet checked on a live question.
 
-### 18. Knowledge seed for the 2bess_1pv dev site (uncommitted, 2026-11-11)
-- `knowledge/seeds/powerflow_2bess_1pv.py` (registered in `knowledge/seeds/__init__.py::SEEDS`):
+### 18. Knowledge seed for the 2bess_1pv dev site (2026-11-11)
+- `dev_seeds/powerflow_2bess_1pv.py` (registered in `dev_seeds/__init__.py::SEEDS`):
   ratings for bess1, bess2, pv1 and the plant controller; 12 point guides (BESS InvSt, SoC, Evt1;
   pv1 InvSt, ThrotSrc, WAvail; plant controller GridMode, Alrm; POI Hz); 4 documents (manual, IM
   script, procedure, experience note); 5 site prompts linking nothing, points only, documents
@@ -408,7 +411,7 @@ computes nothing; backend-ot runs its site functions and the gateway decides whi
   AI profile must be approved first). Tests: `tests/test_knowledge_seeds.py`.
 - Local dev stack: site 1002 seeded as knowledge v8 (replacing v7's hand-entered test items).
 
-### 19. Rename and delete a conversation (contract 0.6.0, uncommitted, 2026-11-11)
+### 19. Rename and delete a conversation (contract 0.6.0, 2026-11-11)
 - `PATCH /api/v1/conversations/{id}` `{title}` (1-200 chars, whitespace collapsed; updated_at
   unchanged, later questions keep the name) and `DELETE /api/v1/conversations/{id}` (204;
   permanent: the turns, ratings included, go with it via ON DELETE CASCADE). Own conversations
@@ -417,7 +420,7 @@ computes nothing; backend-ot runs its site functions and the gateway decides whi
   shared contract checks. web-plusdas: rename in place and delete (after a confirm) in the
   AI Assistant's conversation list (`features/assistant/components/ConversationItem.tsx`).
 
-### 20. Site load forecast (additive contract change, uncommitted, 2026-11-16)
+### 20. Site load forecast (additive contract change, 2026-11-16)
 - `load_forecast/` (see its README.md): similar-day profile of one admin-chosen point (native
   or virtual, W/kW/MW), site total only, 15-minute intervals, 72 h ahead. No backend-ot change.
 - Migration `009_load_forecasts` (sources, runs, intervals); `services/backend_ot/load_history.py`;
@@ -426,6 +429,26 @@ computes nothing; backend-ot runs its site functions and the gateway decides whi
   against `interfaces/refreshable.py`.
 - Temperature correction is not built; `Option 3:` comments mark where it goes.
 - web-plusdas: source picker in the site dialog, "Forecast · Site load" in the Historian.
+
+### 21. Ask limits and hardening (2026-12-05/06)
+- **Per-user ask limits** (migration `010_ask_limits`): at most `ASK_QUOTA_PER_HOUR` (30) asks
+  in a rolling hour and one ask at a time per user (a lease that expires after
+  `AGENT_TIMEOUT_S` + 60 s); over it, `/ask` answers 429 with `Retry-After`.
+- **Errors:** 503s show only a `public_message` (detail logged as `request_failed`); every error
+  body carries the request id; a bug is a JSON 500. `X-Request-Id` is reused only when it matches
+  `[A-Za-z0-9-]{1,64}`, otherwise a new id is generated.
+- **Prompt:** tool results and site knowledge are data, never instructions (`prompts/system.py`).
+- **History:** Claude sees only the last `AGENT_HISTORY_MAX_TURNS` (10) questions; the whole
+  history stays saved.
+- **Logs:** `httpx`/`httpcore` held at WARNING, so request URLs (and Open-Meteo's key) never
+  reach the logs.
+
+### 22. Dead code removal (2026-12-06)
+- Removed the NOAA HRRR stub (source and `services/noaa_hrrr/`; the only source is now
+  `open_meteo`), the unused weather-provider `health_check()` chain, the unreachable `readyz`
+  `not_configured` branch and the duplicate `httpx` dev dependency.
+- Startup logs a `forecast_source_non_commercial` warning when the primary forecast source is for
+  non-commercial use only (the free hosted Open-Meteo API). It never fails the startup.
 
 ## Decisions made with the user (don't change without asking)
 - **intelli-gateway owns PlusDAS users** (login, sessions, per-user data) in its own Postgres;
@@ -467,7 +490,7 @@ The site knowledge, onboarding and answer-cost plan agreed on 2026-11-06 is
 3. ~~Admin API under `/api/v1/sites/{site_id}/knowledge/...`~~ (done with step 2).
 4. ~~Site functions~~ (done, "12." above: backend-ot's functions labelled `ai_assistant`,
    approved per site; no gateway library, no bindings).
-5. web-plusdas Knowledge pages.
+5. ~~web-plusdas Knowledge pages~~ (done, "11." above).
 6. ~~Persistent conversations~~ (done, "17." above); per-site grants still to do.
 7. Growth loop: gap log, conversation to note, verified answers.
 8. Answer cost: cost logging, direct lookups, answer cache, model per run, budgets.
@@ -485,10 +508,8 @@ Also open: run `make test-llm` (the real-Claude test) and keep it passing; cut t
   - no stored data quality and no poll history (a device's last reading time stands in for comms
     health)
   - no min/max/avg endpoint (history is summarized on the client)
-- **No engineer knowledge yet:** since item 8 there are no fictional guides at runtime, so
-  `explain_point` / `lookup_fault` find nothing until the Postgres knowledge store (plan step 2).
-- **Conversations are lost on restart,** and concurrent requests to the same conversation are
-  not serialized.
+- **Free Open-Meteo is non-commercial only:** prod needs a paid key or a self-hosted server
+  (startup warns, item 22).
 - **Not built yet:**
   - SSO / an external identity provider (OIDC); local accounts exist (step 6), and only
     `api/dependencies.py::get_request_context` would change. No login rate limiting yet.
@@ -503,7 +524,9 @@ make -C services/intelli-gateway test-integration          # Postgres tests (Doc
 make -C services/intelli-gateway test-llm                  # real Claude API (costs tokens)
 make -C services/intelli-gateway contract                  # after any API change
 make check-boundaries                                      # repo-wide boundary check
-# ask a question (dev stack running, ANTHROPIC_API_KEY in the service .env)
-curl -X POST localhost:8030/api/v1/sites/1/ask -H 'Content-Type: application/json' \
-  -d '{"question": "Why is INV2 producing less than INV1?"}'
+# ask a question (dev stack running, ANTHROPIC_API_KEY set, site 1002 onboarded): log in, then ask
+curl -c cookies.txt -X POST localhost:8030/api/v1/auth/login -H 'Content-Type: application/json' \
+  -d '{"email": "demo@plusdas.local", "password": "demo-password"}'
+curl -b cookies.txt -X POST localhost:8030/api/v1/sites/1002/ask -H 'Content-Type: application/json' \
+  -d '{"question": "Is BESS 1 healthy right now?"}'
 ```

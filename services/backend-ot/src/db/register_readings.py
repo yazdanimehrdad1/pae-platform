@@ -16,7 +16,7 @@ logger = get_logger(__name__)
 
 
 async def insert_register_readings_batch(
-    site_id: str | None,
+    site_id: int | None,
     device_id: int,
     points_readings_list: list[DevicePointsReading],
     timestamp_dt: datetime
@@ -72,7 +72,7 @@ async def insert_register_readings_batch(
 
 
 async def insert_register_reading_single(
-    site_id: str | None,
+    site_id: int | None,
     device_id: int,
     reading: DevicePointsReading,
 ) -> bool:

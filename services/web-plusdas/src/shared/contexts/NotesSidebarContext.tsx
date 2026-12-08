@@ -1,11 +1,5 @@
-import { createContext, useContext, useState, useEffect, ReactNode } from "react";
-
-interface NotesSidebarContextType {
-  isNotesCollapsed: boolean;
-  setIsNotesCollapsed: (collapsed: boolean) => void;
-}
-
-const NotesSidebarContext = createContext<NotesSidebarContextType | undefined>(undefined);
+import { useState, useEffect, ReactNode } from "react";
+import { NotesSidebarContext } from "@/shared/hooks/useNotesSidebar";
 
 const NOTES_PANEL_STORAGE_KEY = "notes_panel_collapsed";
 
@@ -24,12 +18,4 @@ export function NotesSidebarProvider({ children }: { children: ReactNode }) {
       {children}
     </NotesSidebarContext.Provider>
   );
-}
-
-export function useNotesSidebar() {
-  const context = useContext(NotesSidebarContext);
-  if (context === undefined) {
-    throw new Error("useNotesSidebar must be used within a NotesSidebarProvider");
-  }
-  return context;
 }

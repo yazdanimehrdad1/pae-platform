@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { useBreakpoint } from "@/shared/hooks/use-mobile";
+import { useBreakpoint } from "@/shared/hooks/useBreakpoint";
 import { useLocation, useNavigate, useSearchParams, Link } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { Card, CardContent } from "@/components/ui/card";
@@ -140,7 +140,7 @@ export default function SiteDevices() {
 
   const { data, isLoading, isError } = useQuery({
     queryKey: ['site-devices', selectedSite?.id],
-    queryFn: () => devicesApi.getBySite(selectedSite.id),
+    queryFn: () => devicesApi.getBySite(selectedSite!.id),
     enabled: !!selectedSite,
   });
 

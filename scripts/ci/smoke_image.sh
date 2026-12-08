@@ -26,7 +26,7 @@ powerflow)
 	;;
 web-plusdas)
 	name="smoke-web-plusdas-$$"
-	docker run -d --rm --name "$name" -p 127.0.0.1:18080:80 \
+	docker run -d --rm --name "$name" -p 127.0.0.1:18080:8080 \
 		-e API_UPSTREAM=http://backend-ot:8000 \
 		-e POWERFLOW_UPSTREAM=http://powerflow:8000 \
 		-e INTELLI_GATEWAY_UPSTREAM=http://intelli-gateway:8000 \

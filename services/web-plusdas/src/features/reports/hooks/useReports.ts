@@ -9,14 +9,14 @@ import type {
   ReportTemplateCreateRequest,
   ReportTemplateUpdateRequest,
 } from "@/api/types/reports";
+import { REPORT_IDLE_POLL_MS, REPORT_PENDING_POLL_MS } from "@/shared/config/polling";
 import { isPending } from "../lib/format";
 
-// While a report is queued or generating, its list and its page poll until the worker is done.
-const PENDING_POLL_MS = 2000;
+// While a report is queued or generating, its list and its page poll until the worker is done
+// (REPORT_PENDING_POLL_MS).
 // Otherwise the list and the schedules still refresh now and then: the server creates reports on
 // its own (schedules), and there is no push channel to tell the page. React Query only polls while
-// the page is open and its tab visible (refetchIntervalInBackground is off).
-const IDLE_POLL_MS = 30_000;
+// the page is open and its tab visible (refetchIntervalInBackground is off): REPORT_IDLE_POLL_MS.
 
 export const reportKeys = {
   site: (siteId: string) => ["reports", siteId] as const,
@@ -36,7 +36,7 @@ export function useReportRuns(siteId: string) {
   return useQuery({
     queryKey: reportKeys.runs(siteId),
     queryFn: () => reportsApi.listRuns(siteId),
-    refetchInterval: query => (query.state.data?.some((run: ReportRunSummary) => isPending(run.status)) ? PENDING_POLL_MS : IDLE_POLL_MS),
+    refetchInterval: query => (query.state.data?.some((run: ReportRunSummary) => isPending(run.status)) ? REPORT_PENDING_POLL_MS : REPORT_IDLE_POLL_MS),
   });
 }
 
@@ -44,7 +44,7 @@ export function useReportRun(siteId: string, runId: number) {
   return useQuery({
     queryKey: reportKeys.run(siteId, runId),
     queryFn: () => reportsApi.getRun(siteId, runId),
-    refetchInterval: query => (query.state.data && isPending((query.state.data as ReportRunRecord).status) ? PENDING_POLL_MS : false),
+    refetchInterval: query => (query.state.data && isPending((query.state.data as ReportRunRecord).status) ? REPORT_PENDING_POLL_MS : false),
   });
 }
 
@@ -96,7 +96,7 @@ export function useBuilderMutations(siteId: string) {
 
 export function useReportSchedules(siteId: string) {
   // Refreshed like the reports list, so "Next report" moves on after a schedule fires.
-  return useQuery({ queryKey: reportKeys.schedules(siteId), queryFn: () => reportsApi.listSchedules(siteId), refetchInterval: IDLE_POLL_MS });
+  return useQuery({ queryKey: reportKeys.schedules(siteId), queryFn: () => reportsApi.listSchedules(siteId), refetchInterval: REPORT_IDLE_POLL_MS });
 }
 
 export function useScheduleMutations(siteId: string) {

@@ -4,7 +4,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { meApi } from '@/api/me';
 import type { Preference } from '@/api/types/me';
-import { ThemeProvider } from '@/shared/components/theme-provider';
+import { ThemeProvider } from '@/shared/components/ThemeProvider';
 import { DisplayPreferences } from '@/features/settings/components/DisplayPreferences';
 
 const saved = (key: string, value: unknown): Preference => ({ key, value, updated_at: '2026-11-01T00:00:00Z' } as Preference);

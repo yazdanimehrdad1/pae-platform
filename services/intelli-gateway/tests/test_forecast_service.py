@@ -17,12 +17,22 @@ from doubles.forecast import (
     FakeWeatherProvider,
     InMemoryForecastRepository,
 )
-from forecast_fakes import FORECAST_NOW, SITE
+from doubles.forecast_fakes import FORECAST_NOW, SITE
 
 from intelli_gateway.interfaces.pv_forecast_source import PvForecastSource
-from intelli_gateway.schemas.solar_forecast import PVForecast, SiteConfig
+from intelli_gateway.schemas.solar_forecast import (
+    PVForecast,
+    SiteConfig,
+    SourceCapabilities,
+    SourceKind,
+)
 from intelli_gateway.solar_forecast.pv_model import PvlibPvModel
-from intelli_gateway.solar_forecast.service import ForecastService, ForecastSettings, resample
+from intelli_gateway.solar_forecast.service import (
+    ForecastService,
+    ForecastSettings,
+    needs_non_commercial_warning,
+    resample,
+)
 from intelli_gateway.solar_forecast.weather_model_source import WeatherModelSource
 from intelli_gateway.utils.exceptions import (
     ConfigurationError,
@@ -302,3 +312,24 @@ class TestHealth:
 class TestProviderErrorIsAnUpstreamError:
     def test_maps_to_503(self) -> None:
         assert issubclass(ProviderError, UpstreamUnavailableError)
+
+
+def capabilities(commercial_use_allowed: bool) -> SourceCapabilities:
+    return SourceCapabilities(
+        kind=SourceKind.WEATHER_MODEL,
+        provides_weather=True,
+        resolutions_minutes=(15, 60),
+        max_horizon_hours=72,
+        commercial_use_allowed=commercial_use_allowed,
+    )
+
+
+class TestNonCommercialWarning:
+    def test_warns_for_a_non_commercial_source(self) -> None:
+        assert needs_non_commercial_warning(True, capabilities(commercial_use_allowed=False))
+
+    def test_silent_for_a_commercial_source(self) -> None:
+        assert not needs_non_commercial_warning(True, capabilities(commercial_use_allowed=True))
+
+    def test_silent_while_the_forecast_is_disabled(self) -> None:
+        assert not needs_non_commercial_warning(False, capabilities(commercial_use_allowed=False))

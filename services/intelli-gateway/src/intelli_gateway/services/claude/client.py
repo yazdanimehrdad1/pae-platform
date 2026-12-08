@@ -90,39 +90,33 @@ class AnthropicLLMClient:
         messages = cast("list[BetaMessageParam]", request.messages)
         try:
             # Streaming avoids HTTP timeouts on long outputs; we only need the final message.
-            if settings.claude_refusal_fallback:
-                stream_manager = self._client.beta.messages.stream(
-                    model=settings.claude_model,
-                    max_tokens=settings.claude_max_tokens,
-                    system=system,
-                    tools=tools,
-                    messages=messages,
-                    thinking={"type": "adaptive"},
-                    output_config={"effort": settings.claude_effort},
-                    # Top-level automatic caching: also caches the growing conversation.
-                    cache_control={"type": "ephemeral"},
-                    betas=[REFUSAL_FALLBACK_BETA],
-                    fallbacks="default",
-                )
-            else:
-                stream_manager = self._client.beta.messages.stream(
-                    model=settings.claude_model,
-                    max_tokens=settings.claude_max_tokens,
-                    system=system,
-                    tools=tools,
-                    messages=messages,
-                    thinking={"type": "adaptive"},
-                    output_config={"effort": settings.claude_effort},
-                    cache_control={"type": "ephemeral"},
-                )
+            refusal_fallback = settings.claude_refusal_fallback
+            stream_manager = self._client.beta.messages.stream(
+                model=settings.claude_model,
+                max_tokens=settings.claude_max_tokens,
+                system=system,
+                tools=tools,
+                messages=messages,
+                thinking={"type": "adaptive"},
+                output_config={"effort": settings.claude_effort},
+                # Top-level automatic caching: also caches the growing conversation.
+                cache_control={"type": "ephemeral"},
+                # Unset (omitted from the request) when the refusal fallback is off.
+                betas=[REFUSAL_FALLBACK_BETA] if refusal_fallback else anthropic.omit,
+                fallbacks="default" if refusal_fallback else anthropic.omit,
+            )
             async with stream_manager as stream:
                 message = await stream.get_final_message()
         except (anthropic.RateLimitError, anthropic.OverloadedError) as error:
             raise LLMUnavailableError(
-                f"Claude is busy ({error.status_code}); retry later"
+                f"Claude is busy ({error.status_code}); retry later",
+                public_message="The AI is busy right now. Try again in a minute.",
             ) from error
         except anthropic.AuthenticationError as error:
-            raise LLMUnavailableError("Claude rejected the API credentials") from error
+            raise LLMUnavailableError(
+                "Claude rejected the API credentials",
+                public_message="The AI is not set up on this server. Ask your administrator.",
+            ) from error
         except anthropic.APIStatusError as error:
             logger.error(
                 "claude_api_error",
@@ -134,7 +128,8 @@ class AnthropicLLMClient:
         except TypeError as error:
             # The SDK raises TypeError when no credential source resolves.
             raise LLMUnavailableError(
-                "Claude credentials are not configured (set ANTHROPIC_API_KEY)"
+                "Claude credentials are not configured (set ANTHROPIC_API_KEY)",
+                public_message="The AI is not set up on this server. Ask your administrator.",
             ) from error
 
         content: list[ContentBlock] = [

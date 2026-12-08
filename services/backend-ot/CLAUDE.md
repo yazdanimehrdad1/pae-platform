@@ -3,8 +3,9 @@
 Owns: polling Modbus TCP devices (SEL RTACs) on a schedule and storing their
 register/point readings as time-series in PostgreSQL 16, plus the sites → devices →
 device-points CRUD, live register streaming, and CSV export API (all under `/api`). A device's
-NATIVE points also go in and out as CSV (`helpers/device_points/points_csv.py` = the format and rules,
-pure; `points_csv_import.py` = DB): `GET /device-points/csv-template`, `GET .../device/{id}/csv`, and
+NATIVE points also go in and out as CSV (`helpers/device_points/points_csv.py` = the format,
+`points_csv_parse.py` / `points_csv_plan.py` = the rules, all pure, models in `schemas/points_csv_models.py`;
+`points_csv_import.py` = DB; routes in `api/routers/device_points_csv.py`): `GET /device-points/csv-template`, `GET .../device/{id}/csv`, and
 `POST .../device/{id}/csv-import` (a `text/csv` body, no python-multipart; a dry run by default; applied
 in one transaction, nothing while the file has a problem).
 Does NOT own: the upstream Modbus aggregator/RTAC itself (external, `AGGREGATOR_MODBUS_HOST`),
@@ -15,10 +16,11 @@ the DAS data-acquisition API (`pae-das-api`), or any downstream dashboard/analyt
   `uv add` / `uv add --dev` (dev tools live in the `[dependency-groups] dev` group, never shipped
   in the image). The Dockerfile installs from the lock with `uv sync --frozen --no-dev`.
 - Divergences from the global Python rules: types are checked with **mypy, not pyright**
-  (`make typecheck`, not yet blocking); formatting is **black + ruff** (line-length 100).
+  (`make typecheck`, blocking); formatting is **black + ruff** (line-length 100).
 - Imports are flat — modules import as `from config import ...`, `from db.connection import ...`,
   NOT a package. pytest gets `src` via `pythonpath` in pyproject, so plain `uv run pytest` works;
-  other entry points (`scripts/*.py`, the image) put `src` on the path themselves.
+  other entry points (`scripts/*.py`, the dev-only `tools/*.py` (contract + Postman export, not in the
+  image), the image) put `src` on the path themselves.
 - There is no auth layer at all yet; every endpoint is unauthenticated. `/api/healthz`
   must stay that way — the Docker HEALTHCHECK and the production health checks hit it.
 
@@ -43,7 +45,7 @@ directory). Same Makefile on Windows — it runs recipes in Git for Windows' sh.
 - Run on the host: `make run` (needs pg+redis reachable) · `make migrate`.
 - Schema changes: use the `add-migration` skill. API changes: use the `add-endpoint` skill.
 - Postman: `make postman` writes `postman/backend-ot.postman_collection.json` from the app's OpenAPI
-  spec (`src/postman_collection.py`). The folder is gitignored: each developer generates it locally.
+  spec (`tools/postman_collection.py`). The folder is gitignored: each developer generates it locally.
   Rerun it after route changes; requests use `{{baseUrl}}`.
 - Checks: the root `test-runner` agent runs lint/tests and reports only failures.
 
@@ -64,7 +66,7 @@ directory). Same Makefile on Windows — it runs recipes in Git for Windows' sh.
 - **Consumes** `contracts/powerflow/sites.json` and `contracts/modbus/powerflow.registers.json` (dev
   seed only): `tests/seed_db/powerflow_seed.py` builds a powerflow site (its profile from `PROFILE_BY_SITE`, one
   device per point-standard device reading `powerflow:502` directly, zero-based, its `demo`
-  registers (at most 15, checked by `validate_device_registers`) as NATIVE points, the SLD).
+  registers (at most 15, checked by `validate_device_registers`) as NATIVE points, the SLD, and for 2bess_1pv report templates and six dashboards (`build_dashboards`, together every panel type, on the site's free ranks; one is re-created only if no dashboard has its name)).
   `make seed-db-powerflow SITE=<site> [REPLACE=1]` (dev stack; root `make seed-2bess-1pv`, or
   `make seed-powerflow-site SITE=<site>`). `REPLACE=1` (`--replace`) deletes the powerflow site
   first and seeds it fresh; it refuses any site without powerflow's marker in its description. Strict models: `schemas/tests_models/powerflow_contract.py`.
@@ -100,9 +102,8 @@ integration tests, and seed/mock data alike.
   model to `schemas/api_models/` and delete the test-only copy.
 - **No `Any`, no bare `dict`/`list`** for structured data. Precise generics are fine only
   for true lookup maps (e.g. `dict[str, Site]`, `dict[str, str]` enum labels).
-- **Every route declares a `response_model`.** (Legacy exceptions today: `/cache/*` except
-  get, `/readyz`, `/redis_health`, `/db_health` — their test-only mirrors are in
-  `schemas/tests_models/api_responses.py`.)
+- **Every route declares a `response_model`.** (Legacy exception today: `/readyz` — its
+  test-only mirror is in `schemas/tests_models/api_responses.py`.)
 - **In tests:** build requests with the model (`SiteCreateRequest(...)`, the
   `integration.factories` builders) and send `model.model_dump(mode="json")`
   (`exclude_unset=True` for partial updates); parse every response with
@@ -177,7 +178,8 @@ Concretely, write code that already satisfies these:
 ## What this service owns
 - Postgres tables: `sites`, `devices`, `device_points`, `device_points_readings`, `alarm_*`, `report_*`,
   `site_slds` (one single line diagram per site, JSONB, saved with a revision for optimistic
-  locking), `report_templates` and `report_runs` (the reports module, below), `schema_migrations`. `sites.profile` is nullable and unique: a profile is one
+  locking), `report_templates` and `report_runs` (the reports module, below), `site_dashboards`
+  (below), `schema_migrations`. `sites.profile` is nullable and unique: a profile is one
   site's own code (NULL = no site-specific code; there is no shared default profile). Migrations were squashed on 2026-09-22 into a 4-file baseline
   (`001`–`004`, one per table); the old `device_register_map`, `*_configs`,
   `register_readings_raw` and `register_readings_translated` tables no longer exist — don't
@@ -190,8 +192,18 @@ Concretely, write code that already satisfies these:
   each schedule's own reports (keep_last / keep_days). It reads backend-ot data only through
   `reports/data_source.py` (`backend_ot_source.py` implements it in process), so it can be split out later.
   A new block kind: definition + result models, a resolver in `reports/blocks/`, its checks in `validation.py`.
-- Redis: APScheduler leader-election / job locks, plus a `/api/cache` admin CRUD surface
-  (not a message bus). The poll and read paths do NOT use the cache — it is not read-through.
+- Site dashboards (`src/dashboards/`, models in `src/schemas/dashboards/`, router
+  `api/routers/site_dashboards.py`): per-site DashboardDefinitions (time range + panels on a 24-column
+  grid) that engineers build in web-plusdas. backend-ot only stores them and checks them against the
+  site (`dashboards/validation.py`, the same site context reports use): a save naming a point/device/
+  site function not on the site is 400, a read returns what stopped fitting as `problems`. Saves name
+  the `version` they replace (409 otherwise). Up to 5 per site carry a `rank` (1-5, unique per site,
+  partial unique index): the Sites page shows them in that order. The first created gets rank 1;
+  `PUT .../ranking` sets them all at once and doesn't bump versions. Anyone logged in may edit them for now; role-based
+  permissions come later, as one dependency on that router (every write goes through it).
+- Redis: APScheduler leader election and live-stream sessions only (not a message bus, not a
+  cache). The `/api/cache/*`, `/db_health` and `/redis_health` endpoints were removed
+  (2026-12): they exposed internals with no login; don't bring them back.
 - Publishes no events to any broker; there is no DAS API integration.
 
 ## Gotchas
@@ -201,11 +213,13 @@ Concretely, write code that already satisfies these:
 - Migrations are raw numbered SQL in `src/db/migrations/NNN_*.sql`, applied and tracked in
   `schema_migrations` by `scripts/migrate_db.py`. No Alembic — add a new `NNN_*.sql` to change schema.
 - Scheduler uses Redis leader election: only ONE replica polls (job `modbus_poll`, every
-  `POLL_INTERVAL_SECONDS`, default 10). It won't start if Redis is down; `SCHEDULER_ENABLED=false`
+  `POLL_INTERVAL_SECONDS`, default 10). If Redis is down it retries in the background and
+  `/readyz` is 503 until it runs (README "Scheduler and Redis"); `SCHEDULER_ENABLED=false`
   disables it. Polling targets are read from the DB (sites → devices → device-points).
 - A global `validate_time_range` middleware (`src/api/middleware/`) runs on every request
   and rejects bad start/end query params.
-- `main.py` hardcodes `reload=True`; the Dockerfile runs a single uvicorn process.
+- `main.py` auto-reloads only with `API_RELOAD=true` (`make run` sets it); the Dockerfile runs a
+  single uvicorn process.
   There is no gunicorn config in this repo.
 
 ## Output style (keep token usage down)

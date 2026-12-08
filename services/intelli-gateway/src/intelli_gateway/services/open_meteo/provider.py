@@ -28,7 +28,6 @@ from datetime import UTC, datetime, timedelta
 
 import httpx
 from pydantic import SecretStr, ValidationError
-from tenacity import AsyncRetrying, retry_if_exception, stop_after_attempt, wait_exponential
 
 from intelli_gateway.schemas.open_meteo.responses import (
     OpenMeteoErrorResponse,
@@ -43,6 +42,7 @@ from intelli_gateway.schemas.solar_forecast import (
     WeatherProviderCapabilities,
 )
 from intelli_gateway.utils.exceptions import ProviderError
+from intelli_gateway.utils.http_retry import http_retrying
 
 NAME = "open_meteo"
 HOSTED_FREE_HOST = "api.open-meteo.com"
@@ -64,15 +64,6 @@ def to_open_meteo_azimuth(azimuth_deg: float) -> float:
     """Ours: clockwise from north, 180 = south. Open-Meteo: 0 = south, -90 = east, 90 = west."""
     converted = azimuth_deg - 180.0
     return converted + 360.0 if converted < -180.0 else converted
-
-
-def _is_retryable(error: BaseException) -> bool:
-    if isinstance(error, httpx.TransportError):  # connect/read errors and timeouts
-        return True
-    if isinstance(error, httpx.HTTPStatusError):
-        status = error.response.status_code
-        return status == 429 or status >= 500
-    return False
 
 
 class _RateLimiter:
@@ -183,21 +174,6 @@ class OpenMeteoProvider:
             intervals=tuple(intervals),
         )
 
-    async def health_check(self) -> bool:
-        try:
-            await self._get(
-                {
-                    "latitude": 0,
-                    "longitude": 0,
-                    "hourly": "temperature_2m",
-                    "forecast_hours": 1,
-                    "timezone": "UTC",
-                }
-            )
-        except ProviderError:
-            return False
-        return True
-
     async def aclose(self) -> None:
         await self._client.aclose()
 
@@ -236,11 +212,8 @@ class OpenMeteoProvider:
         if self._api_key is not None:
             params = {**params, "apikey": self._api_key.get_secret_value()}
         try:
-            async for attempt in AsyncRetrying(
-                stop=stop_after_attempt(self._attempts),
-                wait=wait_exponential(multiplier=0.5, max=self._max_wait_s),
-                retry=retry_if_exception(_is_retryable),
-                reraise=True,
+            async for attempt in http_retrying(
+                self._attempts, self._max_wait_s, retry_rate_limited=True
             ):
                 with attempt:
                     await self._limiter.acquire()

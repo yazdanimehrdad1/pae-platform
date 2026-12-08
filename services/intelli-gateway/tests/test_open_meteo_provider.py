@@ -11,7 +11,7 @@ from datetime import timedelta
 
 import httpx
 import pytest
-from forecast_fakes import (
+from doubles.forecast_fakes import (
     FORECAST_NOW,
     SITE,
     TWO_PLANE_SITE,
@@ -189,13 +189,8 @@ class TestRetries:
         assert len(calls) == 1
 
 
-class TestCapabilitiesAndHealth:
+class TestCapabilities:
     def test_free_hosted_api_is_non_commercial(self) -> None:
         assert not open_meteo_provider().capabilities().commercial_use_allowed
         self_hosted = open_meteo_provider(base_url="http://open-meteo.internal:8080")
         assert self_hosted.capabilities().commercial_use_allowed
-
-    async def test_health_check(self) -> None:
-        assert await open_meteo_provider().health_check()
-        down = open_meteo_provider(lambda request: httpx.Response(503), attempts=1)
-        assert not await down.health_check()

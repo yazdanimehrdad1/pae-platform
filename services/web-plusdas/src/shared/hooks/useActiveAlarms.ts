@@ -1,10 +1,10 @@
 import { useQuery } from "@tanstack/react-query";
 import { alarmsApi } from "@/api";
 import type { ActiveAlarmsSummaryRecord, AlarmSeverity } from "@/api/types/alarms";
+import { ACTIVE_ALARMS_POLL_MS } from "@/shared/config/polling";
 import { SEVERITY, SEVERITIES_HIGH_FIRST } from "@/shared/lib/alarmSeverity";
 
 // backend-ot evaluates alarms about every poll interval; the alarms page polls at the same pace.
-const ACTIVE_ALARMS_POLL_MS = 10_000;
 
 /** Active alarms across every site, polled for app-wide indicators (the sidebar bell). */
 export function useActiveAlarms() {

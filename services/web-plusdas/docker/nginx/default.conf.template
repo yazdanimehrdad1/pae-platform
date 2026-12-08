@@ -23,8 +23,17 @@ map $cookie_plusdas_session $no_session {
 }
 
 server {
-    listen 80;
+    listen 8080;
     root /usr/share/nginx/html;
+    # No nginx version in the Server header or on nginx's own error pages.
+    server_tokens off;
+    # Largest request body. Just above backend-ot's CSV import limit (1,000,000 bytes), so an
+    # oversized CSV reaches backend-ot and gets its readable 413, not nginx's HTML page. Every
+    # other body (JSON, knowledge text) is far smaller.
+    client_max_body_size 2m;
+    # CSP, nosniff, Referrer-Policy, X-Frame-Options; repeated in each location below that sets
+    # its own add_header (nginx drops the inherited ones there).
+    include /etc/nginx/snippets/security-headers.conf;
     resolver ${NGINX_RESOLVER} valid=10s ipv6=off;
     resolver_timeout 5s;
 
@@ -113,6 +122,10 @@ server {
         rewrite ^/intelli-gateway-api/(.*)$ /api/$1 break;
         proxy_pass $intelli_gateway_upstream;
         proxy_http_version 1.1;
+        # An AI ask runs up to the gateway's AGENT_TIMEOUT_S (180 s) plus loading and saving;
+        # nginx's default 60 s would answer 504 while the gateway is still working. Matches the
+        # gateway's ask lease (AGENT_TIMEOUT_S + 60 s).
+        proxy_read_timeout 240s;
         proxy_set_header Host $host;
         proxy_set_header X-Real-IP $remote_addr;
         proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
@@ -138,17 +151,20 @@ server {
     # Vite's hashed build output: the file name changes with the content, so cache forever.
     location /assets/ {
         add_header Cache-Control "public, max-age=31536000, immutable";
+        include /etc/nginx/snippets/security-headers.conf;
         try_files $uri =404;
     }
 
     # Runtime config, written at container start: never cache.
     location = /config.js {
         add_header Cache-Control "no-store";
+        include /etc/nginx/snippets/security-headers.conf;
     }
 
     # The app shell must always be revalidated so a deploy is picked up immediately.
     location = /index.html {
         add_header Cache-Control "no-cache";
+        include /etc/nginx/snippets/security-headers.conf;
     }
 
     # SPA fallback: client-side routes (e.g. /sites/manage) get index.html.

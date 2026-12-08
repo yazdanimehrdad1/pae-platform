@@ -1,7 +1,13 @@
-"""Polling helpers for Modbus data collection."""
+"""Polling helpers for Modbus data collection.
+
+Every Modbus read goes through ModbusClient.read_registers_async, which runs the blocking
+pymodbus call on the Modbus thread pool: the event loop keeps serving the API while devices
+answer (or time out), and the devices of a site are read in parallel.
+"""
 
 import asyncio
 from datetime import UTC, datetime
+from typing import TypeVar, cast
 
 from config import settings
 from constants import MODBUS_MAX_REGISTERS_PER_READ
@@ -10,12 +16,99 @@ from helpers.modbus import translate_modbus_error
 from helpers.modbus.modbus_data_mapping import map_modbus_data_to_device_points
 from helpers.modbus.store_data_readings import DbStoreResult, store_device_data_in_db
 from helpers.sites import get_complete_site_data_with_points
-from helpers.workers.device_poll import get_enabled_devices_to_poll, read_device_registers
 from logger import get_logger
-from schemas.api_models import DeviceListItem, DeviceWithPoints, PollingConfig, PollResult
+from schemas.api_models import (
+    DeviceListItem,
+    DeviceScanRanges,
+    ModbusRegisterValues,
+    PollingConfig,
+    PollResult,
+)
 from schemas.internal_models import DevicePollResult, FailedScanRange, RegisterMap
+from services.modbus.client import ModbusClient, require_readable_register_kind
 
 logger = get_logger(__name__)
+
+modbus_client = ModbusClient()
+
+DeviceT = TypeVar("DeviceT", bound=DeviceListItem)
+
+
+async def get_enabled_devices_to_poll(
+    site_devices: list[DeviceT], site_name: str = ""
+) -> list[DeviceT]:
+    """Return the devices of a site that have polling enabled."""
+    devices_to_poll = []
+    for device in site_devices:
+        if device.poll_enabled:
+            devices_to_poll.append(device)
+            logger.debug(f"site_name='{site_name}', device_name='{device.name}': polling enabled")
+        else:
+            logger.debug(
+                f"site_name='{site_name}', device_name='{device.name}': polling disabled, skipping"
+            )
+
+    logger.info(
+        f"site_name='{site_name}': {len(devices_to_poll)}/{len(site_devices)} device(s) enabled for polling"
+    )
+    return devices_to_poll
+
+
+def _device_request_timeout(device: DeviceListItem) -> float | None:
+    """The timeout a read of this device uses: its own, or None for the global setting.
+
+    Aggregator reads always use the global setting: the timeout belongs to the aggregator.
+    """
+    if device.read_from_aggregator:
+        return None
+    return device.timeout or None
+
+
+async def read_device_registers(
+    device: DeviceListItem,
+    polling_config: PollingConfig,
+    site_name: str = "",
+) -> ModbusRegisterValues:
+    """
+    Read one block of Modbus registers for a device, off the event loop.
+
+    Aggregator devices are read from AGGREGATOR_MODBUS_HOST/PORT with the global timeout;
+    others from their own host/port with their own timeout (falling back to the global one).
+
+    Raises:
+        ValueError: The register kind is not holding, input or coils.
+        Exception: The Modbus read failed (translate with translate_modbus_error).
+    """
+    address = polling_config.poll_address
+    count = polling_config.poll_count
+    kind = polling_config.poll_kind
+
+    require_readable_register_kind(kind)
+
+    logger.debug(
+        f"site_name='{site_name}', device_name='{device.name}': "
+        f"reading {kind} registers at address={address}, count={count}, "
+        f"server_address={device.server_address}"
+    )
+
+    host = None if device.read_from_aggregator else device.host
+    port = None if device.read_from_aggregator else device.port
+
+    modbus_data = await modbus_client.read_registers_async(
+        kind=kind,
+        address=address,
+        count=count,
+        server_id=device.server_address,
+        host=host,
+        port=port,
+        timeout=_device_request_timeout(device),
+    )
+
+    logger.info(
+        f"site_name='{site_name}', device_name='{device.name}': "
+        f"successfully read {len(modbus_data)} {kind} registers at address={address}"
+    )
+    return modbus_data
 
 
 async def poll_modbus_registers_per_site(site_id: int) -> None:
@@ -43,7 +136,7 @@ async def poll_modbus_registers_per_site(site_id: int) -> None:
 
         enabled_devices_to_poll = await get_enabled_devices_to_poll(devices_list, site_name)
 
-        results: list[PollResult] = await asyncio.gather(
+        results: list[PollResult | BaseException] = await asyncio.gather(
             *[poll_single_device_modbus(site_name, device) for device in enabled_devices_to_poll],
             return_exceptions=True
         )
@@ -53,46 +146,34 @@ async def poll_modbus_registers_per_site(site_id: int) -> None:
             if isinstance(result, Exception):
                 device_name = enabled_devices_to_poll[i].name if i < len(enabled_devices_to_poll) else "unknown"
                 logger.error(f"Unexpected error polling device '{device_name}': {result}", exc_info=True)
-                processed_results.append({
-                    "device_name": device_name,
-                    "success": False,
-                    "cache_successful": 0,
-                    "cache_failed": 0,
-                    "db_successful": 0,
-                    "db_failed": 0,
-                    "error": str(result)
-                })
+                processed_results.append(PollResult(device_name=device_name, error=str(result)))
             else:
-                processed_results.append(result)
+                # A PollResult (a cancelled poll's BaseException would fail on .success below).
+                processed_results.append(cast(PollResult, result))
 
-        results = processed_results
-
-        successful_devices = sum(1 for r in results if r.get("success", False))
-        failed_devices = len(results) - successful_devices
-        total_cache_successful = sum(r.get("cache_successful", 0) for r in results)
-        total_cache_failed = sum(r.get("cache_failed", 0) for r in results)
-        total_db_successful = sum(r.get("db_successful", 0) for r in results)
-        total_db_failed = sum(r.get("db_failed", 0) for r in results)
+        successful_devices = sum(1 for r in processed_results if r.success)
+        failed_devices = len(processed_results) - successful_devices
+        total_db_successful = sum(r.db_successful for r in processed_results)
+        total_db_failed = sum(r.db_failed for r in processed_results)
 
         logger.info(
             f"Modbus polling job completed: "
             f"{successful_devices} device(s) successful, {failed_devices} device(s) failed | "
-            f"Cache: {total_cache_successful} successful, {total_cache_failed} failed | "
             f"Database: {total_db_successful} successful, {total_db_failed} failed"
         )
 
-        for result in results:
-            if not result.get("success", False):
+        for poll_result in processed_results:
+            if not poll_result.success:
                 logger.warning(
-                    f"Device '{result.get('device_name', 'unknown')}' polling failed: "
-                    f"{result.get('error', 'Unknown error')}"
+                    f"Device '{poll_result.device_name}' polling failed: "
+                    f"{poll_result.error or 'Unknown error'}"
                 )
 
     except Exception as e:
         logger.error(f"Error in Modbus polling job: {e}", exc_info=True)
 
 
-async def poll_single_device_modbus(site_name: str, device: DeviceWithPoints) -> PollResult:
+async def poll_single_device_modbus(site_name: str, device: DeviceListItem) -> PollResult:
     """
     Poll a single device using its scan_ranges.
     If scan_ranges is None the device is skipped (no ranges configured yet).
@@ -100,18 +181,11 @@ async def poll_single_device_modbus(site_name: str, device: DeviceWithPoints) ->
     readings, never from registers.
     """
     device_name = device.name
-    result: PollResult = {
-        "device_name": device_name,
-        "success": False,
-        "cache_successful": 0,
-        "cache_failed": 0,
-        "db_successful": 0,
-        "db_failed": 0,
-        "error": None
-    }
+    result = PollResult(device_name=device_name)
 
-    if device.scan_ranges is None:
-        result["error"] = "No scan_ranges configured — set them via POST /device or PUT /scan-ranges"
+    scan_ranges = device.scan_ranges
+    if scan_ranges is None:
+        result.error = "No scan_ranges configured — set them via POST /device or PUT /scan-ranges"
         logger.warning(
             "site_name='%s', device_name='%s': no scan_ranges configured, skipping poll",
             site_name, device_name,
@@ -146,7 +220,7 @@ async def poll_single_device_modbus(site_name: str, device: DeviceWithPoints) ->
         timestamp_dt = datetime.now(UTC)
 
         scan_poll_result: DevicePollResult = await _poll_device_scan_ranges(
-            device, site_name
+            device, scan_ranges, site_name
         )
         if scan_poll_result.failed_ranges:
             logger.warning(
@@ -163,7 +237,7 @@ async def poll_single_device_modbus(site_name: str, device: DeviceWithPoints) ->
         )
 
         if not mapped_raw_registers_to_device_points_all:
-            result["error"] = "No recorded device points configured — skipping DB store"
+            result.error = "No recorded device points configured — skipping DB store"
             logger.warning(
                 f"site_name='{site_name}', device_name='{device_name}': "
                 "no recorded device points configured — skipping DB store"
@@ -173,7 +247,7 @@ async def poll_single_device_modbus(site_name: str, device: DeviceWithPoints) ->
         # Check if any readings have a non-null derived_value
         has_any_reading = any(reading.derived_value is not None for reading in mapped_raw_registers_to_device_points_all)
         if not has_any_reading:
-            result["error"] = "All readings null — complete poll failure"
+            result.error = "All readings null — complete poll failure"
             logger.warning(
                 f"site_name='{site_name}', device_name='{device_name}': "
                 "all readings are null (complete poll failure) — skipping DB store"
@@ -191,9 +265,9 @@ async def poll_single_device_modbus(site_name: str, device: DeviceWithPoints) ->
         total_db_successful = db_result.successful
         total_db_failed = db_result.failed
 
-        result["success"] = True
-        result["db_successful"] = total_db_successful
-        result["db_failed"] = total_db_failed
+        result.success = True
+        result.db_successful = total_db_successful
+        result.db_failed = total_db_failed
 
         logger.info(
             f"site_name='{site_name}', device_name='{device_name}': polling completed — "
@@ -203,10 +277,12 @@ async def poll_single_device_modbus(site_name: str, device: DeviceWithPoints) ->
     except Exception as e:
         error_host = settings.modbus_host if device.read_from_aggregator else device.host
         error_port = settings.modbus_port if device.read_from_aggregator else device.port
-        status_code, error_message = translate_modbus_error(e, host=error_host, port=error_port)
-        result["error"] = f"status_code={status_code}, error_message={error_message}"
+        status_code, error_message = translate_modbus_error(
+            e, host=error_host, port=error_port, timeout=_device_request_timeout(device)
+        )
+        result.error = f"status_code={status_code}, error_message={error_message}"
         logger.error(
-            f"site_name='{site_name}', device_name='{device_name}': polling error — {result['error']}",
+            f"site_name='{site_name}', device_name='{device_name}': polling error — {result.error}",
             exc_info=True
         )
 
@@ -215,6 +291,7 @@ async def poll_single_device_modbus(site_name: str, device: DeviceWithPoints) ->
 
 async def _poll_device_scan_ranges(
     device: DeviceListItem,
+    scan_ranges: DeviceScanRanges,
     site_name: str,
 ) -> DevicePollResult:
     """
@@ -226,9 +303,9 @@ async def _poll_device_scan_ranges(
     addr_offset = -1 if device.modbus_address_mode == "one_based" else 0
 
     for poll_kind, range_list in [
-        ("holding", device.scan_ranges.holding),
-        ("input", device.scan_ranges.input),
-        ("coils", device.scan_ranges.coils),
+        ("holding", scan_ranges.holding),
+        ("input", scan_ranges.input),
+        ("coils", scan_ranges.coils),
     ]:
         for range_block in range_list:
             request_address = range_block.start_index + addr_offset
@@ -248,7 +325,12 @@ async def _poll_device_scan_ranges(
                 error_host = settings.modbus_host if device.read_from_aggregator else (device.host or "unknown")
                 error_port = settings.modbus_port if device.read_from_aggregator else (device.port or "unknown")
                 try:
-                    status_code, error_message = translate_modbus_error(error, host=error_host, port=error_port)
+                    status_code, error_message = translate_modbus_error(
+                        error,
+                        host=error_host,
+                        port=error_port,
+                        timeout=_device_request_timeout(device),
+                    )
                 except Exception as translate_error:
                     status_code = 500
                     error_message = (

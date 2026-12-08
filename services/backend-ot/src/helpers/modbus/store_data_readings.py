@@ -19,7 +19,7 @@ class DbStoreResult:
 
 async def store_device_data_in_db(
     device_id: int,
-    site_id: str,
+    site_id: int,
     points_readings_list: list[DevicePointsReading],
     timestamp_dt: datetime,
     device_name: str = "",

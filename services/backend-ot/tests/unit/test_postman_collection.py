@@ -10,7 +10,7 @@ import json
 
 from app import app
 from postman_collection import BASE_URL_VARIABLE, build_postman_collection
-from schemas.postman_models import POSTMAN_SCHEMA_URL, PostmanItem
+from postman_models import POSTMAN_SCHEMA_URL, PostmanItem
 
 SPEC = {
     "info": {"title": "Demo API", "description": "demo"},

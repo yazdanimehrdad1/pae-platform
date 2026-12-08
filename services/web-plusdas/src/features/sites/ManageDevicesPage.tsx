@@ -13,12 +13,12 @@ import {
   AlertDialog, AlertDialogContent, AlertDialogHeader, AlertDialogTitle, AlertDialogDescription,
   AlertDialogFooter, AlertDialogCancel, AlertDialogAction,
 } from "@/components/ui/alert-dialog";
-import { toast } from "@/shared/hooks/use-toast";
+import { toast } from "@/shared/hooks/useToast";
 import { devicesApi } from "@/api";
 import { getErrorMessage } from "@/api/client";
 import type { DeviceCreateRequest, DeviceRecord, PvArrayConfigRequest } from "@/api/types/devices";
 import { Plus, Pencil, Trash2, RotateCcw, AlertTriangle, ArrowLeft } from "lucide-react";
-import { DeviceFormDialog } from "./DeviceFormDialog";
+import { DeviceFormDialog } from "./components/DeviceFormDialog";
 import { pvArrayKey, savePvArray, useDevicePvArray } from "./hooks/useDevicePvArray";
 
 export default function ManageDevicesPage() {

@@ -43,8 +43,5 @@ class WeatherModelSource:
             intervals=tuple(self._pv_model.compute(site, weather)),
         )
 
-    async def health_check(self) -> bool:
-        return await self._provider.health_check()
-
     async def aclose(self) -> None:
         await self._provider.aclose()

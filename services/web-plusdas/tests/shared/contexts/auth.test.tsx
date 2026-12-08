@@ -6,7 +6,8 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { authApi } from '@/api/me';
 import { client, isUnauthorized } from '@/api/client';
 import type { MeResponse } from '@/api/types/me';
-import { AuthProvider, useAuth } from '@/shared/contexts/auth';
+import { AuthProvider } from '@/shared/contexts/auth';
+import { useAuth } from '@/shared/hooks/useAuth';
 
 const ANA: MeResponse = { id: 3, email: 'ana@example.com', display_name: 'Ana R', role: 'admin' };
 const unauthorized = { detail: 'not logged in', status: 401 };

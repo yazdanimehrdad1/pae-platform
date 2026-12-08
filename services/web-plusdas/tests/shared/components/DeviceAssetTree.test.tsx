@@ -9,10 +9,10 @@ import { siteFunctionsApi } from '@/api/siteFunctions';
 import type { SiteEndpointInfo } from '@/api/types/siteFunctions';
 import type { DevicePointsEntry } from '@/api/types/devices';
 import type { DevicePoint } from '@/api/types/devicePoints';
-import { toast } from '@/shared/hooks/use-toast';
+import { toast } from '@/shared/hooks/useToast';
 import { DeviceAssetTree } from '@/shared/components/DeviceAssetTree';
 
-vi.mock('@/shared/hooks/use-toast', () => ({ toast: vi.fn() }));
+vi.mock('@/shared/hooks/useToast', () => ({ toast: vi.fn() }));
 
 const point = (id: number, name: string, category: string, detail: Partial<DevicePoint> = {}) =>
   ({ id, name, category, data_type: 'uint16', ...detail } as DevicePoint);

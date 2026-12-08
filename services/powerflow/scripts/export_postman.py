@@ -91,6 +91,10 @@ def json_body(method: str, path: str) -> object | None:
             "defaults": {"soc_low_pct": 20, "soc_high_pct": 80, "rest_s": 300},
             "bess": {"bess1": {"discharge_pct": 80, "p_noise_std_pct": 5, "ramp_kw_per_s": 50}},
         }
+    if method == "put" and path == "/api/sim/run-preset":
+        return {"name": "gentle_cycling"}  # null: back to manual
+    if method == "put" and path == "/api/sim/random-events":
+        return {"enabled": True, "events_per_day": 3}  # "scenarios": [...] to draw from some
     if method == "post" and path == "/api/sim/event-scenario/start":
         return {"name": "bess1_trip"}  # now; add "at_step": N to schedule it
     if method == "post" and path == "/api/sim/event-scenario/stop":

@@ -9,6 +9,9 @@ const LiveData = lazy(() => import("@/features/live-data/LiveDataPage"));
 const Alarms = lazy(() => import("@/features/alarms/AlarmsPage"));
 const Sites = lazy(() => import("@/features/sites/SitesPage"));
 const ManageSites = lazy(() => import("@/features/sites/ManageSitesPage"));
+const SiteDashboard = lazy(() => import("@/features/site-dashboard/SiteDashboardPage"));
+// The ranked dashboards an expanded site card steps through on the Sites page (app/ joins the two features).
+const SiteRankedDashboards = lazy(() => import("@/features/site-dashboard/SiteRankedDashboards"));
 const SiteDevices = lazy(() => import("@/features/sites/SiteDevicesPage"));
 const ManageDevices = lazy(() => import("@/features/sites/ManageDevicesPage"));
 const DeviceDetails = lazy(() => import("@/features/devices/DeviceDetailsPage"));
@@ -16,9 +19,7 @@ const Reports = lazy(() => import("@/features/reports/ReportsPage"));
 const ReportView = lazy(() => import("@/features/reports/ReportViewPage"));
 const ReportBuilder = lazy(() => import("@/features/reports/ReportBuilderPage"));
 const SLD = lazy(() => import("@/features/sld/SLDPage"));
-const TaskBuilder = lazy(() => import("@/features/task-builder/TaskBuilderPage"));
 const Simulation = lazy(() => import("@/features/simulation/SimulationPage"));
-const Optimization = lazy(() => import("@/features/optimization/OptimizationPage"));
 const NotesPage = lazy(() => import("@/features/notes/NotesPage"));
 const Assistant = lazy(() => import("@/features/assistant/AssistantPage"));
 const Settings = lazy(() => import("@/features/settings/SettingsPage"));
@@ -47,8 +48,9 @@ export const AppRoutes = () => {
           <Route path="/health" element={<Navigate to="/alarms" replace />} />
           <Route path="/historian" element={<DashboardLayout><Historian /></DashboardLayout>} />
           <Route path="/live-data" element={<DashboardLayout><LiveData /></DashboardLayout>} />
-          <Route path="/sites" element={<DashboardLayout><Sites /></DashboardLayout>} />
+          <Route path="/sites" element={<DashboardLayout><Sites SiteDetail={SiteRankedDashboards} /></DashboardLayout>} />
           <Route path="/sites/manage" element={<DashboardLayout><ManageSites /></DashboardLayout>} />
+          <Route path="/sites/:siteId" element={<DashboardLayout><SiteDashboard /></DashboardLayout>} />
           <Route path="/site-devices" element={<DashboardLayout><SiteDevices /></DashboardLayout>} />
           <Route path="/site-devices/manage" element={<DashboardLayout><ManageDevices /></DashboardLayout>} />
           <Route path="/devices/:deviceId" element={<DashboardLayout><DeviceDetails /></DashboardLayout>} />
@@ -56,9 +58,7 @@ export const AppRoutes = () => {
           <Route path="/reports/:siteId/runs/:runId" element={<DashboardLayout><ReportView /></DashboardLayout>} />
           <Route path="/reports/:siteId/builder" element={<DashboardLayout><ReportBuilder /></DashboardLayout>} />
           <Route path="/sld" element={<DashboardLayout><SLD /></DashboardLayout>} />
-          <Route path="/task-builder" element={<DashboardLayout><TaskBuilder /></DashboardLayout>} />
           <Route path="/simulation" element={<DashboardLayout><Simulation /></DashboardLayout>} />
-          <Route path="/optimization" element={<DashboardLayout><Optimization /></DashboardLayout>} />
           <Route path="/users" element={<DashboardLayout><Users /></DashboardLayout>} />
           <Route path="/site-profiles" element={<DashboardLayout><SiteProfiles /></DashboardLayout>} />
           <Route path="/site-profiles/:siteId" element={<DashboardLayout><SiteProfileDetail /></DashboardLayout>} />

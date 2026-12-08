@@ -4,7 +4,8 @@ SQLAlchemy async session management utilities.
 Provides helper functions for working with async database sessions.
 """
 
-from contextlib import AbstractAsyncContextManager, asynccontextmanager
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -15,7 +16,7 @@ logger = get_logger(__name__)
 
 
 @asynccontextmanager
-async def get_session() -> AbstractAsyncContextManager[AsyncSession]:
+async def get_session() -> AsyncIterator[AsyncSession]:
     """
     Get async database session.
 

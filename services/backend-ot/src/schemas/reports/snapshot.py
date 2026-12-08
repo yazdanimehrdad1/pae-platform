@@ -15,7 +15,7 @@ from schemas.api_models.alarms import AlarmSeverity
 from schemas.api_models.responses import PointTimeseries
 from schemas.reports.definition import PointStat, ReportDefinition
 
-SNAPSHOT_SCHEMA_VERSION = 1
+SNAPSHOT_SCHEMA_VERSION: Literal[1] = 1
 
 
 class _BlockResult(BaseModel):

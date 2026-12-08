@@ -2,9 +2,9 @@
 
 from datetime import timedelta
 
+from doubles.fakes import FIXED_NOW
 from doubles.knowledge_store import InMemoryKnowledgeStore
 from doubles.site_data import FakeSiteDataConnector
-from fakes import FIXED_NOW
 
 
 class TestPlantModelAtMidday:

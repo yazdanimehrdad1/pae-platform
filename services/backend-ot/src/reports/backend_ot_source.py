@@ -11,9 +11,10 @@ from collections.abc import Iterable
 from datetime import datetime
 
 from pydantic import BaseModel
-from sqlalchemy import and_, select
+from sqlalchemy import ColumnElement, and_, select
 from sqlalchemy import func as sql_func
 from sqlalchemy.dialects.postgresql import aggregate_order_by, array_agg
+from sqlalchemy.orm import InstrumentedAttribute
 
 import db.devices as devices_db
 import db.sites as sites_db
@@ -159,7 +160,7 @@ async def _stored_point_stats(
         array_agg(aggregate_order_by(value, timestamp.asc()))[1].label("first"),
         array_agg(aggregate_order_by(value, timestamp.desc()))[1].label("last"),
     ]
-    group_by = [DevicePointsReading.device_point_id]
+    group_by: list[ColumnElement[typing.Any] | InstrumentedAttribute[int]] = [DevicePointsReading.device_point_id]
     if bucket_column is not None:
         columns.append(bucket_column)
         group_by.append(bucket_column)

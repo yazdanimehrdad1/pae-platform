@@ -1,16 +1,20 @@
 """The HTTP API end to end, in process, with fake data and a scripted Claude."""
 
+import asyncio
+
 import httpx
+from doubles.conversation_store import InMemoryConversationStore
+from doubles.fakes import ScriptedLLMClient, fixed_clock, make_settings, response, text, tool_use
 from doubles.services import build_test_services
-from fakes import ScriptedLLMClient, fixed_clock, make_settings, response, text, tool_use
 
 from intelli_gateway.app import create_app
 from intelli_gateway.config import Settings
-from intelli_gateway.schemas.agent import LLMRequest, LLMResponse
+from intelli_gateway.schemas.agent import ChatMessage, LLMRequest, LLMResponse
 from intelli_gateway.schemas.api_models.responses import (
     AskResponse,
     ConversationResponse,
     ConversationSummaryResponse,
+    ErrorResponse,
     SiteResponse,
     ToolSpecResponse,
     TurnResponse,
@@ -31,7 +35,10 @@ def make_client(settings: Settings, llm: ScriptedLLMClient) -> httpx.AsyncClient
 
 class FailingLLMClient(ScriptedLLMClient):
     async def create(self, request: LLMRequest) -> LLMResponse:
-        raise LLMUnavailableError("Claude is busy (529); retry later")
+        raise LLMUnavailableError(
+            "Claude is busy (529); retry later",
+            public_message="The AI is busy right now. Try again in a minute.",
+        )
 
 
 class TestReadEndpoints:
@@ -196,7 +203,83 @@ class TestAsk:
         async with make_client(settings, FailingLLMClient()) as client:
             response_ = await client.post("/api/v1/sites/1/ask", json={"question": "a"})
         assert response_.status_code == 503
-        assert "busy" in response_.json()["detail"]
+        body = ErrorResponse.model_validate(response_.json())
+        assert body.detail == "The AI is busy right now. Try again in a minute."
+        assert body.request_id == response_.headers["X-Request-Id"]
+
+
+class GatedLLMClient(ScriptedLLMClient):
+    """Answers only once `release` is set, so a test can ask again while an ask is running."""
+
+    def __init__(self) -> None:
+        super().__init__(response(text("first")), response(text("third")))
+        self.called = asyncio.Event()
+        self.release = asyncio.Event()
+
+    async def create(self, request: LLMRequest) -> LLMResponse:
+        self.called.set()
+        await self.release.wait()
+        return await super().create(request)
+
+
+class TestAskLimits:
+    """Per user: at most ASK_QUOTA_PER_HOUR asks in any rolling hour and one running at a time
+    (429 + Retry-After); only an ask that reaches Claude counts."""
+
+    async def test_over_the_hourly_quota(self) -> None:
+        settings = make_settings(AUTH_DEV_HEADERS="true", ASK_QUOTA_PER_HOUR="2")
+        llm = ScriptedLLMClient(response(text("a")), response(text("b")), response(text("c")))
+        async with make_client(settings, llm) as client:
+            for _ in range(2):
+                ok = await client.post("/api/v1/sites/1/ask", json={"question": "a"})
+                assert ok.status_code == 200
+            refused = await client.post("/api/v1/sites/1/ask", json={"question": "a"})
+            other_user = await client.post(
+                "/api/v1/sites/1/ask", json={"question": "a"}, headers={"X-User-Id": "2"}
+            )
+        assert refused.status_code == 429
+        # Both asks were at the (fixed) same moment: a slot frees in an hour.
+        assert refused.headers["Retry-After"] == "3600"
+        assert "2 questions in the last hour" in refused.json()["detail"]
+        # Another user has their own quota.
+        assert other_user.status_code == 200
+        assert len(llm.requests) == 3
+
+    async def test_one_ask_at_a_time(self, settings: Settings) -> None:
+        llm = GatedLLMClient()
+        async with make_client(settings, llm) as client:
+            first = asyncio.create_task(
+                client.post("/api/v1/sites/1/ask", json={"question": "first"})
+            )
+            await llm.called.wait()
+            busy = await client.post("/api/v1/sites/2/ask", json={"question": "second"})
+            llm.release.set()
+            assert (await first).status_code == 200
+            third = await client.post("/api/v1/sites/1/ask", json={"question": "third"})
+        assert busy.status_code == 429
+        assert "still being answered" in busy.json()["detail"]
+        assert int(busy.headers["Retry-After"]) > 0
+        assert third.status_code == 200
+
+    async def test_refused_asks_are_not_counted(self) -> None:
+        settings = make_settings(AUTH_DEV_HEADERS="true", ASK_QUOTA_PER_HOUR="1")
+        async with make_client(settings, ScriptedLLMClient(response(text("ok")))) as client:
+            missing = await client.post("/api/v1/sites/99/ask", json={"question": "a"})
+            forbidden = await client.post(
+                "/api/v1/sites/1/ask", json={"question": "a"}, headers={"X-Site-Ids": "2"}
+            )
+            ok = await client.post("/api/v1/sites/1/ask", json={"question": "a"})
+        assert [missing.status_code, forbidden.status_code, ok.status_code] == [404, 403, 200]
+
+    async def test_a_failed_ask_counts_and_frees_its_lease(self) -> None:
+        settings = make_settings(AUTH_DEV_HEADERS="true", ASK_QUOTA_PER_HOUR="2")
+        async with make_client(settings, FailingLLMClient()) as client:
+            statuses = [
+                (await client.post("/api/v1/sites/1/ask", json={"question": "a"})).status_code
+                for _ in range(3)
+            ]
+        # Not "busy" after a failure (the lease was freed); the failures used the quota.
+        assert statuses == [503, 503, 429]
 
 
 class TestConversations:
@@ -339,3 +422,40 @@ class TestConversations:
             client.headers.pop("X-User-Id")
             response_ = await client.get("/api/v1/conversations")
         assert response_.status_code == 401
+
+
+class TestHistoryCap:
+    """Claude sees only the last AGENT_HISTORY_MAX_TURNS questions of a conversation; the whole
+    history stays saved."""
+
+    async def test_older_questions_are_saved_but_not_sent(self, settings: Settings) -> None:
+        capped = settings.model_copy(update={"agent_history_max_turns": 1})
+        store = InMemoryConversationStore()
+        llm = ScriptedLLMClient(response(text("a1")), response(text("a2")), response(text("a3")))
+        services = build_test_services(capped, llm=llm, clock=fixed_clock, conversation_store=store)
+        transport = httpx.ASGITransport(app=create_app(capped, services))
+        async with httpx.AsyncClient(
+            transport=transport, base_url="http://test", headers=USER
+        ) as client:
+            first = AskResponse.model_validate(
+                (await client.post("/api/v1/sites/1/ask", json={"question": "q1"})).json()
+            )
+            for question in ("q2", "q3"):
+                answered = await client.post(
+                    "/api/v1/sites/1/ask",
+                    json={"question": question, "conversation_id": first.conversation_id},
+                )
+                assert answered.status_code == 200
+
+        def texts(messages: list[ChatMessage]) -> list[str]:
+            return [
+                str(block["text"]).rsplit("\n\n", 1)[-1]  # drop the time lines of a question
+                for message in messages
+                for block in message["content"]
+            ]
+
+        # The third ask sent the second question and answer, then the new question.
+        assert texts(llm.requests[2].messages) == ["q2", "a2", "q3"]
+        saved = await store.get(first.conversation_id)
+        assert saved is not None
+        assert texts(saved.messages) == ["q1", "a1", "q2", "a2", "q3", "a3"]

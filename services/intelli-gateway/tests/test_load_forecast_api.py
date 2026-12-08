@@ -9,6 +9,7 @@ from datetime import UTC, datetime, timedelta
 from typing import cast
 
 import httpx
+from doubles.fakes import ScriptedLLMClient, make_ctx, make_settings
 from doubles.load_forecast import (
     LOAD_DEVICE_ID,
     LOAD_POINT_ID,
@@ -16,7 +17,6 @@ from doubles.load_forecast import (
     NOT_POWER_POINT_ID,
 )
 from doubles.services import build_test_services
-from fakes import ScriptedLLMClient, make_ctx, make_settings
 
 from intelli_gateway.app import create_app
 from intelli_gateway.schemas.api_models.load_forecast import (

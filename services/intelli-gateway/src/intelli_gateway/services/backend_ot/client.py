@@ -12,7 +12,6 @@ from typing import TypeVar
 
 import httpx
 from pydantic import JsonValue, TypeAdapter, ValidationError
-from tenacity import AsyncRetrying, retry_if_exception, stop_after_attempt, wait_exponential
 
 from intelli_gateway.schemas.backend_ot.responses import (
     AlarmEventResponse,
@@ -27,6 +26,7 @@ from intelli_gateway.schemas.backend_ot.responses import (
     TimeseriesResponse,
 )
 from intelli_gateway.utils.exceptions import BackendOtError, InvalidRequestError
+from intelli_gateway.utils.http_retry import http_retrying
 
 T = TypeVar("T")
 QueryValue = str | int | float | bool
@@ -47,12 +47,6 @@ _FUNCTION_RESULT = TypeAdapter(dict[str, JsonValue])
 _FUNCTION_NAME = re.compile(r"^(common|site|device)-[a-z0-9]+(-[a-z0-9]+)*$")
 # backend-ot clamps `max_points` to this range.
 MAX_POINTS_RANGE = (100, 5000)
-
-
-def _is_retryable(error: BaseException) -> bool:
-    if isinstance(error, httpx.TransportError):  # connect/read errors and timeouts
-        return True
-    return isinstance(error, httpx.HTTPStatusError) and error.response.status_code >= 500
 
 
 def _parse(adapter: TypeAdapter[T], body: bytes) -> T:
@@ -216,12 +210,7 @@ class BackendOtClient:
         """client_errors: a 4xx raises InvalidRequestError with backend-ot's message (the
         request was wrong, backend-ot is fine) instead of BackendOtError."""
         try:
-            async for attempt in AsyncRetrying(
-                stop=stop_after_attempt(self._attempts),
-                wait=wait_exponential(multiplier=0.5, max=self._max_wait_s),
-                retry=retry_if_exception(_is_retryable),
-                reraise=True,
-            ):
+            async for attempt in http_retrying(self._attempts, self._max_wait_s):
                 with attempt:
                     response = await self._client.get(path, params=query)
                     if allow_404 and response.status_code == 404:

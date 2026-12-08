@@ -3,9 +3,14 @@
 import asyncio
 from collections.abc import Mapping
 
-from fakes import ScriptedLLMClient, make_ctx, response, text, tool_use
+from doubles.fakes import ScriptedLLMClient, make_ctx, response, text, tool_use
 
-from intelli_gateway.agent.loop import AgentLoop, append_user_text, close_dangling_tool_uses
+from intelli_gateway.agent.loop import (
+    AgentLoop,
+    append_user_text,
+    close_dangling_tool_uses,
+    recent_history_start,
+)
 from intelli_gateway.schemas.agent import ChatMessage, ContentBlock, LLMUsage, SystemBlock
 from intelli_gateway.schemas.context import RequestContext
 from intelli_gateway.schemas.tools import ToolResult, ToolSpec
@@ -231,3 +236,57 @@ async def test_tools_in_one_turn_run_concurrently(provider: LocalToolProvider) -
     )
     await AgentLoop(llm, slow, max_iterations=5, timeout_s=5).run(make_ctx(), SYSTEM, [], "q")
     assert slow.peak == 2
+
+
+def question(words: str) -> ChatMessage:
+    return {"role": "user", "content": [text(words)]}
+
+
+def answer(words: str) -> ChatMessage:
+    return {"role": "assistant", "content": [text(words)]}
+
+
+class TestRecentHistoryStart:
+    """Claude sees only the last N questions; a cut never separates a tool call from its result."""
+
+    def history(self) -> list[ChatMessage]:
+        tool_results: ChatMessage = {
+            "role": "user",
+            "content": [{"type": "tool_result", "tool_use_id": "t1", "content": "{}"}],
+        }
+        return [
+            question("q1"),
+            answer("a1"),
+            question("q2"),
+            {"role": "assistant", "content": [tool_use("t1", "list_points", {})]},
+            tool_results,
+            answer("a2"),
+            question("q3"),
+            answer("a3"),
+        ]
+
+    def test_short_history_is_sent_whole(self) -> None:
+        assert recent_history_start(self.history(), 3) == 0
+        assert recent_history_start(self.history(), 10) == 0
+        assert recent_history_start([], 0) == 0
+
+    def test_long_history_starts_at_a_question(self) -> None:
+        messages = self.history()
+        assert messages[recent_history_start(messages, 2) :][0] == question("q2")
+        assert messages[recent_history_start(messages, 1) :] == [question("q3"), answer("a3")]
+
+    def test_zero_sends_no_history(self) -> None:
+        messages = self.history()
+        assert recent_history_start(messages, 0) == len(messages)
+
+    def test_a_turn_continuing_tool_results_is_not_a_cut_point(self) -> None:
+        # A stopped run leaves tool results; the next question extends that user turn, so it
+        # starts with a tool_result whose tool_use is in the turn before: never cut there.
+        messages: list[ChatMessage] = [
+            question("q1"),
+            {"role": "assistant", "content": [tool_use("t1", "list_points", {})]},
+        ]
+        close_dangling_tool_uses(messages)
+        append_user_text(messages, "q2")
+        messages.append(answer("a2"))
+        assert recent_history_start(messages, 1) == 0

@@ -1,4 +1,4 @@
-import { CircleDashed, Info, OctagonAlert, TriangleAlert, type LucideIcon } from "lucide-react";
+import { Info, OctagonAlert, TriangleAlert, type LucideIcon } from "lucide-react";
 import type { PointSeverity } from "@/api/types/sites";
 
 interface SeverityStyle {
@@ -14,10 +14,3 @@ export const POINT_SEVERITY: Record<PointSeverity, SeverityStyle> = {
   MEDIUM: { label: "Medium", Icon: TriangleAlert, textClass: "text-alarm-medium" },
   LOW: { label: "Low", Icon: Info, textClass: "text-alarm-low" },
 };
-
-// An ALARM point that declares no severity.
-export const UNRATED: SeverityStyle = { label: "Unrated", Icon: CircleDashed, textClass: "text-muted-foreground" };
-
-export function pointSeverityStyle(severity: PointSeverity | null | undefined): SeverityStyle {
-  return severity ? POINT_SEVERITY[severity] : UNRATED;
-}

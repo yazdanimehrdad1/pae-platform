@@ -36,7 +36,10 @@ def cadence_trigger(cadence: ReportCadence, site_timezone: ZoneInfo) -> CronTrig
 
 def next_run_time(cadence: ReportCadence, site_timezone: ZoneInfo, after: datetime) -> datetime:
     """The first time the cadence fires strictly after `after`, in UTC."""
-    fire_time = cadence_trigger(cadence, site_timezone).get_next_fire_time(None, after + timedelta(seconds=1))
+    # APScheduler is untyped: get_next_fire_time returns an aware datetime, or None if it never fires.
+    fire_time: datetime | None = cadence_trigger(cadence, site_timezone).get_next_fire_time(
+        None, after + timedelta(seconds=1)
+    )
     if fire_time is None:  # a cron cadence always fires again
         raise ValueError(f"Cadence {cadence!r} never fires after {after}")
     return fire_time.astimezone(UTC)

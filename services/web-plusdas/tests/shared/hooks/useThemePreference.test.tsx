@@ -5,7 +5,7 @@ import { act, renderHook, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { meApi } from '@/api/me';
 import type { Preference } from '@/api/types/me';
-import { ThemeProvider } from '@/shared/components/theme-provider';
+import { ThemeProvider } from '@/shared/components/ThemeProvider';
 import { useThemePreference } from '@/shared/hooks/useThemePreference';
 
 const STORAGE_KEY = 'vite-ui-theme';

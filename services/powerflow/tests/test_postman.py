@@ -12,6 +12,8 @@ from powerflow.conditions import ConditionChange
 from powerflow.conditions.scenario import EventScenario
 from powerflow.core.auto_dispatch import AutoDispatchRequest
 from powerflow.core.battery import BessBatteryRequest
+from powerflow.core.random_events import RandomEventsRequest
+from powerflow.core.run_presets import RunPresetRequest
 from powerflow.core.setpoints import BessSetpointRequest, PvSetpointRequest
 from powerflow.interfaces.http.routes_conditions import StartScenarioRequest, StopScenarioRequest
 from powerflow.interfaces.http.routes_sim import SpeedRequest, StartRequest
@@ -68,6 +70,8 @@ def test_example_bodies_are_valid() -> None:
         ("POST", "sim/start"): StartRequest.model_validate_json,
         ("PUT", "sim/speed"): SpeedRequest.model_validate_json,
         ("PUT", "sim/auto-dispatch"): AutoDispatchRequest.model_validate_json,
+        ("PUT", "sim/run-preset"): RunPresetRequest.model_validate_json,
+        ("PUT", "sim/random-events"): RandomEventsRequest.model_validate_json,
         ("POST", "sim/event-scenario/start"): StartScenarioRequest.model_validate_json,
         ("POST", "sim/event-scenario/stop"): StopScenarioRequest.model_validate_json,
         ("PUT", "sites/:site/event-scenarios/:name"): EventScenario.model_validate_json,
@@ -88,5 +92,5 @@ def test_example_bodies_are_valid() -> None:
                 validate(body["raw"])
             checked += 1
     # BESS/PV setpoints, a BESS battery override, a site, a condition, start, speed, auto
-    # dispatch, a scenario + its start, a CSV
-    assert checked == 12
+    # dispatch, a run preset, random events, a scenario + its start, a CSV
+    assert checked == 14

@@ -26,7 +26,7 @@ from db.connection import close_all_db_connections
 # Child tables first is not required with CASCADE, but listing all of them makes the
 # intent explicit. RESTART IDENTITY resets sites_id_seq back to its START (1001).
 SERVICE_TABLES = (
-    "report_runs", "report_schedules", "report_templates",
+    "site_dashboards", "report_runs", "report_schedules", "report_templates",
     "alarm_evaluation_state", "alarm_events", "alarm_definitions", "profile_point_state",
     "device_points_readings", "device_points", "pv_array_configs", "devices", "site_slds", "sites",
 )
@@ -68,7 +68,7 @@ async def reset_state() -> AsyncIterator[None]:
 
     yield
 
-    # The app keeps module-level asyncpg/SQLAlchemy/Redis pools. Each test runs in its own
+    # The app keeps module-level SQLAlchemy/Redis pools. Each test runs in its own
     # event loop, so pools created in one test must not leak into the next.
     await close_all_db_connections()
     await close_redis_client()

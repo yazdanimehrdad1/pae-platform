@@ -7,8 +7,8 @@ import type { SiteProfileStatus } from "@/api/types/siteProfiles";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { useAuth } from "@/shared/contexts/auth";
-import { toast } from "@/shared/hooks/use-toast";
+import { useAuth } from "@/shared/hooks/useAuth";
+import { toast } from "@/shared/hooks/useToast";
 import { BROWSER_TIME_ZONE, useDisplayTimeZone } from "@/shared/hooks/useDisplayTimeZone";
 import { SITE_PROFILES_QUERY_KEY, formatDateTime } from "./lib/changes";
 

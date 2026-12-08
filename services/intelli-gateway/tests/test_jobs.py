@@ -8,9 +8,8 @@ succeeds waits the full interval.
 import asyncio
 from typing import Any, cast
 
-from intelli_gateway.site_profile.scheduler import SiteProfileSyncJob
-from intelli_gateway.solar_forecast.scheduler import ForecastRefreshJob
 from intelli_gateway.utils.exceptions import BackendOtError
+from intelli_gateway.utils.refresh_job import forecast_refresh_job, site_profile_sync_job
 
 RETRY_S = 0.01  # the interval is a minute: only a retry can make a second call in this test
 
@@ -43,7 +42,9 @@ async def wait_for_calls(service: FlakyService, count: int) -> None:
 
 async def test_the_sync_retries_soon_after_backend_ot_was_unreachable() -> None:
     service = FlakyService([BackendOtError("backend-ot unreachable (ConnectError)")])
-    job = SiteProfileSyncJob(cast(Any, service), interval_minutes=1, retry_after_failure_s=RETRY_S)
+    job = site_profile_sync_job(
+        cast(Any, service), interval_minutes=1, retry_after_failure_s=RETRY_S
+    )
     job.start()
     try:
         await wait_for_calls(service, 2)  # the retry, well before a minute
@@ -55,7 +56,9 @@ async def test_the_sync_retries_soon_after_backend_ot_was_unreachable() -> None:
 
 async def test_the_forecast_retries_soon_after_any_failure() -> None:
     service = FlakyService([RuntimeError("boom"), BackendOtError("unreachable")])
-    job = ForecastRefreshJob(cast(Any, service), interval_minutes=1, retry_after_failure_s=RETRY_S)
+    job = forecast_refresh_job(
+        cast(Any, service), interval_minutes=1, retry_after_failure_s=RETRY_S
+    )
     job.start()
     try:
         await wait_for_calls(service, 3)
@@ -66,6 +69,6 @@ async def test_the_forecast_retries_soon_after_any_failure() -> None:
 
 
 def test_a_disabled_job_never_starts() -> None:
-    job = SiteProfileSyncJob(cast(Any, FlakyService([])), interval_minutes=0)
+    job = site_profile_sync_job(cast(Any, FlakyService([])), interval_minutes=0)
     job.start()
     assert job._task is None  # pyright: ignore[reportPrivateUsage]

@@ -1129,6 +1129,8 @@ export interface components {
         ErrorResponse: {
             /** Detail */
             detail: string;
+            /** Request Id */
+            request_id?: string | null;
         };
         /** FeedbackRequest */
         FeedbackRequest: {
@@ -1851,10 +1853,10 @@ export interface components {
         ReadinessResponse: {
             /**
              * Database
-             * @description Its own Postgres: not_configured when DATABASE_URL is unset (forecasts in memory).
+             * @description Whether its own Postgres answers.
              * @enum {string}
              */
-            database: "ok" | "unavailable" | "not_configured";
+            database: "ok" | "unavailable";
             /** Ok */
             ok: boolean;
         };
@@ -3964,6 +3966,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Hourly question limit reached, or your previous question is still being answered (Retry-After: seconds until it may be asked again) */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
             /** @description Service Unavailable */

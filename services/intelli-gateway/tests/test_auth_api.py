@@ -12,8 +12,8 @@ from datetime import datetime, timedelta
 
 import httpx
 import pytest
+from doubles.fakes import FIXED_NOW, ScriptedLLMClient, make_settings
 from doubles.services import build_test_services
-from fakes import FIXED_NOW, ScriptedLLMClient, make_settings
 
 from intelli_gateway.app import create_app
 from intelli_gateway.schemas.api_models.responses import MeResponse
@@ -82,7 +82,7 @@ class TestLogin:
             "/api/v1/auth/login", json={"email": "ana@example.com", "password": "wrong password"}
         )
         assert response.status_code == 401
-        assert response.json() == {"detail": "wrong email or password"}
+        assert response.json()["detail"] == "wrong email or password"
         assert "set-cookie" not in response.headers
 
 

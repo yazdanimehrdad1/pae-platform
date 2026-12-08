@@ -1,10 +1,14 @@
 """Device point readings endpoints — query timeseries by device_point_id."""
 
 from datetime import datetime
+from typing import cast
+from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, HTTPException, Query, Response, status
 
+from api.controllers.reading_aggregates import get_heatmap, get_histogram
 from helpers.common.date_time import TimeRange, resolve_time_range
+from helpers.common.read_limits import MAX_READINGS_PER_POINT
 from helpers.reads.calculate_reads import translate_bitfield_to_named_map, translate_reading
 from helpers.reads.device_points_readings import (
     get_latest_readings_by_point_ids,
@@ -20,6 +24,8 @@ from helpers.reads.query_params import (
 from helpers.sampling import MAX_PLOT_POINTS, MAX_POINTS_DESCRIPTION, MIN_PLOT_POINTS
 from logger import get_logger
 from schemas.api_models import (
+    HeatmapResponse,
+    HistogramResponse,
     LatestMeta,
     LatestResponse,
     PointLatest,
@@ -28,9 +34,23 @@ from schemas.api_models import (
     TimeseriesPoint,
     TimeseriesResponse,
 )
+from schemas.dashboards.definition import (
+    MAX_HISTOGRAM_BINS,
+    MAX_HISTOGRAM_TARGETS,
+    MIN_HISTOGRAM_BINS,
+)
+from utils.exceptions import AppError
 
 router = APIRouter(prefix="/device-point-readings", tags=["device-point-readings"])
 logger = get_logger(__name__)
+
+_START_DESCRIPTION = (
+    "Start time in ISO format. Must carry a UTC offset unless tz is supplied. Cannot be combined with time_range."
+)
+_END_DESCRIPTION = "End time in ISO format. Must carry a UTC offset unless tz is supplied. Cannot be combined with time_range."
+_TIME_RANGE_DESCRIPTION = (
+    "Relative time window ending now: 1H, 6H, 12H, 1D, 2D, 3D, 1W, 1M, 3M. Cannot be combined with start_time/end_time."
+)
 
 
 # --- Endpoints ---
@@ -84,7 +104,7 @@ async def get_timeseries_readings(
     start_time: datetime | None = Query(None, description="Start time in ISO format. Must carry a UTC offset (e.g. '2025-01-18T08:00:00Z' or '2025-01-18T00:00:00-08:00') unless tz is supplied. Cannot be combined with time_range."),
     end_time: datetime | None = Query(None, description="End time in ISO format. Must carry a UTC offset unless tz is supplied. Cannot be combined with time_range."),
     time_range: TimeRange | None = Query(None, description="Relative time window ending now: 1H, 6H, 12H, 1D, 2D, 3D, 1W, 1M, 3M. Cannot be combined with start_time/end_time."),
-    limit: int = Query(1000, ge=1, le=10000, description="Maximum readings per point, taking the most recent N (returned newest-first)"),
+    limit: int = Query(1000, ge=1, le=MAX_READINGS_PER_POINT, description="Maximum readings per point, taking the most recent N (returned newest-first)"),
     max_points: int | None = Query(None, ge=MIN_PLOT_POINTS, le=MAX_PLOT_POINTS, description=MAX_POINTS_DESCRIPTION),
     translate: bool = Query(False, description="Translate enum/bitfield values to human-readable form"),
     tz: str | None = TZ_QUERY,
@@ -105,24 +125,7 @@ async def get_timeseries_readings(
     """
     ids = parse_point_ids(point_ids)
     display_tz = resolve_display_tz(tz)
-
-    if time_range and (start_time or end_time):
-        raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
-            detail="Use either time_range or start_time/end_time, not both",
-        )
-
-    start_time = normalize_bound(start_time, "start_time", display_tz)
-    end_time = normalize_bound(end_time, "end_time", display_tz)
-
-    if time_range:
-        start_time, end_time = resolve_time_range(time_range)
-        logger.info("time_range=%s resolved to start=%s end=%s", time_range, start_time.isoformat(), end_time.isoformat())
-    if start_time and end_time and start_time >= end_time:
-        raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
-            detail="start_time must be before end_time",
-        )
+    start_time, end_time = _resolve_window(time_range, start_time, end_time, display_tz)
 
     try:
         point_readings = await get_timeseries_by_point_ids(
@@ -147,7 +150,8 @@ async def get_timeseries_readings(
             readings[key] = series
         # Unvalidated: the reading is already typed, and a window holds tens of thousands of them.
         readings[key].timeseries.append(TimeseriesPoint.model_construct(
-            time=in_display_tz(reading.timestamp, display_tz),
+            # A stored reading always has a timestamp (only the latest-value query leaves it None).
+            time=cast(datetime, in_display_tz(reading.timestamp, display_tz)),
             value=reading.derived_value,
             translated_value=translate_reading(
                 reading.derived_value,
@@ -171,3 +175,108 @@ async def get_timeseries_readings(
     # Serialized here as FastAPI would (by alias, without None), so it doesn't validate the whole
     # response again first; response_model still documents it.
     return Response(response.model_dump_json(by_alias=True, exclude_none=True), media_type="application/json")
+
+
+@router.get(
+    "/heatmap/site/{site_id}",
+    response_model=HeatmapResponse,
+    summary="Hourly averages of a measured point, by local day and hour",
+)
+async def get_heatmap_readings(
+    site_id: int,
+    point_id: int = Query(..., description="A measured (stored, non-status) point of the site"),
+    start_time: datetime | None = Query(None, description=_START_DESCRIPTION),
+    end_time: datetime | None = Query(None, description=_END_DESCRIPTION),
+    time_range: TimeRange | None = Query(None, description=_TIME_RANGE_DESCRIPTION),
+    tz: str | None = Query(None, description="IANA time zone the days and hours are in; default: the site's"),
+) -> HeatmapResponse:
+    """The average of every reading in each local hour of the window (hours without readings are
+    left out), computed from all stored readings, not plot values. A point not on the site is 404;
+    a status point (enum, bitfield, bool) or a point computed on read is 400."""
+    zone = resolve_display_tz(tz)
+    start, end = _required_window(time_range, start_time, end_time, zone)
+    try:
+        return await get_heatmap(site_id, point_id, start, end, zone.key if zone else None)
+    except AppError:
+        raise  # answered by the app's AppError handler
+    except Exception as e:
+        logger.error("get_heatmap_readings failed site=%s point=%s: %s", site_id, point_id, e, exc_info=True)
+        raise HTTPException(status.HTTP_500_INTERNAL_SERVER_ERROR, detail="Failed to compute the heatmap") from e
+
+
+@router.get(
+    "/histogram/site/{site_id}",
+    response_model=HistogramResponse,
+    summary="How measured points' readings spread over equal buckets",
+)
+async def get_histogram_readings(
+    site_id: int,
+    point_ids: str = Query(..., description="Comma-separated measured points of the site (1 to 4)"),
+    start_time: datetime | None = Query(None, description=_START_DESCRIPTION),
+    end_time: datetime | None = Query(None, description=_END_DESCRIPTION),
+    time_range: TimeRange | None = Query(None, description=_TIME_RANGE_DESCRIPTION),
+    bins: int = Query(20, ge=MIN_HISTOGRAM_BINS, le=MAX_HISTOGRAM_BINS, description="Number of equal buckets"),
+    min: float | None = Query(None, description="Lower edge of the first bucket; default: the lowest reading"),  # noqa: A002
+    max: float | None = Query(None, description="Upper edge of the last bucket; default: the highest reading"),  # noqa: A002
+    tz: str | None = TZ_QUERY,
+) -> HistogramResponse:
+    """Each point's readings in the window counted per bucket (all points share the buckets),
+    from all stored readings, not plot values; readings outside min..max are counted as below or
+    above. A point not on the site is 404; a status point or one computed on read is 400."""
+    ids = parse_point_ids(point_ids)
+    if not 1 <= len(ids) <= MAX_HISTOGRAM_TARGETS:
+        raise HTTPException(
+            status.HTTP_422_UNPROCESSABLE_CONTENT, detail=f"give 1 to {MAX_HISTOGRAM_TARGETS} point_ids"
+        )
+    if min is not None and max is not None and min >= max:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, detail="min must be below max")
+    start, end = _required_window(time_range, start_time, end_time, resolve_display_tz(tz))
+    try:
+        return await get_histogram(site_id, ids, start, end, bins, min, max)
+    except AppError:
+        raise  # answered by the app's AppError handler
+    except Exception as e:
+        logger.error("get_histogram_readings failed site=%s points=%s: %s", site_id, ids, e, exc_info=True)
+        raise HTTPException(status.HTTP_500_INTERNAL_SERVER_ERROR, detail="Failed to compute the histogram") from e
+
+
+# --- Helpers ---
+
+def _resolve_window(
+    time_range: TimeRange | None,
+    start_time: datetime | None,
+    end_time: datetime | None,
+    display_tz: ZoneInfo | None,
+) -> tuple[datetime | None, datetime | None]:
+    """The query's window in UTC: time_range ending now, or the given bounds (either may be open)."""
+    if time_range and (start_time or end_time):
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail="Use either time_range or start_time/end_time, not both",
+        )
+    start_time = normalize_bound(start_time, "start_time", display_tz)
+    end_time = normalize_bound(end_time, "end_time", display_tz)
+    if time_range:
+        start_time, end_time = resolve_time_range(time_range)
+        logger.info("time_range=%s resolved to start=%s end=%s", time_range, start_time.isoformat(), end_time.isoformat())
+    if start_time and end_time and start_time >= end_time:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail="start_time must be before end_time",
+        )
+    return start_time, end_time
+
+
+def _required_window(
+    time_range: TimeRange | None,
+    start_time: datetime | None,
+    end_time: datetime | None,
+    display_tz: ZoneInfo | None,
+) -> tuple[datetime, datetime]:
+    """Like _resolve_window, but both bounds are required (an aggregate needs a closed window)."""
+    start, end = _resolve_window(time_range, start_time, end_time, display_tz)
+    if start is None or end is None:
+        raise HTTPException(
+            status.HTTP_422_UNPROCESSABLE_CONTENT, detail="give time_range, or both start_time and end_time"
+        )
+    return start, end

@@ -24,7 +24,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { devicePointOptions } from "@/shared/components/conditions/devicePointOptions";
-import { toast } from "@/shared/hooks/use-toast";
+import { toast } from "@/shared/hooks/useToast";
 import { BlockEditor } from "./components/builder/BlockEditor";
 import { WindowEditor } from "./components/builder/WindowEditor";
 import { useBuilderMutations, useReportCatalog, useReportTemplate, useSiteDevicePoints } from "./hooks/useReports";

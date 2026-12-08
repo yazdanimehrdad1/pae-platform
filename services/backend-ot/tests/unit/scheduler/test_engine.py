@@ -1,5 +1,6 @@
-"""The alarm evaluation job runs on its own interval (ALARM_EVALUATION_INTERVAL_SECONDS), not the poll interval."""
+"""Scheduler engine: job intervals (the alarm job runs on ALARM_EVALUATION_INTERVAL_SECONDS, not the poll interval), the start that waits for Redis, readiness, and non-overlapping jobs."""
 
+import asyncio
 from collections.abc import Callable
 from datetime import timedelta
 from typing import Any
@@ -63,3 +64,151 @@ class TestAlarmEvaluationInterval:
         (job,) = recorded
         assert job.job_id == "modbus_poll"
         assert job.trigger.interval == timedelta(seconds=10)
+
+
+# --- Starting the scheduler (scheduler.engine.start_scheduler) -------------------------------
+# Invariant guarded: if Redis is down at startup the scheduler is not given up on for the life
+# of the process: it retries in the background with backoff, and /readyz (scheduler_ready)
+# reports it as not running until it starts. SCHEDULER_ENABLED=false counts as ready.
+
+
+class RedisHealth:
+    """Stands in for check_redis_health: answers from a list, then keeps the last answer."""
+
+    def __init__(self, *answers: bool) -> None:
+        self.answers = list(answers)
+
+    async def __call__(self) -> bool:
+        return self.answers.pop(0) if len(self.answers) > 1 else self.answers[0]
+
+
+@pytest.fixture
+def scheduler_state(monkeypatch: pytest.MonkeyPatch) -> list[str]:
+    """Clean engine state; _start just records that it ran and marks the scheduler running."""
+    started: list[str] = []
+    monkeypatch.setattr(engine, "_scheduler", None)
+    monkeypatch.setattr(engine, "_start_retry_task", None)
+    monkeypatch.setattr(engine.settings, "scheduler_enabled", True)
+
+    async def fake_start() -> None:
+        started.append("started")
+        engine._scheduler = object()  # type: ignore[assignment]
+
+    monkeypatch.setattr(engine, "_start", fake_start)
+    return started
+
+
+@pytest.fixture
+def recorded_sleeps(monkeypatch: pytest.MonkeyPatch) -> list[float]:
+    """Replaces the engine's sleeps (no real clock); still yields to the event loop."""
+    sleeps: list[float] = []
+    real_sleep = asyncio.sleep
+
+    async def fake_sleep(delay: float) -> None:
+        sleeps.append(delay)
+        await real_sleep(0)
+
+    monkeypatch.setattr(engine.asyncio, "sleep", fake_sleep)
+    return sleeps
+
+
+class TestStartWithRedisUp:
+    async def test_starts_at_once(self, monkeypatch: pytest.MonkeyPatch, scheduler_state: list[str]):
+        monkeypatch.setattr(engine, "check_redis_health", RedisHealth(True))
+
+        await engine.start_scheduler()
+
+        assert scheduler_state == ["started"]
+        assert engine._start_retry_task is None
+        assert engine.scheduler_ready() is True
+
+
+class TestStartWithRedisDown:
+    async def test_not_ready_while_waiting_then_starts_when_redis_answers(
+        self,
+        monkeypatch: pytest.MonkeyPatch,
+        scheduler_state: list[str],
+        recorded_sleeps: list[float],
+    ):
+        monkeypatch.setattr(engine, "check_redis_health", RedisHealth(False, False, False, True))
+        monkeypatch.setattr(engine.settings, "scheduler_leader_retry_interval", 5)
+
+        await engine.start_scheduler()
+        assert scheduler_state == []
+        assert engine.scheduler_ready() is False
+
+        retry_task = engine._start_retry_task
+        assert retry_task is not None
+        await retry_task
+
+        assert scheduler_state == ["started"]
+        assert engine.scheduler_ready() is True
+        assert engine._start_retry_task is None
+        assert recorded_sleeps == [5, 10, 20]  # exponential backoff
+
+    async def test_backoff_is_capped(
+        self,
+        monkeypatch: pytest.MonkeyPatch,
+        scheduler_state: list[str],
+        recorded_sleeps: list[float],
+    ):
+        monkeypatch.setattr(engine, "check_redis_health", RedisHealth(*([False] * 8), True))
+        monkeypatch.setattr(engine.settings, "scheduler_leader_retry_interval", 5)
+
+        await engine.start_scheduler()
+        assert engine._start_retry_task is not None
+        await engine._start_retry_task
+
+        assert max(recorded_sleeps) == engine.MAX_START_RETRY_DELAY_S
+        assert scheduler_state == ["started"]
+
+    async def test_stopping_cancels_the_retry(
+        self,
+        monkeypatch: pytest.MonkeyPatch,
+        scheduler_state: list[str],
+        recorded_sleeps: list[float],
+    ):
+        monkeypatch.setattr(engine, "check_redis_health", RedisHealth(False))
+        await engine.start_scheduler()
+        retry_task = engine._start_retry_task
+        assert retry_task is not None
+
+        await engine.stop_scheduler()
+
+        assert retry_task.cancelled()
+        assert engine._start_retry_task is None
+        assert scheduler_state == []
+
+
+class TestSchedulerReady:
+    def test_a_disabled_scheduler_counts_as_ready(self, monkeypatch: pytest.MonkeyPatch):
+        monkeypatch.setattr(engine.settings, "scheduler_enabled", False)
+        monkeypatch.setattr(engine, "_scheduler", None)
+
+        assert engine.scheduler_ready() is True
+
+    def test_an_enabled_scheduler_that_is_not_running_is_not_ready(
+        self, monkeypatch: pytest.MonkeyPatch
+    ):
+        monkeypatch.setattr(engine.settings, "scheduler_enabled", True)
+        monkeypatch.setattr(engine, "_scheduler", None)
+
+        assert engine.scheduler_ready() is False
+
+
+class TestJobsDoNotOverlapThemselves:
+    def test_jobs_are_added_with_max_instances_one(self, monkeypatch: pytest.MonkeyPatch):
+        added: list[dict[str, Any]] = []
+
+        class RecordingScheduler:
+            def add_job(self, func: Callable, **kwargs: Any) -> None:
+                added.append(kwargs)
+
+        monkeypatch.setattr(engine, "_scheduler", RecordingScheduler())
+
+        async def job() -> None:
+            pass
+
+        engine.add_job(job, IntervalTrigger(seconds=10), job_id="modbus_poll")
+
+        assert added[0]["max_instances"] == 1

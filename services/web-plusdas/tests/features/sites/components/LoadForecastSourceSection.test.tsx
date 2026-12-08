@@ -9,7 +9,7 @@ import type { DevicePointsEntry } from '@/api/types/devices';
 import type { DevicePoint } from '@/api/types/devicePoints';
 import { LoadForecastSourceSection } from '@/features/sites/components/LoadForecastSourceSection';
 
-vi.mock('@/shared/hooks/use-toast', () => ({ toast: vi.fn() }));
+vi.mock('@/shared/hooks/useToast', () => ({ toast: vi.fn() }));
 
 const point = (id: number, name: string, unit: string) => ({ id, name, unit, data_type: 'float32' } as DevicePoint);
 const meter: DevicePointsEntry = {

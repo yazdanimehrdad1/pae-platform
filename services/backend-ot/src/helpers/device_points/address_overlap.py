@@ -7,7 +7,7 @@ from utils.exceptions import ValidationError
 @dataclass
 class NativePointRange:
     name: str
-    poll_kind: str
+    poll_kind: str | None
     address: int
     size: int
 
@@ -17,7 +17,7 @@ def validate_no_register_overlap(points: list[NativePointRange]) -> None:
     Raises ValidationError if any two points share registers within the same poll_kind.
     Each point occupies [address, address + size - 1] inclusive.
     """
-    by_kind: dict[str, list[NativePointRange]] = defaultdict(list)
+    by_kind: dict[str | None, list[NativePointRange]] = defaultdict(list)
     for p in points:
         by_kind[p.poll_kind].append(p)
 

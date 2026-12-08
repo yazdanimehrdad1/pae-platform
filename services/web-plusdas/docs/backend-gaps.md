@@ -12,7 +12,7 @@ backend-ot work first (its `add-endpoint` skill, then `make contract`), then the
 |---|---|---|
 | **Single-line diagram** (`features/sld/`) | Real: each site's diagram is stored in backend-ot (`GET /api/sites/{site_id}/sld`, with a revision). Meter, BESS and PV elements linked to a device show live values in an info box (`GET .../sld/values`, polled every 10 s), with device health from the site profile; missing values show NA. | An SLD editor in the UI (the API already saves with `PUT .../sld` and the revision read), including picking each element's device and points. |
 | **Reports** (`features/reports/`) | Real: templates and generated reports from backend-ot (`/api/reports/site/{site_id}/...`); a report is rendered from its stored snapshot, and Export PDF prints it through the browser. | Delivery (email or push of a generated report) once there is a notification channel. |
-| **AI Task Builder, Settings (teams), Users** | Static placeholder pages (no data calls). Task Builder shows a fake list from `src/mocks/tasks.ts`. | Product decisions, then APIs. Out of scope until those exist. |
+| **Settings (teams), Users** | Static placeholder pages (no data calls). | Product decisions, then APIs. Out of scope until those exist. |
 
 The pages on real data are Sites, Site Devices, Single-line diagram, Device details, Historian, Live Data, System alarms, and Reports.
 
@@ -29,6 +29,12 @@ The pages on real data are Sites, Site Devices, Single-line diagram, Device deta
   `toDevice`): status is always "online", commStatus is derived from `poll_enabled`, firmware
   is empty, and the serial number is the device id. Real values need backend-ot to expose the
   last poll outcome (time, success, error) per device, and device metadata.
+- **Point phase** (`features/historian/lib/seriesStyles.ts`): a Historian line's default colour
+  comes from its unit (`DevicePointResponse.unit`: kW green, kvar grey, kVA blue, °C orange,
+  V red, A purple). The UI used to guess from the point's name, which also shaded phases A/B/C of
+  a voltage or current differently; nothing in the point says which phase it measures, so the
+  phases now share one colour (the first takes it, the others the series palette). A `phase`
+  field (A/B/C/N/none) on points would bring the per-phase shades back.
 
 ## Contract accuracy (backend-ot's OpenAPI vs. what it actually does)
 

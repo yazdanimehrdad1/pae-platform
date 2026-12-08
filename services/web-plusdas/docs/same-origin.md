@@ -19,7 +19,7 @@ dev server (`make run`) has no login check on `/api`.
 
 | Where | Serves the SPA | Forwards `/api/*` to backend-ot |
 |---|---|---|
-| Container (`make up`, root `make up`, production) | nginx on :80 (host 5173) | nginx `proxy_pass ${API_UPSTREAM}` (docker/nginx/default.conf.template) |
+| Container (`make up`, root `make up`, production) | nginx on :8080, non-root (host 5173; 80 on the cloud VM) | nginx `proxy_pass ${API_UPSTREAM}` (docker/nginx/default.conf.template) |
 | Dev server (`make run`) | Vite on :5174 | Vite proxy, target `WEB_PLUSDAS_DEV_API_TARGET` (default `http://localhost:8000`) |
 | Production behind the platform reverse proxy | nginx, same as the container | same, with `API_UPSTREAM` pointing at backend-ot |
 

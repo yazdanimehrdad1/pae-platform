@@ -47,6 +47,35 @@ describe('powerflowApi', () => {
     expect(JSON.parse(init.body)).toEqual({ enabled: true, power_pct: 40, defaults: { rest_s: 60 }, bess: { bess2: { included: false } } });
   });
 
+  it('lists, reads and applies run presets (null = manual)', async () => {
+    const fetchMock = stubFetch(200, { name: null });
+    await powerflowApi.listRunPresets();
+    await powerflowApi.getRunPreset();
+    await powerflowApi.setRunPreset({ name: 'gentle_cycling' });
+    await powerflowApi.setRunPreset({ name: null });
+    expect(fetchMock.mock.calls.map(([url]) => url)).toEqual([
+      '/powerflow-api/sim/run-presets',
+      '/powerflow-api/sim/run-preset',
+      '/powerflow-api/sim/run-preset',
+      '/powerflow-api/sim/run-preset',
+    ]);
+    const [, applied] = fetchMock.mock.calls[2];
+    expect(applied.method).toBe('PUT');
+    expect(JSON.parse(applied.body)).toEqual({ name: 'gentle_cycling' });
+    expect(JSON.parse(fetchMock.mock.calls[3][1].body)).toEqual({ name: null });
+  });
+
+  it('reads and sets random events', async () => {
+    const fetchMock = stubFetch(200, { enabled: false, events_per_day: null, scenarios: [], upcoming: [], started: 0, skipped: 0 });
+    await powerflowApi.getRandomEvents();
+    await powerflowApi.setRandomEvents({ enabled: true, events_per_day: 4 });
+    const [url, init] = fetchMock.mock.calls[1];
+    expect(fetchMock.mock.calls[0][0]).toBe('/powerflow-api/sim/random-events');
+    expect(url).toBe('/powerflow-api/sim/random-events');
+    expect(init.method).toBe('PUT');
+    expect(JSON.parse(init.body)).toEqual({ enabled: true, events_per_day: 4 });
+  });
+
   it('reads the config the engine is simulating', async () => {
     const fetchMock = stubFetch(200, { schema_version: 1 });
     await powerflowApi.getActiveConfig();
@@ -90,6 +119,6 @@ describe('powerflowApi', () => {
 
   it('throws the error body (409 with a detail)', async () => {
     stubFetch(409, { detail: 'stop the simulation first' });
-    await expect(powerflowApi.activateSite('a')).rejects.toEqual({ detail: 'stop the simulation first', status: 409 });
+    await expect(powerflowApi.activateSite('a')).rejects.toMatchObject({ detail: 'stop the simulation first', status: 409 });
   });
 });

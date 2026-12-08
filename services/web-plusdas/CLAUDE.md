@@ -70,22 +70,24 @@ Dependencies point one way: `app` → `features` → `api` / `shared` / `compone
   `ErrorBoundary` keyed on the path). Also `layout/` (`DashboardLayout`, `AppSidebar`) and
   `NotFoundPage.tsx`. Only `app/` may import across features.
 - `src/api/`: the only place that calls the backend. `client.ts` (`request`, `client.get/post/put/
-  delete/action`, `getErrorMessage` for FastAPI `detail`), one module per resource (`sites.ts`,
+  delete/action`, a failed call throws `ApiError` with FastAPI's `detail` and `status`, `getErrorMessage`
+  reads it; React Query never retries a 4xx, `app/queryClient.ts`), one module per resource (`sites.ts`,
   `devices.ts`, `historian.ts`, `modbusStream.ts`, `alarms.ts`, `sld.ts`, `reports.ts`), `sse.ts` (fetch-based server-sent events),
   `types/<resource>.ts` (wire aliases, view models, SSE payloads), `generated/backend-ot.ts`
   (generated, don't edit). Pages use them through React Query. To add or change a call, use the
   `add-api-call` skill.
-- `src/features/<feature>/`: page(s) plus their `components/`, `hooks/`, `lib/` and `types.ts`
-  (types only that feature uses). A type used by one file stays in that file.
-- `src/mocks/`: **all** fake data and fake behavior (tasks).
+- `src/features/<feature>/`: page(s) plus their `components/` (dialogs too), `hooks/`, `lib/` (pure
+  logic, no React) and `types.ts` (types only that feature uses). A type used by one file stays in that file.
+- `src/mocks/`: **all** fake data and fake behavior (empty right now; the rules stay for the next mock).
   `grep -r "@/mocks" src` shows what is still mocked, and `src/mocks/README.md` lists each mock
   with the backend gap it waits on. ESLint blocks `@/mocks` in `src/api` and `src/components`.
-- `src/shared/`: what 2+ features use: `components/` (asset tree, spreadsheet grid, theme, severity indicator, time zone toggle), `lib/` (alarm severity, site time, zoned wall time),
-  `contexts/` (auth, notes sidebar), `hooks/`, `config/` (runtime config, device-type icons).
+- `src/shared/`: what 2+ features use: `components/` (asset tree, spreadsheet grid, theme, severity indicator, time zone toggle), `lib/` (alarm severity, site time, zoned wall time,
+  number/date formats `format.ts`, the chart palette `chartPalette.ts`, time ranges),
+  `contexts/` (auth, notes sidebar), `hooks/`, `config/` (runtime config, device-type icons, every polling interval `polling.ts`).
   It never imports features.
 - `src/components/ui/`: shadcn components (generated, keep edits minimal; `components.json`
   hooks alias is `@/shared/hooks`). `src/lib/utils.ts`: shadcn's `cn`.
-- `docker/`: `Dockerfile` (node:24 build → nginx:1.30 serve), `nginx/default.conf.template`,
+- `docker/`: `Dockerfile` (node:24 build → nginx 1.30 serve, non-root: `nginxinc/nginx-unprivileged`, uid 101, listens on 8080; only `/config.js` is writable), `nginx/default.conf.template`,
   `config.js.template` + `40-app-config.sh` (writes `/config.js` at container start).
 - `docs/`: `same-origin.md` (why no CORS), `backend-gaps.md` (what the mocked pages need from
   backend-ot).
@@ -101,6 +103,11 @@ Dependencies point one way: `app` → `features` → `api` / `shared` / `compone
   Simulation page), and intelli-gateway at `/intelli-gateway-api/...` (`intelliGatewayClient`,
   forwarded to its `/api`; login, the user's data, the PV forecast, AI site profiles). Never an absolute URL, never CORS. Never put a trailing slash on an API path
   (backend-ot 307s it).
+- **Security headers** (CSP, nosniff, Referrer-Policy, X-Frame-Options) live in
+  `docker/nginx/security-headers.conf`, included at the server level and in every location that
+  sets its own `add_header` (nginx drops the inherited ones there): a new such location includes
+  it too. The CSP allows only same-origin scripts (no inline, no eval), connections and images
+  (plus data:/blob:); a new need shows as a CSP violation in the browser console.
 - A new **streaming** route needs its own nginx location with `proxy_buffering off` (like
   `/api/modbus-live-stream-raw-registers/`).
 - **Upstreams resolve per request** (`resolver ${NGINX_RESOLVER}`, default Docker's
@@ -128,7 +135,7 @@ Mostly used on laptops and tablets; phones must stay organized. Three layouts on
 default breakpoints: phone `< md` (768px), tablet `md` to `< xl` (1280px, so 1024 landscape is a
 tablet), laptop `xl` and up. A phone turned sideways (height < 500px, width < 1024px) is a phone
 too, which `md:` alone can't see: phone-only behaviour that must hold sideways uses
-`useBreakpoint()` (`src/shared/hooks/use-mobile.tsx`) or the
+`useBreakpoint()` (`src/shared/hooks/useBreakpoint.tsx`) or the
 `[@media(max-height:499px)_and_(max-width:1023px)]:` variant. Otherwise prefer `md:`/`xl:` classes.
 - The shell (`DashboardLayout`, `data-shell` attribute): laptop = nav column + Notes column; tablet
   = icon rail + drawers (nav, Notes); phone = `MobileTopBar` + drawers. Side panels inside pages
@@ -140,16 +147,17 @@ too, which `md:` alone can't see: phone-only behaviour that must hold sideways u
   Hover-only controls need `[@media(hover:hover)]:` so touch screens still see them.
 
 ## Gotchas
-- `strict: false` and `noImplicitAny: false` in tsconfig (inherited): the compiler won't catch
-  nulls, and `z.infer` marks every zod field optional (hence the cast in `ModbusStreamForm.toRequest`).
-- Login is real: PlusDAS users live in intelli-gateway (`shared/contexts/auth.tsx`, `src/api/me.ts`). The
+- `strict: true` in `tsconfig.app.json` (src and tests). Fields with a server-side default are
+  optional in the generated types even though the server always sends them: read them through one
+  guard (`devicePointGroups`, `panelsOf`, `isStoredDocument`/`isStoredPrompt`) rather than `!`.
+- Login is real: PlusDAS users live in intelli-gateway (`shared/contexts/auth.tsx` = `AuthProvider`, `shared/hooks/useAuth.ts` = the context and `useAuth`, `src/api/me.ts`). The
   session is an HttpOnly cookie (code never sees a token); any 401 sends the user to `/login`. nginx
   checks the session before `/api` and `/powerflow-api` (`auth_request` to the gateway's `/api/v1/me`,
   60 s cache; `/api/healthz` and `/powerflow-api/health` stay open). The Vite dev server (`make run`)
   has no such check.
 - The user's data is on the server, not in localStorage: trends (`features/historian/hooks/useSavedTrends.ts`),
   notes (`features/notes/hooks/useNotes.ts`) and preferences (`shared/hooks/usePreference.ts`: time zone
-  mode, last site, discrete mode, Live Data configs). Only per-browser things stay in localStorage
+  mode, last site, discrete mode, Live Data configs, the Sites page order `sites.order`). Only per-browser things stay in localStorage
   (theme, sidebar and notes panel collapsed). The first login in a browser imports its old
   localStorage data once (`app/useBrowserDataImport.ts`).
 - Accounts: admins manage them on the Users page (`features/users/`, `usersApi`); everyone changes
@@ -158,7 +166,7 @@ too, which `md:` alone can't see: phone-only behaviour that must hold sideways u
   may see of each site. Review the changes it read from backend-ot and approve them; the first approval
   onboards a site. Reading backend-ot changes nothing for the AI; only an approval does. Approve sends the
   reviewed `fetched_at`, and a 409 means backend-ot was read again: refetch and review.
-  Its Knowledge tab (`features/site-profiles/knowledge/`, `knowledgeApi`) edits the site's engineer
+  Its Knowledge tab (`features/site-profiles/components/knowledge/`, `knowledgeApi`) edits the site's engineer
   knowledge (point guides, documents, device ratings) as a draft; "Review & publish" makes the whole
   draft what the AI uses. Every edit sends `draft_revision` and gets the whole new state back; a 409
   reloads the draft (`useKnowledgeEdit`). "What the AI knows" also lists the approved site functions
@@ -166,13 +174,25 @@ too, which `md:` alone can't see: phone-only behaviour that must hold sideways u
   the result exactly as the AI gets it.
 - Site functions in the historian: `siteFunctionsApi.list` drops the ones backend-ot marks
   `user_visible: false` (written only for the AI assistant).
-- Still mocked: the Task Builder list (`src/mocks/`, see its README and `docs/backend-gaps.md`).
 - Times of a site show in the site's time zone (`site.timezone`), or the user's own when they flip
   "My time" (`useDisplayTimeZone`, remembered per browser, one switch for Historian, Alarms and
   Reports). Never format a site's time with the browser's zone directly.
+- A site's page (`/sites/:siteId`, `features/site-dashboard/`, `siteDashboardsApi`) shows its
+  dashboards: panels on a react-grid-layout grid (24 columns), stored per site in backend-ot. Anyone
+  logged in can Edit (drag, resize, add, configure) and Save; a save sends the `version` it was made
+  on (409: someone else saved, reload). Panel data are targets that map to the Historian's selection
+  ids (`lib/targets.ts`), so the shared `DeviceAssetTree` picks them; readings come from the existing
+  endpoints (`hooks/usePanelSeries.ts`). Phones view only, panels stacked in reading order.
+  Up to 5 dashboards per site carry a rank ("Rank on Sites page" in the options toolbar shown while editing; picking a
+  taken rank swaps, `lib/ranking.ts`); an expanded site card on the Sites page steps through them in
+  rank order with arrows (`SiteRankedDashboards.tsx`, passed in by `app/routes.tsx` as `SiteDetail`,
+  since features don't import each other).
 - Reports render only from the stored snapshot (`run.result`); Export PDF is the browser's print
   dialog. Layout pieces that must not print carry `print:hidden` (sidebar, notes, buttons).
 - `.env.development` / `.env.production` may exist locally (untracked, gitignored) from the old
   repo. No code reads them; never read or edit them.
 - On Windows, a Node script that calls `process.exit()` after `fetch` can crash (libuv assertion).
   Set `process.exitCode` instead (see `scripts/check_same_origin.mjs`).
+- A `.tsx` file exports only components (`react-refresh/only-export-components`, so Fast Refresh
+  works): a provider's context and hook go in `shared/hooks/useX.ts` (`useAuth`, `useTheme`,
+  `useNotesSidebar`), a helper in the feature's `lib/`. Only shadcn's cva variants are allowed (`eslint.config.js`).

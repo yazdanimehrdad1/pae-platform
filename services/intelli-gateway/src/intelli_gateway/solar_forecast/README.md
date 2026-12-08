@@ -45,7 +45,7 @@ resolution_minutes) -> PVForecast`. There are two kinds:
 
 | Kind | Example | What it is |
 |---|---|---|
-| `weather_model` | Open-Meteo, NOAA HRRR, self-hosted Open-Meteo | A `WeatherProvider` (irradiance + temperature + wind) plus `PvlibPvModel`, combined by `WeatherModelSource` |
+| `weather_model` | Open-Meteo (hosted or self-hosted) | A `WeatherProvider` (irradiance + temperature + wind) plus `PvlibPvModel`, combined by `WeatherModelSource` |
 | `pv_power` | Solcast, Solargis PV output, a vendor's forecast | A source that predicts PV power itself; no weather, possibly no per-array breakdown |
 
 ## Normalized data (`schemas/solar_forecast.py`)
@@ -127,8 +127,9 @@ selected.
    `SourceCase` in the contract test, and select it in config.
 
 Nothing else changes. `tests/doubles/forecast.py::FakePvPowerSource` is the worked example of a
-PV-power source, and `services/noaa_hrrr/provider.py` is the stub for the planned direct HRRR
-source.
+PV-power source. A direct NOAA HRRR source (the swap path if Open-Meteo is unavailable) is not
+built; its stub was removed, and its design notes are in git history
+(`services/noaa_hrrr/provider.py`).
 
 ## Self-hosted Open-Meteo
 
@@ -141,7 +142,8 @@ licence restriction. Nothing else changes.
 
 - The **free** Open-Meteo API (`api.open-meteo.com`) is **non-commercial only**. A commercial
   deployment needs a paid plan (an API key on `customer-api.open-meteo.com`) or self-hosting.
-  `capabilities().commercial_use_allowed` reports which case you are in.
+  `capabilities().commercial_use_allowed` reports which case you are in, and the service logs
+  a `forecast_source_non_commercial` warning at startup while the primary source is not.
 - Attribution is required: **"Weather data by Open-Meteo.com"** (CC BY 4.0). Show it wherever
   the forecast is displayed.
 

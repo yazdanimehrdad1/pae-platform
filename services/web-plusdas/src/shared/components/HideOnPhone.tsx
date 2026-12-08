@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { MonitorSmartphone } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { useBreakpoint } from "@/shared/hooks/use-mobile";
+import { useBreakpoint } from "@/shared/hooks/useBreakpoint";
 
 export const EDIT_ON_LARGER_SCREEN = "Open on a tablet or laptop to edit.";
 

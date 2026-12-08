@@ -46,3 +46,6 @@ docker/Dockerfile
 # Tests are not shipped into the runtime image
 tests/
 
+
+# Dev-only tooling (OpenAPI contract + Postman export) is not shipped either
+tools/

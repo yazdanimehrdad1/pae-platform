@@ -2,7 +2,6 @@ import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -13,13 +12,13 @@ import {
   AlertDialog, AlertDialogContent, AlertDialogHeader, AlertDialogTitle, AlertDialogDescription,
   AlertDialogFooter, AlertDialogCancel, AlertDialogAction,
 } from "@/components/ui/alert-dialog";
-import { useAuth } from "@/shared/contexts/auth";
-import { toast } from "@/shared/hooks/use-toast";
+import { useAuth } from "@/shared/hooks/useAuth";
+import { toast } from "@/shared/hooks/useToast";
 import { sitesApi } from "@/api";
 import { getErrorMessage } from "@/api/client";
 import type { SiteCreateRequest, SiteRecord } from "@/api/types/sites";
 import { Plus, Pencil, Trash2, RotateCcw, AlertTriangle } from "lucide-react";
-import { SiteFormDialog } from "./SiteFormDialog";
+import { SiteFormDialog } from "./components/SiteFormDialog";
 
 export default function ManageSitesPage() {
   const navigate = useNavigate();
@@ -134,7 +133,7 @@ export default function ManageSitesPage() {
     <TableRow key={site.site_id}>
       <TableCell className="font-medium">{site.name}</TableCell>
       <TableCell>{site.client_id}</TableCell>
-      <TableCell>{site.location.city}, {site.location.state}</TableCell>
+      <TableCell>{site.location?.city}, {site.location?.state}</TableCell>
       <TableCell>{site.operator}</TableCell>
       <TableCell>{site.capacity}</TableCell>
       <TableCell>{site.device_count}</TableCell>

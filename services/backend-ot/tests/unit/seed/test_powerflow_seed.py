@@ -18,9 +18,11 @@ committed contracts are read as static fixtures (no DB/network).
 """
 
 import math
+from typing import get_args
 
 import pytest
 from seed_db.powerflow_seed import (
+    DASHBOARD_SITES,
     DEVICE_TYPES,
     KILO_UNITS,
     MAX_DEMO_POINTS,
@@ -35,6 +37,7 @@ from seed_db.powerflow_seed import (
     load_registers,
     load_sites,
     site_display_name,
+    status_codes,
     validate_device_registers,
 )
 
@@ -42,10 +45,12 @@ from helpers.device_points.address_overlap import NativePointRange, validate_no_
 from helpers.device_points.device_standardized_points import generate_standardized_points
 from schemas.api_models import SiteSld
 from schemas.api_models.types import register_size
+from schemas.dashboards import PanelType, SiteFunctionTarget, TextPanel
 from schemas.tests_models import (
     PowerflowRegister,
     PowerflowRegistersContract,
     PowerflowSitesContract,
+    SeedDashboard,
     SeedData,
     SeedPointLink,
 )
@@ -372,3 +377,66 @@ class TestDemoPoints:
         validate_device_registers("dev", [register(qty="pf", unit="", scale=0.001)])
         with pytest.raises(ValueError, match="16 points"):
             validate_device_registers("dev", [register(point=f"P{n}") for n in range(16)])
+
+
+@pytest.fixture(scope="module")
+def dashboards(seed: SeedData) -> list[SeedDashboard]:
+    """The seed's dashboards, with ids resolved only for the points and devices the seed creates
+    (a name it doesn't create raises KeyError)."""
+    point_ids = {
+        (device, point.name): index
+        for index, (device, point) in enumerate(
+            (device, point) for device, points in seed.device_points.items() for point in points
+        )
+    }
+    device_ids = {device.device.name: index for index, device in enumerate(seed.devices)}
+    return seed.dashboards(lambda device, point: point_ids[(device, point)], lambda device: device_ids[device])
+
+
+class TestDashboards:
+    """The prebuilt dashboards name only points the seed creates, devices of the site and series
+    functions its profile offers, so they fit the site (the seeder refuses one that doesn't)."""
+
+    def test_six_dashboards_on_the_site(self, seed: SeedData, dashboards: list[SeedDashboard]) -> None:
+        assert [dashboard.dashboard.name for dashboard in dashboards] == [
+            "Site Overview", "BESS Fleet", "POI & Power Quality", "Daily Patterns", "Equipment Status",
+            "Readings Log",
+        ]
+        assert {dashboard.site_name for dashboard in dashboards} == {seed.sites[0].name}
+
+    def test_together_they_show_every_panel_type(self, dashboards: list[SeedDashboard]) -> None:
+        used = {panel.type for dashboard in dashboards for panel in dashboard.dashboard.definition.panels}
+        assert used == set(get_args(PanelType))
+
+    def test_site_functions_are_series_the_profile_offers(self, dashboards: list[SeedDashboard]) -> None:
+        profile = SITE_PROFILES_BY_KEY[PROFILE_BY_SITE[SITE]]
+        series = {endpoint.name for endpoint in profile.endpoints if endpoint.output == "series" and endpoint.kind == "site"}
+        named = {
+            target.function
+            for dashboard in dashboards
+            for panel in dashboard.dashboard.definition.panels
+            for target in getattr(panel, "targets", [])
+            if isinstance(target, SiteFunctionTarget)
+        }
+        assert named and named <= series
+
+    def test_panels_fit_the_grid_without_overlapping(self, dashboards: list[SeedDashboard]) -> None:
+        for dashboard in dashboards:
+            cells: set[tuple[int, int]] = set()
+            for panel in dashboard.dashboard.definition.panels:
+                grid = panel.grid
+                area = {(x, y) for x in range(grid.x, grid.x + grid.w) for y in range(grid.y, grid.y + grid.h)}
+                assert not cells & area, f"{dashboard.dashboard.name}: {panel.id} overlaps"
+                cells |= area
+
+    def test_each_explains_itself_in_a_text_panel(self, dashboards: list[SeedDashboard]) -> None:
+        for dashboard in dashboards:
+            assert any(isinstance(panel, TextPanel) and panel.body for panel in dashboard.dashboard.definition.panels)
+
+    def test_status_codes_are_the_contracts_labels(self, registers) -> None:
+        assert status_codes(registers, "load", "SupplySt") == "0 de energized · 1 energized"
+
+    def test_other_sites_get_none(self, registers, sites) -> None:
+        other = next(key for key in sites.sites if key not in DASHBOARD_SITES)
+        data = build_seed(other, registers, sites)
+        assert data.dashboards(lambda _device, _point: 1, lambda _device: 1) == []

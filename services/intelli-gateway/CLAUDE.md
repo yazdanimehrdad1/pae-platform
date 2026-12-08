@@ -13,6 +13,12 @@ MCP-ready.
   automatic retention yet). Asking needs a real user (session,
   or a numeric `X-User-Id` in dev-header mode); a user sees only their own conversations, for
   the sites they can access. API `/api/v1/sites/{id}/ask`, `/api/v1/conversations`.
+- **per-user ask limits** (`interfaces/ask_limiter.py`, `services/postgres/ask_limiter.py`,
+  migration `010_ask_limits`): at most `ASK_QUOTA_PER_HOUR` (30) asks in any rolling hour and one
+  ask running at a time, kept in Postgres so every instance shares them; over it, `/ask` answers
+  429 with `Retry-After`. Only an ask that reaches Claude counts (failed ones too); `ask_events`
+  is kept as a usage log. A running ask holds a lease (`AGENT_TIMEOUT_S` + 60 s) that expires
+  on its own if its instance dies.
 - the tool layer and its authorization
 - engineer-written knowledge: site prompts (the admin's general information about the site, as
   named texts in order, first in the AI's site context, each optionally linked to points, site
@@ -123,6 +129,12 @@ Recipes run in Git for Windows' sh. `make help` lists every target.
 - **No real plant data** in the repo, tests included.
 
 ## Gotchas
+- **Error text a client sees:** 4xx errors show their message (write it for the user). Errors
+  about a system this service depends on (503: backend-ot, Claude, forecast sources, config)
+  show only the error's `public_message` (`utils/exceptions.py`, a class default or one given
+  at the raise); their detail is logged (`request_failed`) with the request id, which every
+  error body carries. A bug answers a JSON 500 (`api/middleware/request_id.py`). Never put
+  paths, status codes or setting names in a `public_message`.
 - **Prompt cache order:** tools (sorted), then the static system block, then the site block
   (`cache_control`), then messages. Anything that varies per request (the current time, ids)
   goes in the user turn, never in the system prompt. Check `usage.cache_read_input_tokens`.
@@ -131,6 +143,11 @@ Recipes run in Git for Windows' sh. `make help` lists every target.
     turns are never edited
   - a stopped run (timeout, max iterations) closes dangling `tool_use` blocks with error results
   - the next question extends a trailing user turn rather than adding a second one
+  - Claude sees only the last `AGENT_HISTORY_MAX_TURNS` (10) questions, cut only where a
+    question starts (`agent/loop.py::recent_history_start`); the whole history stays saved.
+    Past the cap the cut moves every ask, so earlier messages are no longer a cache hit
+- **No URLs in logs:** `httpx`/`httpcore` are held at WARNING (`utils/logger.py`): Open-Meteo's
+  API key travels in the query string.
 - **Refusal fallback:** `fallbacks: "default"` is Claude API only. On Bedrock, Vertex or
   Foundry, switch to the SDK's client-side middleware in `services/claude/client.py`. After a mid-output
   fallback, `echo_content` drops the declined model's non-text blocks before the marker.
@@ -138,6 +155,7 @@ Recipes run in Git for Windows' sh. `make help` lists every target.
   not at startup.
 - **The tests' fictional sites are a plant model** (`tests/doubles/site_data.py::PlantModel`): derived points read other
   points (INV2 status from cabinet temperature, POI = sum). Tests assert on its values at
-  `tests/fakes.py::FIXED_NOW`, so changing a signal can move many tests.
-- **Concurrent asks on the same conversation are not serialized:** both run on the same
-  history and the later save wins the history (both turns are recorded).
+  `tests/doubles/fakes.py::FIXED_NOW`, so changing a signal can move many tests.
+- **One ask at a time per user** (the ask lease), so a user can't run two asks on the same
+  conversation at once. A lease that outlives its ask (instance crash) blocks that user's next
+  ask until it expires (`AGENT_TIMEOUT_S` + 60 s).

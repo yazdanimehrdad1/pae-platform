@@ -2,14 +2,15 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
+import { MemoryRouter, Route, Routes, useLocation, useParams } from 'react-router-dom';
 import { sitesApi } from '@/api';
+import { meApi } from '@/api/me';
 import type { Site, SiteHealth } from '@/api/types/sites';
 import Sites from '@/features/sites/SitesPage';
-import { SITE_STATS_REFRESH_MS } from '@/features/sites/hooks/useSiteHealth';
+import { SITE_STATS_REFRESH_MS } from '@/shared/config/polling';
 
 const SITES = [
-  { id: '1001', name: 'Alpha Solar Farm', location: 'San Diego, CA', type: 'facility', status: 'online', deviceCount: 2,
+  { id: '1001', name: 'Alpha Solar Farm', location: 'San Diego, CA', type: 'facility', status: 'online', deviceCount: 2, timezone: 'America/Los_Angeles',
     lastUpdate: '2026-10-09T12:00:00Z', operator: 'Alpha Ops', description: '' },
 ] as Site[];
 
@@ -39,9 +40,19 @@ const HEALTH: SiteHealth = {
   ],
 };
 
+function DashboardsPageProbe() {
+  const { siteId } = useParams();
+  return <p>dashboards page of {siteId}</p>;
+}
+
 function DevicesPageProbe() {
   const location = useLocation();
   return <p>devices page for {(location.state as { selectedSite: Site }).selectedSite.name}</p>;
+}
+
+// The expanded card's content comes from app/ (the site's main dashboard); a stand-in here.
+function MainDashboardStub({ siteId, siteTimeZone }: { siteId: string; siteTimeZone?: string | null }) {
+  return <p>main dashboard of {siteId} in {siteTimeZone}</p>;
 }
 
 function renderPage() {
@@ -50,8 +61,9 @@ function renderPage() {
     <QueryClientProvider client={queryClient}>
       <MemoryRouter initialEntries={['/sites']}>
         <Routes>
-          <Route path="/sites" element={<Sites />} />
+          <Route path="/sites" element={<Sites SiteDetail={MainDashboardStub} />} />
           <Route path="/site-devices" element={<DevicesPageProbe />} />
+          <Route path="/sites/:siteId" element={<DashboardsPageProbe />} />
         </Routes>
       </MemoryRouter>
     </QueryClientProvider>,
@@ -78,25 +90,20 @@ describe('Sites page', () => {
     expect(screen.queryByText('Offline')).toBeNull();
   });
 
-  it('shows the severity counts on a collapsed bar, and the alarms per device only when expanded', async () => {
+  it('shows the severity counts on a collapsed bar, and the main dashboard only when expanded', async () => {
     renderPage();
     const bar = await siteBar();
 
     expect(await severityCounts()).toEqual(['3', '6', '7']);
     expect(sitesApi.getHealth).toHaveBeenCalledWith('1001');
-    expect(screen.queryByText('trip')).toBeNull();
+    expect(screen.queryByText(/main dashboard of/)).toBeNull();
 
     fireEvent.click(bar);
 
-    expect(await screen.findByText('trip')).toBeTruthy();
+    expect(await screen.findByText('main dashboard of 1001 in America/Los_Angeles')).toBeTruthy();
     expect(bar.getAttribute('aria-expanded')).toBe('true');
     expect(await severityCounts()).toEqual(['3', '6', '7']); // still on the bar when open
-    expect(screen.getByText('bms_alarms')).toBeTruthy();
-    expect(screen.getByText('OVER_VOLT')).toBeTruthy();
-    expect(screen.getAllByText('High').length).toBeGreaterThan(1); // the bar count and the trip row
-    expect(screen.getByText('meter-2')).toBeTruthy();
-    expect(screen.getByText('No active alarms')).toBeTruthy();
-    expect(screen.getAllByText('1 point never reported').length).toBe(2); // the site and meter-1
+    expect(screen.queryByText('trip')).toBeNull(); // the per-device alarm list is gone
   });
 
   it('collapses again on a second click and toggles from the keyboard', async () => {
@@ -104,19 +111,26 @@ describe('Sites page', () => {
     const bar = await siteBar();
 
     fireEvent.keyDown(bar, { key: 'Enter' });
-    expect(await screen.findByText('trip')).toBeTruthy();
+    expect(await screen.findByText(/main dashboard of 1001/)).toBeTruthy();
 
     fireEvent.click(bar);
     expect(bar.getAttribute('aria-expanded')).toBe('false');
-    expect(screen.queryByText('trip')).toBeNull();
+    expect(screen.queryByText(/main dashboard of 1001/)).toBeNull();
   });
 
-  it('shows the error when the health request fails', async () => {
+  it('shows on the bar that the health request failed', async () => {
     vi.spyOn(sitesApi, 'getHealth').mockRejectedValue({ detail: { error: 'NotFoundError', message: 'Site with id 1001 not found' } });
     renderPage();
     expect(await screen.findByText('Alarms unavailable')).toBeTruthy();
-    fireEvent.click(await siteBar());
-    expect(await screen.findByText('Site with id 1001 not found')).toBeTruthy();
+  });
+
+  it('opens the site dashboards from the Dashboards button without expanding the bar', async () => {
+    renderPage();
+    await siteBar();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Dashboards' }));
+
+    expect(await screen.findByText('dashboards page of 1001')).toBeTruthy();
   });
 
   it('opens the devices page from the Devices button without expanding the bar', async () => {
@@ -126,7 +140,7 @@ describe('Sites page', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Devices' }));
 
     expect(await screen.findByText('devices page for Alpha Solar Farm')).toBeTruthy();
-    expect(screen.queryByText('trip')).toBeNull();
+    expect(screen.queryByText(/main dashboard of/)).toBeNull();
   });
 });
 
@@ -164,5 +178,50 @@ describe('Sites page refresh', () => {
 
     expect(sitesApi.getAll).toHaveBeenCalledTimes(1);
     expect(sitesApi.getHealth).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('Sites page order', () => {
+  const THREE_SITES = [
+    { ...SITES[0], id: '1003', name: 'Charlie BESS' },
+    { ...SITES[0], id: '1002', name: 'Bravo Wind' },
+    { ...SITES[0], id: '1001', name: 'Alpha Solar Farm' },
+  ] as Site[];
+  const shownOrder = () => screen.getAllByRole('button', { name: /^Expand / }).map(bar => bar.getAttribute('aria-label'));
+
+  beforeEach(() => {
+    vi.spyOn(sitesApi, 'getAll').mockResolvedValue(THREE_SITES);
+    vi.spyOn(meApi, 'putPreference').mockImplementation(async (key, value) => ({ key, value, updated_at: '2026-12-02T00:00:00Z' }) as never);
+  });
+
+  it("shows the user's saved order, new sites after it", async () => {
+    vi.spyOn(meApi, 'listPreferences').mockResolvedValue([{ key: 'sites.order', value: ['1001'], updated_at: '2026-12-02T00:00:00Z' }] as never);
+    renderPage();
+
+    await waitFor(() => expect(shownOrder()).toEqual(['Expand Alpha Solar Farm', 'Expand Charlie BESS', 'Expand Bravo Wind']));
+  });
+
+  it('moves sites with the arrows and saves the order for the user', async () => {
+    vi.spyOn(meApi, 'listPreferences').mockResolvedValue([]);
+    renderPage();
+    await screen.findByRole('button', { name: 'Expand Charlie BESS' });
+    expect(screen.queryByRole('button', { name: /Move .* up/ })).toBeNull();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Reorder' }));
+    expect((screen.getByRole('button', { name: 'Move Charlie BESS up' }) as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.click(screen.getByRole('button', { name: 'Move Alpha Solar Farm to the top' }));
+
+    await waitFor(() => expect(shownOrder()).toEqual(['Expand Alpha Solar Farm', 'Expand Charlie BESS', 'Expand Bravo Wind']));
+    await waitFor(() => expect(meApi.putPreference).toHaveBeenCalledWith('sites.order', ['1001', '1003', '1002']));
+
+    fireEvent.click(screen.getByRole('button', { name: 'Move Charlie BESS down' }));
+    await waitFor(() => expect(shownOrder()).toEqual(['Expand Alpha Solar Farm', 'Expand Bravo Wind', 'Expand Charlie BESS']));
+
+    fireEvent.click(screen.getByRole('button', { name: 'Reset order' }));
+    await waitFor(() => expect(shownOrder()).toEqual(['Expand Charlie BESS', 'Expand Bravo Wind', 'Expand Alpha Solar Farm']));
+    await waitFor(() => expect(meApi.putPreference).toHaveBeenLastCalledWith('sites.order', []));
+
+    fireEvent.click(screen.getByRole('button', { name: 'Done' }));
+    expect(screen.queryByRole('button', { name: /Move .* up/ })).toBeNull();
   });
 });

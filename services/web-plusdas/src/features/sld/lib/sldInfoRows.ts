@@ -1,4 +1,5 @@
 import type { SldNodeType, SldNodeValues, SldValue } from "@/api/types/sld";
+import { formatFixedByMagnitude } from "@/shared/lib/format";
 
 // What an element's info box shows, in order. A row reads one role's value, or the device health.
 export type InfoRow =
@@ -34,18 +35,12 @@ export const INFO_ROWS: Partial<Record<SldNodeType, InfoRow[]>> = {
 
 export const NOT_AVAILABLE = "NA";
 
-function formatNumber(value: number): string {
-  const magnitude = Math.abs(value);
-  const decimals = magnitude >= 100 ? 0 : magnitude >= 10 ? 1 : 2;
-  return value.toFixed(decimals);
-}
-
 /** A value row's text: the enum label, or the number with its unit; NA when there is no value. */
 export function formatRowValue(value: SldValue | null | undefined, fallbackUnit?: string): string {
   if (!value || value.value === null || value.value === undefined) return NOT_AVAILABLE;
   if (value.label) return value.label;
   const unit = value.unit ?? fallbackUnit;
-  return unit ? `${formatNumber(value.value)} ${unit}` : formatNumber(value.value);
+  return unit ? `${formatFixedByMagnitude(value.value)} ${unit}` : formatFixedByMagnitude(value.value);
 }
 
 export type HealthState = "healthy" | "unhealthy" | "unknown";

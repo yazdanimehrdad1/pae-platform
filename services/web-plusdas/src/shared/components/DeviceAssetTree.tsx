@@ -11,7 +11,7 @@ import type { DevicePoint } from "@/api/types/devicePoints";
 import type { SiteEndpointInfo } from "@/api/types/siteFunctions";
 import { DEVICE_FORECAST_VARIABLES, SITE_FORECAST_VARIABLES } from "@/api/types/forecast";
 import { LOAD_FORECAST_VARIABLES } from "@/api/types/loadForecast";
-import { toast } from "@/shared/hooks/use-toast";
+import { toast } from "@/shared/hooks/useToast";
 import {
   bitSelectionId, forecastSelectionId, functionSelectionId, isBitfieldPoint, isEnumPoint, loadForecastSelectionId,
   parseForecastSelectionId, parseFunctionSelectionId, parseLoadForecastSelectionId, parseSelectionId, sortedBits,
@@ -126,7 +126,7 @@ export interface RevealRequest {
 
 const REVEAL_HIGHLIGHT_MS = 2000;
 
-export function DeviceAssetTree({ siteId, siteName, selectedPoints, onSelect, onResolveLabels, pointIdsToResolve, maxPoints = 5, expandBitfields = false, includeFunctions = false, includeForecast = false, revealRequest }: {
+export function DeviceAssetTree({ siteId, siteName, selectedPoints, onSelect, onResolveLabels, pointIdsToResolve, maxPoints = 5, expandBitfields = false, includeFunctions = false, includeForecast = false, pointFilter, revealRequest }: {
   siteId: string | null;
   siteName: string;
   selectedPoints: string[];
@@ -142,6 +142,9 @@ export function DeviceAssetTree({ siteId, siteName, selectedPoints, onSelect, on
   // Also list the PV forecast (intelli-gateway) in a "site_level" folder: the site total and
   // weather, and one subfolder per PV device with a PV array.
   includeForecast?: boolean;
+  // Only the points this accepts are listed (e.g. a dashboard panel that takes only measured
+  // points); every point when omitted. Folders left empty are hidden.
+  pointFilter?: (point: DevicePoint) => boolean;
   revealRequest?: RevealRequest | null;
 }) {
   const [siteExpanded, setSiteExpanded] = useState(true);
@@ -327,6 +330,8 @@ export function DeviceAssetTree({ siteId, siteName, selectedPoints, onSelect, on
   const renderFunction = (endpoint: SiteEndpointInfo, indent: number, deviceId?: number) =>
     renderSelectableRow(functionSelectionId(endpoint.name, deviceId), endpoint.name, indent, { badge: "fn", title: endpoint.summary });
 
+  const listedPoints = (points: DevicePoint[]) => (pointFilter ? points.filter(pointFilter) : points);
+
   const renderPoint = (point: DevicePoint, indent: number) => {
     if (expandBitfields && isBitfieldPoint(point)) return renderBitfieldPoint(point, indent);
     const badge = isEnumPoint(point) ? "enum" : isBitfieldPoint(point) ? "bits" : undefined;
@@ -408,10 +413,12 @@ export function DeviceAssetTree({ siteId, siteName, selectedPoints, onSelect, on
                   <span className="text-sm">{device.deviceName}</span>
                 </div>
 
-                {isDeviceExpanded && POINT_GROUP_ORDER.filter(group => device.groups[group].length > 0).map(group => renderFolder(
-                  `${device.deviceId}:${group}`, POINT_GROUP_LABELS[group], device.groups[group].length, 40, `point-group-${group}`,
-                  () => device.groups[group].map(point => renderPoint(point, 60)),
-                ))}
+                {isDeviceExpanded && POINT_GROUP_ORDER.map(group => [group, listedPoints(device.groups[group])] as const)
+                  .filter(([, points]) => points.length > 0)
+                  .map(([group, points]) => renderFolder(
+                    `${device.deviceId}:${group}`, POINT_GROUP_LABELS[group], points.length, 40, `point-group-${group}`,
+                    () => points.map(point => renderPoint(point, 60)),
+                  ))}
 
                 {isDeviceExpanded && deviceFunctions.length > 0 && renderFolder(
                   deviceFunctionsNode(device.deviceId), "Functions", deviceFunctions.length, 40, "point-group-functions",

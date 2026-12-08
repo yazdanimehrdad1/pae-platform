@@ -17,6 +17,7 @@ export const PREFERENCE_KEYS = {
   liveDataConfigs: "live-data.configs",
   liveDataSessions: "live-data.sessions",
   theme: "theme",
+  siteOrder: "sites.order",
 } as const;
 
 type PreferenceMap = Record<string, unknown>;

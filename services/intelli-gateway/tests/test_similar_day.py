@@ -9,8 +9,9 @@ from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
 from zoneinfo import ZoneInfo
 
-from intelli_gateway.load_forecast.similar_day import SLOT, ProfileSettings, build_profile
+from intelli_gateway.load_forecast.similar_day import ProfileSettings, build_profile
 from intelli_gateway.schemas.load_forecast import LoadSample
+from intelli_gateway.utils.time_slots import SLOT
 
 UTC_ZONE = ZoneInfo("UTC")
 # Monday 2026-06-15 00:00 UTC.

@@ -19,15 +19,20 @@ from datetime import timedelta
 
 import httpx
 import pytest
-from backend_ot_fake import FakeBackendOt
+from doubles.backend_ot_fake import FakeBackendOt
+from doubles.fakes import (
+    FIXED_NOW,
+    ScriptedLLMClient,
+    as_dict,
+    fixed_clock,
+    make_ctx,
+    make_settings,
+)
 from doubles.knowledge_store import InMemoryKnowledgeStore
 from doubles.models import FakeSite
 from doubles.services import build_test_services
 from doubles.site_data import FakeSiteDataConnector
-from doubles.site_profile_store import InMemorySiteProfileStore
-from fakes import FIXED_NOW, ScriptedLLMClient, as_dict, fixed_clock, make_ctx, make_settings
-from pydantic import JsonValue
-from site_profile_fakes import (
+from doubles.site_profile_fakes import (
     ALL_FUNCTIONS,
     METER_CHECK,
     POI_POWER,
@@ -36,6 +41,8 @@ from site_profile_fakes import (
     SITE_ID,
     mesa,
 )
+from doubles.site_profile_store import InMemorySiteProfileStore
+from pydantic import JsonValue
 
 from intelli_gateway.app import create_app
 from intelli_gateway.schemas.knowledge import SitePrompt, SitePromptLinks

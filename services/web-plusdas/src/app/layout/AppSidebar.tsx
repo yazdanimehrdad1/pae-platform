@@ -6,9 +6,7 @@ import {
   BellRing,
   BarChart3,
   FileText,
-  Bot,
   Cpu,
-  Gauge,
   Users,
   Settings,
   Search,
@@ -23,22 +21,23 @@ import {
   ExternalLink,
   type LucideIcon,
 } from "lucide-react";
-import { useAuth } from "@/shared/contexts/auth";
+import type { UserRole } from "@/api/types/me";
+import { useAuth } from "@/shared/hooks/useAuth";
 import { activeAlarmsText, useActiveAlarms, worstActiveSeverity } from "@/shared/hooks/useActiveAlarms";
 import { SEVERITY } from "@/shared/lib/alarmSeverity";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { ModeToggle } from "@/shared/components/mode-toggle";
+import { ModeToggle } from "@/shared/components/ModeToggle";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
-import { useBreakpoint } from "@/shared/hooks/use-mobile";
+import { useBreakpoint } from "@/shared/hooks/useBreakpoint";
 
 interface NavigationItem {
   id: string;
   title: string;
   icon: LucideIcon;
   path: string;
-  roles: string[];
+  roles: UserRole[];
   newTabOption?: boolean; // also offers a button that opens it in a new browser tab
   activePrefixes?: string[]; // also active on paths starting with these (exact match otherwise)
 }
@@ -88,26 +87,12 @@ const navigationItems: NavigationItem[] = [
     roles: ['engineer', 'admin', 'monitor']
   },
   {
-    id: 'task-builder',
-    title: 'AI Tasks',
-    icon: Bot,
-    path: '/task-builder',
-    roles: ['engineer']
-  },
-  {
     id: 'simulation',
     title: 'Simulation',
     icon: Cpu,
     path: '/simulation',
     roles: ['engineer', 'admin'],
     newTabOption: true,
-  },
-  {
-    id: 'optimization',
-    title: 'Optimization',
-    icon: Gauge,
-    path: '/optimization',
-    roles: ['engineer', 'admin']
   },
   {
     id: 'assistant',
@@ -208,7 +193,7 @@ function SidebarPanel({ isCollapsed, onToggleCollapse, onNavigate, className }: 
               <BarChart3 className="w-5 h-5 text-white" />
             </div>
             <div className="font-bold text-sidebar-foreground">
-              Industrial Analytics
+              PlusDAS
             </div>
           </div>
         )}

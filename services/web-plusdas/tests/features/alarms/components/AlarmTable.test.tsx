@@ -2,7 +2,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { buildAlarmModel } from '@/features/alarms/lib/alarmModel';
-import { testSnapshot } from '@/features/alarms/lib/testData';
+import { testSnapshot } from '../lib/testData';
 import { AlarmTable } from '@/features/alarms/components/AlarmTable';
 
 function renderTable(overrides: Partial<Parameters<typeof AlarmTable>[0]> = {}) {

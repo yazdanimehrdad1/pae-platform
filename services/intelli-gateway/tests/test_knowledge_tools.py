@@ -2,8 +2,8 @@
 
 from typing import cast
 
+from doubles.fakes import FIXED_NOW, Row, as_dict, make_ctx
 from doubles.knowledge_store import InMemoryKnowledgeStore
-from fakes import FIXED_NOW, Row, as_dict, make_ctx
 
 from intelli_gateway.schemas.knowledge import (
     KnowledgeKind,

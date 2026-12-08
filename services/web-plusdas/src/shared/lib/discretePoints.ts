@@ -12,6 +12,12 @@ export function isEnumPoint(point: PointDetail): boolean {
   return point.data_type.startsWith('enum') && hasEntries(point.enum_detail);
 }
 
+/** A status data type (enum, bitfield, status word or bool): its values are states, not magnitudes,
+ * labelled or not (backend-ot's discrete types). */
+export function isStatusDataType(dataType: string): boolean {
+  return /^(enum|bitfield|status_word)/.test(dataType) || dataType === 'bool';
+}
+
 // status_word types carry bit labels the same way bitfields do.
 export function isBitfieldPoint(point: PointDetail): boolean {
   return /^(bitfield|status_word)/.test(point.data_type) && hasEntries(point.bitfield_detail);

@@ -21,9 +21,21 @@ export default tseslint.config(
       ...reactHooks.configs.recommended.rules,
       "react-refresh/only-export-components": [
         "warn",
-        { allowConstantExport: true },
+        // shadcn components (src/components/ui) export their cva variants next to the component.
+        { allowConstantExport: true, allowExportNames: ["badgeVariants", "buttonVariants", "toggleVariants"] },
       ],
-      "@typescript-eslint/no-unused-vars": "off",
+      // Unused code is an error. Name an intentionally unused binding `_x`; dropping keys with
+      // `const { a, ...rest } = obj` is allowed (as tsc's noUnusedLocals allows it).
+      "@typescript-eslint/no-unused-vars": [
+        "error",
+        {
+          argsIgnorePattern: "^_",
+          varsIgnorePattern: "^_",
+          caughtErrorsIgnorePattern: "^_",
+          destructuredArrayIgnorePattern: "^_",
+          ignoreRestSiblings: true,
+        },
+      ],
     },
   },
   {

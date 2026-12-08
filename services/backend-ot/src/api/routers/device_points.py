@@ -1,10 +1,11 @@
-"""Device point management endpoints."""
+"""Device point management endpoints (the points CSV routes are in device_points_csv.py)."""
 
-from typing import Any, Literal, NoReturn
+from typing import Literal
 
-from fastapi import APIRouter, HTTPException, Query, Request, Response, status
+from fastapi import APIRouter, HTTPException, Query, status
 
 from api.controllers.devices import get_device_by_id
+from api.error_handling import AppErrorRoute
 from db.devices import lock_device_scan_ranges, reset_device_scan_ranges
 from helpers.device_points import (
     bulk_upsert_device_points,
@@ -18,10 +19,7 @@ from helpers.device_points import (
     update_device_point,
     update_virtual_point,
 )
-from helpers.device_points.points_csv import template_csv
-from helpers.device_points.points_csv_import import export_points_csv, import_points_csv
-from logger import get_logger
-from schemas.api_models import DevicePointResponse, PointClass, PointsCsvImportResult, Severity
+from schemas.api_models import DevicePointResponse, PointClass, Severity
 from schemas.api_models.requests import (
     DevicePointsBulkRequest,
     DevicePointUpdateRequest,
@@ -30,27 +28,12 @@ from schemas.api_models.requests import (
     VirtualPointCreateRequest,
     VirtualPointUpdateRequest,
 )
-from utils.exceptions import AppError
 
 router = APIRouter(
     prefix="/device-points",
     tags=["device-points"],
+    route_class=AppErrorRoute,
 )
-logger = get_logger(__name__)
-
-
-def _point_error(e: Exception) -> NoReturn:
-    """Map an exception to an HTTPException. Never returns."""
-    if isinstance(e, AppError):
-        detail = {"error": type(e).__name__, "message": e.message}
-        if e.payload:
-            detail.update(e.payload)
-        raise HTTPException(status_code=e.http_status_code, detail=detail)
-    logger.error(f"Unexpected error: {e}", exc_info=True)
-    raise HTTPException(
-        status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-        detail="An internal server error occurred",
-    )
 
 
 @router.get(
@@ -74,20 +57,15 @@ async def get_points_for_device(
     severity: Severity | None = Query(default=None, description="Filter points by severity: HIGH, MEDIUM or LOW"),
 ) -> list[DevicePointResponse]:
     """Get all registered points for a specific device."""
-    try:
-        await get_device_by_id(site_id, device_id)
-        points = await get_device_points(
-            device_id,
-            category=category,
-            include_deleted=include_deleted,
-            point_class=point_class,
-            severity=severity,
-        )
-        return [DevicePointResponse.model_validate(p, from_attributes=True) for p in points]
-    except HTTPException:
-        raise
-    except Exception as e:
-        _point_error(e)
+    await get_device_by_id(site_id, device_id)
+    points = await get_device_points(
+        device_id,
+        category=category,
+        include_deleted=include_deleted,
+        point_class=point_class,
+        severity=severity,
+    )
+    return [DevicePointResponse.model_validate(p, from_attributes=True) for p in points]
 
 
 @router.get(
@@ -100,14 +78,9 @@ async def get_deleted_points_for_device(
     device_id: int,
 ) -> list[DevicePointResponse]:
     """Get all soft-deleted points for a specific device, ordered by most recently deleted."""
-    try:
-        await get_device_by_id(site_id, device_id)
-        points = await get_deleted_device_points(device_id)
-        return [DevicePointResponse.model_validate(p, from_attributes=True) for p in points]
-    except HTTPException:
-        raise
-    except Exception as e:
-        _point_error(e)
+    await get_device_by_id(site_id, device_id)
+    points = await get_deleted_device_points(device_id)
+    return [DevicePointResponse.model_validate(p, from_attributes=True) for p in points]
 
 
 # --- Fixed-path PUT/DELETE routes MUST come before /{point_id} variants ---
@@ -123,14 +96,9 @@ async def override_scan_ranges(
     body: DeviceScanRanges,
 ) -> DeviceScanRanges:
     """Manually set scan ranges and lock them (auto-recompute disabled until reset)."""
-    try:
-        await get_device_by_id(site_id, device_id)
-        await lock_device_scan_ranges(device_id, body)
-        return body
-    except HTTPException:
-        raise
-    except Exception as e:
-        _point_error(e)
+    await get_device_by_id(site_id, device_id)
+    await lock_device_scan_ranges(device_id, body)
+    return body
 
 
 @router.delete(
@@ -143,13 +111,8 @@ async def reset_scan_ranges(
     device_id: int,
 ) -> DeviceScanRanges:
     """Clear the scan ranges lock and recompute from current NATIVE points."""
-    try:
-        await get_device_by_id(site_id, device_id)
-        return await reset_device_scan_ranges(device_id)
-    except HTTPException:
-        raise
-    except Exception as e:
-        _point_error(e)
+    await get_device_by_id(site_id, device_id)
+    return await reset_device_scan_ranges(device_id)
 
 
 @router.put(
@@ -169,121 +132,9 @@ async def bulk_upsert_points(
     record_enabled is changed on an existing point only when sent; turning it off is refused (409)
     while a standardized link, virtual point or user alarm reads the point.
     """
-    try:
-        await get_device_by_id(site_id, device_id)
-        points = await bulk_upsert_device_points(site_id, device_id, body)
-        return [DevicePointResponse.model_validate(p, from_attributes=True) for p in points]
-    except HTTPException:
-        raise
-    except Exception as e:
-        _point_error(e)
-
-
-CSV_RESPONSE: dict[int | str, dict[str, Any]] = {
-    200: {"content": {"text/csv": {"schema": {"type": "string"}}}, "description": "The CSV file"}
-}
-MAX_CSV_BYTES = 1_000_000
-
-
-def _csv_file(content: str, filename: str) -> Response:
-    return Response(
-        content=content,
-        media_type="text/csv; charset=utf-8",
-        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
-    )
-
-
-@router.get(
-    "/csv-template",
-    response_class=Response,
-    responses=CSV_RESPONSE,
-    summary="An empty points CSV (the header row) to fill in and import",
-)
-async def points_csv_template() -> Response:
-    """The columns of a device points CSV (NATIVE points only, so no Category), as on the device
-    page's points table: Name, Poll Kind, Address and Data Type are required; Record, Size (the
-    data type's), Unit, Scale, Byte Order, Word Order, Class, Severity and Enum / Bit Labels are
-    optional."""
-    return _csv_file(template_csv(), "device-points-template.csv")
-
-
-@router.get(
-    "/site/{site_id}/device/{device_id}/csv",
-    response_class=Response,
-    responses={**CSV_RESPONSE, 404: {"description": "No such device"}},
-    summary="A device's NATIVE points as CSV",
-)
-async def export_points_csv_route(site_id: int, device_id: int) -> Response:
-    """The device's active NATIVE points, one row each, in the format the import reads."""
-    try:
-        device = await get_device_by_id(site_id, device_id)
-        content = await export_points_csv(device_id)
-    except HTTPException:
-        raise
-    except Exception as e:
-        _point_error(e)
-    safe_name = "".join(ch if ch.isalnum() or ch in "-_." else "_" for ch in device.name)
-    return _csv_file(content, f"{safe_name}-points.csv")
-
-
-@router.post(
-    "/site/{site_id}/device/{device_id}/csv-import",
-    response_model=PointsCsvImportResult,
-    responses={
-        400: {
-            "description": "The file has problems (detail.errors lists them); nothing was imported"
-        },
-        404: {"description": "No such device"},
-        409: {
-            "description": "A point to delete or stop recording is read by another point or an alarm"
-        },
-        413: {"description": "The file is larger than 1 MB"},
-    },
-    summary="Import a device's NATIVE points from CSV (dry run by default)",
-    openapi_extra={
-        "requestBody": {
-            "required": True,
-            "content": {"text/csv": {"schema": {"type": "string"}}},
-        }
-    },
-)
-async def import_points_csv_route(
-    site_id: int,
-    device_id: int,
-    request: Request,
-    dry_run: bool = Query(True, description="Only report what the import would do"),
-    delete_missing: bool = Query(
-        False, description="Soft-delete the device's NATIVE points that aren't in the file"
-    ),
-) -> PointsCsvImportResult:
-    """Each row is a whole NATIVE point, matched by name: a new name creates a point, an existing
-    one gets every field from the row (a blank optional cell clears it; a deleted point is
-    restored). A dry run (the default) returns the plan and every problem of the file; with
-    dry_run=false a file without problems is applied in one transaction (with delete_missing, the
-    points not in the file go to the deleted points), and one with problems gets 400 and changes
-    nothing. The format: GET /device-points/csv-template."""
-    body = await request.body()
-    if len(body) > MAX_CSV_BYTES:
-        raise HTTPException(
-            status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
-            detail={"error": "PayloadTooLarge", "message": "The CSV is larger than 1 MB"},
-        )
-    try:
-        text = body.decode("utf-8")
-    except UnicodeDecodeError as e:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail={"error": "ValidationError", "message": "The CSV isn't UTF-8 text"},
-        ) from e
-    try:
-        await get_device_by_id(site_id, device_id)
-        return await import_points_csv(
-            site_id, device_id, text, dry_run=dry_run, delete_missing=delete_missing
-        )
-    except HTTPException:
-        raise
-    except Exception as e:
-        _point_error(e)
+    await get_device_by_id(site_id, device_id)
+    points = await bulk_upsert_device_points(site_id, device_id, body)
+    return [DevicePointResponse.model_validate(p, from_attributes=True) for p in points]
 
 
 @router.post(
@@ -303,14 +154,9 @@ async def create_virtual_point_for_device(
     (sum/avg/min/max/difference/ratio × scale + offset). Inputs must be active, non-virtual
     points on this site; bit conditions need a bitfield input.
     """
-    try:
-        await get_device_by_id(site_id, device_id)
-        point = await create_virtual_point(site_id, device_id, body)
-        return DevicePointResponse.model_validate(point, from_attributes=True)
-    except HTTPException:
-        raise
-    except Exception as e:
-        _point_error(e)
+    await get_device_by_id(site_id, device_id)
+    point = await create_virtual_point(site_id, device_id, body)
+    return DevicePointResponse.model_validate(point, from_attributes=True)
 
 
 @router.put(
@@ -327,14 +173,9 @@ async def update_virtual_point_for_device(
     """Update a VIRTUAL point's name, unit, class, severity or definition. Omitted fields are kept.
     A point the site profile owns (profile_point_key set) is changed in code only: 409.
     """
-    try:
-        await get_device_by_id(site_id, device_id)
-        point = await update_virtual_point(site_id, device_id, point_id, body)
-        return DevicePointResponse.model_validate(point, from_attributes=True)
-    except HTTPException:
-        raise
-    except Exception as e:
-        _point_error(e)
+    await get_device_by_id(site_id, device_id)
+    point = await update_virtual_point(site_id, device_id, point_id, body)
+    return DevicePointResponse.model_validate(point, from_attributes=True)
 
 
 @router.put(
@@ -353,14 +194,9 @@ async def link_standardized_point(
     reads return the source's stored readings x scale_factor, in unit. Replaces any existing link.
     Between power units the scale must convert them (W -> kW: 0.001), else 400.
     """
-    try:
-        await get_device_by_id(site_id, device_id)
-        point = await set_point_link(site_id, device_id, point_id, body)
-        return DevicePointResponse.model_validate(point, from_attributes=True)
-    except HTTPException:
-        raise
-    except Exception as e:
-        _point_error(e)
+    await get_device_by_id(site_id, device_id)
+    point = await set_point_link(site_id, device_id, point_id, body)
+    return DevicePointResponse.model_validate(point, from_attributes=True)
 
 
 @router.delete(
@@ -374,14 +210,9 @@ async def unlink_standardized_point(
     point_id: int,
 ) -> DevicePointResponse:
     """Unlink a STANDARDIZED point: it is an empty placeholder again (no source, unit or scale)."""
-    try:
-        await get_device_by_id(site_id, device_id)
-        point = await clear_point_link(site_id, device_id, point_id)
-        return DevicePointResponse.model_validate(point, from_attributes=True)
-    except HTTPException:
-        raise
-    except Exception as e:
-        _point_error(e)
+    await get_device_by_id(site_id, device_id)
+    point = await clear_point_link(site_id, device_id, point_id)
+    return DevicePointResponse.model_validate(point, from_attributes=True)
 
 
 @router.put(
@@ -399,14 +230,9 @@ async def update_point(
     Turning record_enabled off is refused (409) while a standardized link, virtual point or user
     alarm reads the point.
     """
-    try:
-        await get_device_by_id(site_id, device_id)
-        point = await update_device_point(point_id, body)
-        return DevicePointResponse.model_validate(point, from_attributes=True)
-    except HTTPException:
-        raise
-    except Exception as e:
-        _point_error(e)
+    await get_device_by_id(site_id, device_id)
+    point = await update_device_point(point_id, body)
+    return DevicePointResponse.model_validate(point, from_attributes=True)
 
 
 @router.delete(
@@ -424,24 +250,19 @@ async def delete_points(
     """Delete one or more device points. Returns the deleted points. Soft delete preserves readings; hard delete is permanent.
     Points the site profile owns (profile_point_key set) can't be deleted: 409.
     """
-    try:
-        if mode == "hard" and not confirm:
-            raise HTTPException(
-                status_code=status.HTTP_400_BAD_REQUEST,
-                detail={"error": "ConfirmationRequired", "message": "Set confirm=true to permanently delete points and all their readings"},
-            )
-        await get_device_by_id(site_id, device_id)
-        missing, deleted = await delete_device_points(device_id, point_ids, hard=(mode == "hard"))
-        if missing:
-            raise HTTPException(
-                status_code=status.HTTP_404_NOT_FOUND,
-                detail={"error": "NotFoundError", "message": f"Points not found: {missing}"},
-            )
-        return [DevicePointResponse.model_validate(p, from_attributes=True) for p in deleted]
-    except HTTPException:
-        raise
-    except Exception as e:
-        _point_error(e)
+    if mode == "hard" and not confirm:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail={"error": "ConfirmationRequired", "message": "Set confirm=true to permanently delete points and all their readings"},
+        )
+    await get_device_by_id(site_id, device_id)
+    missing, deleted = await delete_device_points(device_id, point_ids, hard=(mode == "hard"))
+    if missing:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail={"error": "NotFoundError", "message": f"Points not found: {missing}"},
+        )
+    return [DevicePointResponse.model_validate(p, from_attributes=True) for p in deleted]
 
 
 @router.post(
@@ -455,11 +276,6 @@ async def restore_point(
     point_id: int,
 ) -> DevicePointResponse:
     """Restore a soft-deleted device point. Triggers scan range recompute."""
-    try:
-        await get_device_by_id(site_id, device_id)
-        point = await restore_device_point(point_id)
-        return DevicePointResponse.model_validate(point, from_attributes=True)
-    except HTTPException:
-        raise
-    except Exception as e:
-        _point_error(e)
+    await get_device_by_id(site_id, device_id)
+    point = await restore_device_point(point_id)
+    return DevicePointResponse.model_validate(point, from_attributes=True)

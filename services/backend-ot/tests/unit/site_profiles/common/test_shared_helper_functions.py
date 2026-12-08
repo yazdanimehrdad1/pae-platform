@@ -1,10 +1,9 @@
 """
 Unit tests for site_profiles.common.shared_helper_functions (the pure ones).
 
-Guards the shared math: power units convert to kW and energy units to kWh (unknown units are
-an error, not a silent 1:1), energy is the trapezoidal integral over time regardless of sample
-order, power splits by sign at its zero crossings, counters are summed over their increases
-through wraps and resets, and null samples are skipped rather than counted as zero. Series keep
+Guards the shared math: power units convert to kW (unknown units are an error, not a silent
+1:1), energy is the trapezoidal integral over time regardless of sample order, power splits by
+sign at its zero crossings, and null samples are skipped rather than counted as zero. Series keep
 their samples' own times: cumulative energy has one value per power sample and ends at the
 whole-window integral, and combined series give one sample per poll cycle across devices.
 """
@@ -15,10 +14,8 @@ import pytest
 
 from schemas.api_models import TimeseriesPoint
 from site_profiles.common.shared_helper_functions import (
-    _spf_common_energy_unit_to_kwh_factor,
     spf_common_aligned_times,
     spf_common_combine_series,
-    spf_common_counter_energy_kwh,
     spf_common_cumulative_energy_kwh,
     spf_common_cumulative_power_by_sign_kwh,
     spf_common_integrate_power_to_energy_kwh,
@@ -146,38 +143,6 @@ class TestAlignedTimes:
     def test_step_must_be_positive(self):
         with pytest.raises(ValueError, match="step must be > 0"):
             spf_common_aligned_times(START, START, timedelta(0))
-
-
-class TestCounterEnergy:
-    def test_sum_of_increases_in_kwh(self):
-        assert spf_common_counter_energy_kwh(
-            hourly_samples([100.0, 150.0, None, 200.0]), "Wh", None
-        ) == pytest.approx(0.1)
-
-    def test_wrap_near_the_top_carries_on_from_zero(self):
-        # 900 -> 950 (+50), wraps at 1000 -> 50 (+100)
-        assert spf_common_counter_energy_kwh(
-            hourly_samples([900.0, 950.0, 50.0]), "kWh", 1000.0
-        ) == pytest.approx(150.0)
-
-    @pytest.mark.parametrize(
-        ("values", "counter_rollover"),
-        [
-            ([900.0, 950.0, 10.0, 60.0], None),  # no rollover declared: a drop is a reset
-            (
-                [100.0, 150.0, 10.0, 60.0],
-                1000.0,
-            ),  # dropped from the bottom half: a reset, not a wrap
-        ],
-    )
-    def test_reset_counts_zero_then_resumes(self, values, counter_rollover):
-        assert spf_common_counter_energy_kwh(
-            hourly_samples(values), "kWh", counter_rollover
-        ) == pytest.approx(100.0)
-
-    def test_unknown_energy_unit_is_an_error(self):
-        with pytest.raises(ValueError, match="Unsupported energy unit"):
-            _spf_common_energy_unit_to_kwh_factor("kW")
 
 
 class TestCumulativeEnergyKwh:

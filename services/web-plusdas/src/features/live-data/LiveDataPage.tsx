@@ -8,7 +8,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { Network, Radio, PanelLeftClose, PanelLeftOpen, RotateCw, Trash2 } from "lucide-react";
 import { devicesApi, sitesApi } from "@/api";
-import { useNotesSidebar } from "@/shared/contexts/NotesSidebarContext";
+import { useNotesSidebar } from "@/shared/hooks/useNotesSidebar";
 import { DeviceReadingsSnapshot } from "./components/DeviceReadingsSnapshot";
 import { SiteDeviceList } from "./components/SiteDeviceList";
 import { useModbusSessions } from "./hooks/useModbusSessions";
@@ -18,7 +18,7 @@ import { ModbusSessionCard } from "./modbus/ModbusSessionCard";
 import { ModbusSessionsOverview } from "./modbus/ModbusSessionsOverview";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { EDIT_ON_LARGER_SCREEN, HideOnPhone } from "@/shared/components/HideOnPhone";
-import { useBreakpoint } from "@/shared/hooks/use-mobile";
+import { useBreakpoint } from "@/shared/hooks/useBreakpoint";
 
 export default function LiveData() {
   const { isNotesCollapsed, setIsNotesCollapsed } = useNotesSidebar();

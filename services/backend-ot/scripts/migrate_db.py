@@ -16,12 +16,27 @@ from pathlib import Path
 # Add src to path
 sys.path.insert(0, str(Path(__file__).parent.parent / "src"))
 
-from db.connection import get_db_pool, close_db_pool
+import asyncpg
+
+from config import settings
 from logger import setup_logging, get_logger
 
 # Setup logging
 setup_logging(log_level="INFO")
 logger = get_logger(__name__)
+
+
+async def open_migration_pool() -> asyncpg.Pool:
+    """A one-connection asyncpg pool for this run (the app itself uses SQLAlchemy)."""
+    return await asyncpg.create_pool(
+        host=settings.postgres_host,
+        port=settings.postgres_port,
+        database=settings.postgres_db,
+        user=settings.postgres_user,
+        password=settings.postgres_password,
+        min_size=1,
+        max_size=1,
+    )
 
 
 async def ensure_migrations_table(pool):
@@ -68,11 +83,15 @@ async def run_migration(pool, migration_file: Path):
 
 async def run_all_migrations():
     """Run all pending migrations in order."""
+    pool = None
     try:
         logger.info("Starting database migrations...")
         
         # Get database pool
-        pool = await get_db_pool()
+        logger.info(
+            f"Connecting to PostgreSQL at {settings.postgres_host}:{settings.postgres_port}/{settings.postgres_db}"
+        )
+        pool = await open_migration_pool()
         
         # Ensure migrations table exists
         await ensure_migrations_table(pool)
@@ -120,7 +139,8 @@ async def run_all_migrations():
         logger.error(f"✗ Migration failed: {e}", exc_info=True)
         return False
     finally:
-        await close_db_pool()
+        if pool is not None:
+            await pool.close()
 
 
 if __name__ == "__main__":

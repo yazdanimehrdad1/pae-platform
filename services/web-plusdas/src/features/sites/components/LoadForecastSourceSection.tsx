@@ -6,7 +6,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { getErrorMessage } from "@/api/client";
 import { devicesApi } from "@/api/devices";
 import { loadForecastApi } from "@/api/loadForecast";
-import { toast } from "@/shared/hooks/use-toast";
+import { toast } from "@/shared/hooks/useToast";
 
 const SOURCE_KEY = "load-forecast-source";
 

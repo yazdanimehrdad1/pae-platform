@@ -11,10 +11,14 @@ from schemas.api_models.live_stream_raw_registers import (
 
 
 class RegisterDecodeParams(Protocol):
-    start_address: int
-    end_address: int
-    byte_order: str
-    word_order: str
+    @property
+    def start_address(self) -> int: ...
+    @property
+    def end_address(self) -> int: ...
+    @property
+    def byte_order(self) -> str: ...
+    @property
+    def word_order(self) -> str: ...
 
     def int_register_configs(self) -> dict[int, LiveStreamRawRegistersRegisterConfig]: ...
 

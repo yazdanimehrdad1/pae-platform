@@ -5,7 +5,7 @@ Invariant guarded: no DATABASE_URL = a clear exit, never an account that would v
 """
 
 import pytest
-from fakes import make_settings
+from doubles.fakes import make_settings
 
 from intelli_gateway import manage_users
 

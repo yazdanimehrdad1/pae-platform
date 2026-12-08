@@ -32,10 +32,15 @@ class Settings(BaseSettings):
     modbus_device_id: int = Field(default=1, alias="AGGREGATOR_SERVER_ID")
     modbus_timeout_s: float = Field(default=5.0, alias="MODBUS_TIMEOUT_S")
     modbus_retries: int = Field(default=3, alias="MODBUS_RETRIES")
+    # Threads for blocking Modbus reads (polling and the Modbus health check), kept off the
+    # event loop so a slow or dead device never stalls the API.
+    modbus_poll_workers: int = Field(default=8, ge=1, alias="MODBUS_POLL_WORKERS")
 
     # Server Configuration
     api_host: str = Field(default="0.0.0.0", alias="API_HOST")
     api_port: int = Field(default=8000, alias="API_PORT")
+    # Auto-reload on code changes: host development only (`make run` sets it). Never in images.
+    api_reload: bool = Field(default=False, alias="API_RELOAD")
     log_level: str = Field(default="INFO", alias="LOG_LEVEL")
 
     # Redis Configuration
@@ -48,9 +53,14 @@ class Settings(BaseSettings):
     redis_max_connections: int = Field(default=50, alias="REDIS_MAX_CONNECTIONS")
     redis_decode_responses: bool = Field(default=True, alias="REDIS_DECODE_RESPONSES")
     redis_health_check_interval: int = Field(default=30, alias="REDIS_HEALTH_CHECK_INTERVAL")
+    # Retries after a failed Redis command (connection/timeout errors), with exponential backoff
+    # capped at REDIS_RETRY_BACKOFF_CAP_S. Kept small on purpose: redis-py's own default (10
+    # retries) makes every call wait ~30 s while Redis is down, which stalled startup, /readyz
+    # and the scheduler. Most of the API doesn't need Redis, so failing fast keeps it serving.
+    redis_retries: int = Field(default=1, ge=0, alias="REDIS_RETRIES")
+    redis_retry_backoff_cap_s: float = Field(default=0.5, gt=0, alias="REDIS_RETRY_BACKOFF_CAP_S")
 
     # Cache Configuration
-    cache_default_ttl: int = Field(default=3600, alias="CACHE_DEFAULT_TTL")  # 1 hour default
     cache_key_prefix: str = Field(default="pae_backend_ot", alias="CACHE_KEY_PREFIX")
 
     # Database Configuration
@@ -74,7 +84,6 @@ class Settings(BaseSettings):
     scheduler_enabled: bool = Field(default=True, alias="SCHEDULER_ENABLED")
     scheduler_leader_lock_ttl: int = Field(default=30, alias="SCHEDULER_LEADER_LOCK_TTL")
     scheduler_heartbeat_interval: int = Field(default=10, alias="SCHEDULER_HEARTBEAT_INTERVAL")
-    scheduler_job_lock_ttl: int = Field(default=300, alias="SCHEDULER_JOB_LOCK_TTL")
     scheduler_leader_retry_interval: int = Field(default=5, alias="SCHEDULER_LEADER_RETRY_INTERVAL")
 
     # Polling Job Configuration

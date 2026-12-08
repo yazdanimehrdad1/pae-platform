@@ -3,8 +3,8 @@
 Checks a RUNNING stack (root dev stack, or the standalone pair) through backend-ot's HTTP
 API only — no service code is imported, the expectations come from
 contracts/modbus/mock-modbus.devices.json. Passes when every seeded point of every mock
-device has a latest reading whose register value is inside the range mock-modbus
-declares for that register.
+device that is recorded (`record_enabled`) has a latest reading whose register value is inside
+the range mock-modbus declares for that register, and no point that isn't recorded has one.
 
 Usage (stdlib only; any Python 3.11+):
     uv run --no-project python scripts/e2e/check_backend_reads_mock.py [--api URL] [--timeout S]
@@ -66,11 +66,16 @@ def _check_once(api: str, contract: dict[str, Any]) -> tuple[bool, list[str]]:
         readings = _get(
             api, f"/device-point-readings/site/{site_id}/device/{device['device_id']}/latest"
         )["readings"]
+        recorded = [point for point in points if point["record_enabled"]]
         polled = 0
         out_of_range = []
+        stored_but_not_recorded = []
         for point in points:
             reading = readings.get(str(point["id"]))
             if reading is None or reading.get("value") is None:
+                continue
+            if not point["record_enabled"]:
+                stored_but_not_recorded.append(point["name"])
                 continue
             polled += 1
             register = registers[(point["poll_kind"], point["address"])]
@@ -80,11 +85,18 @@ def _check_once(api: str, contract: dict[str, Any]) -> tuple[bool, list[str]]:
                 out_of_range.append(
                     f"{point['name']}@{point['address']}={raw} not in [{register['min']}, {register['max']}]"
                 )
-        agrees = len(points) == len(registers) == polled and not out_of_range
+        agrees = (
+            len(points) == len(registers)
+            and polled == len(recorded)
+            and not out_of_range
+            and not stored_but_not_recorded
+        )
         complete &= agrees
         lines.append(
-            f"{name}: points={len(points)}/{len(registers)} polled={polled} "
-            f"out_of_range={len(out_of_range)}" + (f"  e.g. {out_of_range[:3]}" if out_of_range else "")
+            f"{name}: points={len(points)}/{len(registers)} recorded={len(recorded)} "
+            f"polled={polled} out_of_range={len(out_of_range)}"
+            + (f"  e.g. {out_of_range[:3]}" if out_of_range else "")
+            + (f"  stored though not recorded: {stored_but_not_recorded[:3]}" if stored_but_not_recorded else "")
         )
     return complete, lines
 

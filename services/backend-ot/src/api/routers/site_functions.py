@@ -10,33 +10,17 @@ is served only if the site's own profile declares the endpoint.
 
 import inspect
 from collections.abc import Awaitable, Callable
-from typing import Annotated, NoReturn
+from typing import Annotated
 
-from fastapi import APIRouter, HTTPException, Query, status
+from fastapi import APIRouter, Query
 from pydantic import BaseModel
 
 from api.controllers.site_functions import list_site_endpoints, run_site_endpoint
-from logger import get_logger
+from api.error_handling import AppErrorRoute
 from schemas.site_profiles import ChartParams, SiteEndpointsResponse, TimeWindowParams
 from site_profiles.profile_registry import SITE_ENDPOINT_ROUTES, SiteEndpointRoute
-from utils.exceptions import AppError
 
-router = APIRouter(prefix="/site-functions", tags=["site-functions"])
-logger = get_logger(__name__)
-
-
-def _function_error(e: Exception) -> NoReturn:
-    """Map an exception to an HTTPException. Never returns."""
-    if isinstance(e, AppError):
-        detail = {"error": type(e).__name__, "message": e.message}
-        if e.payload:
-            detail.update(e.payload)
-        raise HTTPException(status_code=e.http_status_code, detail=detail) from e
-    logger.error(f"Unexpected error: {e}", exc_info=True)
-    raise HTTPException(
-        status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-        detail="An internal server error occurred",
-    ) from e
+router = APIRouter(prefix="/site-functions", tags=["site-functions"], route_class=AppErrorRoute)
 
 
 @router.get(
@@ -45,10 +29,7 @@ def _function_error(e: Exception) -> NoReturn:
     summary="List the endpoints a site's profile declares",
 )
 async def get_site_endpoints(site_id: int) -> SiteEndpointsResponse:
-    try:
-        return await list_site_endpoints(site_id)
-    except Exception as e:
-        _function_error(e)
+    return await list_site_endpoints(site_id)
 
 
 def _query_model(route: SiteEndpointRoute) -> type[TimeWindowParams]:
@@ -65,10 +46,7 @@ def _build_endpoint(route: SiteEndpointRoute) -> Callable[..., Awaitable[BaseMod
         site_id: int, params: TimeWindowParams, device_id: int | None = None
     ) -> BaseModel:
         max_points = params.max_points if isinstance(params, ChartParams) else None
-        try:
-            return await run_site_endpoint(site_id, route.name, params, device_id=device_id, max_points=max_points)
-        except Exception as e:
-            _function_error(e)
+        return await run_site_endpoint(site_id, route.name, params, device_id=device_id, max_points=max_points)
 
     path_params = [inspect.Parameter("site_id", inspect.Parameter.KEYWORD_ONLY, annotation=int)]
     if route.kind == "device":

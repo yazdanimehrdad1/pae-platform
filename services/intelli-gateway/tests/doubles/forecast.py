@@ -139,9 +139,6 @@ class FakeWeatherProvider:
             ),
         )
 
-    async def health_check(self) -> bool:
-        return not self.fail
-
     async def aclose(self) -> None:
         return None
 
@@ -201,9 +198,6 @@ class FakePvPowerSource:
             resolution_minutes=resolution_minutes,
             intervals=tuple(intervals),
         )
-
-    async def health_check(self) -> bool:
-        return not self.fail
 
     async def aclose(self) -> None:
         return None

@@ -108,17 +108,3 @@ async def get_active_alarm_summary() -> ActiveAlarmsSummaryResponse:
     async with session_factory() as session:
         rows = (await session.execute(query)).all()
     return build_active_summary([(site_id, severity, count) for site_id, severity, count in rows])
-
-
-async def count_active_device_events(device_id: int, severity: AlarmSeverity) -> int:
-    """How many alarms of this severity are active (raised, not cleared) for the device."""
-    session_factory = get_async_session_factory()
-    async with session_factory() as session:
-        count = await session.scalar(
-            select(func.count()).select_from(AlarmEvent).where(
-                AlarmEvent.device_id == device_id,
-                AlarmEvent.severity == severity,
-                AlarmEvent.cleared_at.is_(None),
-            )
-        )
-        return count or 0

@@ -1,10 +1,14 @@
-import type { DevicePointReadingsRequest, BackendPointReadings, LatestPointReadings } from './types/historian';
+import type {
+  BackendPointReadings, DevicePointReadingsRequest, HeatmapReadings, HeatmapRequest, HistogramReadings, HistogramRequest,
+  LatestPointReadings,
+} from './types/historian';
 import { client } from './client';
 
 export const historianApi = {
   getDevicePointReadings: (req: DevicePointReadingsRequest): Promise<BackendPointReadings> => {
     const params = new URLSearchParams({ point_ids: req.pointIds.join(',') });
     if (req.maxPoints !== undefined) params.set('max_points', String(req.maxPoints));
+    if (req.limit !== undefined) params.set('limit', String(req.limit));
     if ('timeRange' in req) {
       params.set('time_range', req.timeRange);
     } else {
@@ -23,4 +27,22 @@ export const historianApi = {
   /** The newest stored reading of each of a device's points. */
   getLatestReadings: (siteId: string, deviceId: string): Promise<LatestPointReadings> =>
     client.get(`/device-point-readings/site/${siteId}/device/${deviceId}/latest`),
+
+  /** One measured point's hourly averages by local day and hour (hours without readings left out),
+   * from every stored reading. 404: not on the site; 400: a status point or one computed on read. */
+  getHeatmap: (req: HeatmapRequest): Promise<HeatmapReadings> => {
+    const params = new URLSearchParams({ point_id: String(req.pointId), time_range: req.timeRange });
+    if (req.tz) params.set('tz', req.tz);
+    return client.get(`/device-point-readings/heatmap/site/${req.siteId}?${params}`);
+  },
+
+  /** Measured points' readings counted per bucket (all points share the buckets), from every stored
+   * reading; min/max default to the lowest/highest reading. Same errors as getHeatmap. */
+  getHistogram: (req: HistogramRequest): Promise<HistogramReadings> => {
+    const params = new URLSearchParams({ point_ids: req.pointIds.join(','), time_range: req.timeRange });
+    if (req.bins !== undefined) params.set('bins', String(req.bins));
+    if (req.min != null) params.set('min', String(req.min));
+    if (req.max != null) params.set('max', String(req.max));
+    return client.get(`/device-point-readings/histogram/site/${req.siteId}?${params}`);
+  },
 };

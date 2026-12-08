@@ -13,6 +13,7 @@ builder's Insert menu writes the tokens; the catalog lists the variables (text_v
 import re
 from collections.abc import Callable
 from datetime import datetime
+from typing import cast
 
 from schemas.reports.api import ReportTextVariable, ReportTextVariables
 from schemas.reports.definition import PointStat
@@ -40,7 +41,9 @@ POINT_STAT_FIELDS: dict[PointStat, str] = {
     "last": "Last value in the period",
     "count": "Number of readings in the period",
 }
-POINT_FIELDS: dict[str, str] = {"name": "Name", "unit": "Unit", "device": "Its device's name", **POINT_STAT_FIELDS}
+POINT_FIELDS: dict[str, str] = {"name": "Name", "unit": "Unit", "device": "Its device's name"} | dict(
+    POINT_STAT_FIELDS.items()
+)
 
 
 def text_variable_catalog() -> ReportTextVariables:
@@ -132,7 +135,8 @@ def render_text(
                 return point.unit or ""
             if field == "device":
                 return device.name
-            value = stats_by_point.get(point.id, {}).get(field)  # type: ignore[call-overload]
+            # Every other point field is a statistic (checked against POINT_FIELDS above).
+            value = stats_by_point.get(point.id, {}).get(cast(PointStat, field))
             if field == "count":
                 return str(int(value or 0))
             return format_number(value) if value is not None else MISSING_VALUE

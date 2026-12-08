@@ -1,6 +1,6 @@
 """Which guide entries apply to a reading."""
 
-from fakes import FIXED_NOW
+from doubles.fakes import FIXED_NOW
 
 from intelli_gateway.knowledge.guides import applicable_guidance
 from intelli_gateway.schemas.knowledge import (

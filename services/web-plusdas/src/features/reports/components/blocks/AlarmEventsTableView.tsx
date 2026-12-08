@@ -6,7 +6,8 @@ import { SeverityIndicator } from "@/shared/components/SeverityIndicator";
 import { formatDuration } from "@/shared/lib/siteTime";
 import { downloadFile, fileName } from "@/shared/lib/download";
 import { alarmEventsCsv } from "../../lib/csv";
-import { formatReportTime, formatValue } from "../../lib/format";
+import { formatMagnitudeValue } from "@/shared/lib/format";
+import { formatReportTime } from "../../lib/format";
 import { BlockSection } from "./BlockSection";
 
 export function AlarmEventsTableView({ block, reportName, timeZone }: {
@@ -50,7 +51,7 @@ export function AlarmEventsTableView({ block, reportName, timeZone }: {
                   <TableCell className="text-right tabular-nums">
                     {row.duration_seconds === null || row.duration_seconds === undefined ? "—" : formatDuration(row.duration_seconds * 1000)}
                   </TableCell>
-                  <TableCell className="text-right tabular-nums">{formatValue(row.value_at_raise)}</TableCell>
+                  <TableCell className="text-right tabular-nums">{formatMagnitudeValue(row.value_at_raise)}</TableCell>
                 </TableRow>
               ))}
             </TableBody>

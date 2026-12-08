@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type Dispatch, type SetStateAction } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { meApi } from "@/api/me";
-import { toast } from "@/shared/hooks/use-toast";
+import { toast } from "@/shared/hooks/useToast";
 import type { Trend } from "../types";
 import { fromSavedTrend, sameDefinition, toDefinition } from "../lib/savedTrends";
 

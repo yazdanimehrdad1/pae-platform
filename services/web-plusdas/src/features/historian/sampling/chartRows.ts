@@ -41,7 +41,7 @@ export function buildChartRows(seriesMaps: SeriesByKey[], selectionIds: string[]
   for (const seriesByKey of seriesMaps) {
     for (const [key, series] of Object.entries(seriesByKey)) {
       if (!byKey.has(key)) continue;
-      for (const entry of series.timeseries) {
+      for (const entry of series.timeseries ?? []) {
         if (entry.value == null) continue;
         readings.push({ timestamp: new Date(entry.time).getTime(), key, value: entry.value });
       }
@@ -76,7 +76,7 @@ export function buildLineSeries(seriesMaps: SeriesByKey[], selectionIds: string[
   for (const seriesByKey of seriesMaps) {
     for (const [key, series] of Object.entries(seriesByKey)) {
       for (const { selectionId, bit } of byKey.get(key) ?? []) {
-        for (const entry of series.timeseries) {
+        for (const entry of series.timeseries ?? []) {
           const timestamp = new Date(entry.time).getTime();
           lines[selectionId].push({ timestamp, [selectionId]: entry.value == null ? null : valueOf(entry.value, bit) } as LinePoint);
         }

@@ -138,7 +138,7 @@ async def get_site_ids_by_profile() -> dict[str, int]:
     session_factory = get_async_session_factory()
     async with session_factory() as session:
         result = await session.execute(select(Site.profile, Site.id).where(Site.profile.is_not(None)))
-        return dict(result.tuples().all())
+        return {profile: site_id for profile, site_id in result.tuples().all() if profile is not None}
 
 
 def _profile_conflict(error: IntegrityError, profile: str | None) -> ConflictError | None:
