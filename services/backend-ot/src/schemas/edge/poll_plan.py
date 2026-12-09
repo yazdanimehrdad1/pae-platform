@@ -11,7 +11,7 @@ from schemas.api_models.requests import DeviceScanRanges
 
 FINGERPRINT_DESCRIPTION = (
     "'<count>@<latest>': count = the plan's NATIVE points; latest = the newest updated_at among those "
-    "points, their devices and the box's pairing, in UTC (e.g. '415@2026-12-08T14:03:22.123456Z'). "
+    "points, their devices and the box's pairing, in UTC (e.g. '415@2026-12-08T14:03:22Z'). "
     "Computed by backend-ot only: a box keeps it as given and compares it as a string."
 )
 

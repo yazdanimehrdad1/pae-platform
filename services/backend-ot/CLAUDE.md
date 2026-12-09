@@ -215,7 +215,7 @@ Concretely, write code that already satisfies these:
   user login there): `GET poll-plan` (poll-enabled devices with scan ranges and their NATIVE points, at
   the pairing's aggregator address when the device reads from the aggregator), `GET poll-plan/fingerprint`,
   `POST readings` (kept only for recorded points the plan still lists, then `store_readings`). The
-  fingerprint is `<count>@<newest updated_at, UTC, microseconds>` over those points, their devices and the
+  fingerprint is `<count>@<newest updated_at, UTC, to the second>` over those points, their devices and the
   pairing (`edge/fingerprint.py`); triggers (migration 029) set `updated_at` on every UPDATE of `devices`
   and `device_points`, so raw SQL and the seeder move it too. What the box reports never moves it.
 - Decode cases: `make contract` also writes `contracts/modbus/backend-ot.decode-cases.json`

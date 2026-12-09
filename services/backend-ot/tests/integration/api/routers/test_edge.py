@@ -7,6 +7,7 @@ on pairing settings, but not on what the box reports; uploads store only points 
 through the same table as the cloud poller, and storing one again changes nothing.
 """
 
+import asyncio
 from datetime import UTC, datetime, timedelta
 
 from httpx import AsyncClient
@@ -53,6 +54,12 @@ async def pair(client: AsyncClient, site_id: int) -> EdgeCollectorTokenResponse:
     response = await client.post(f"/api/edge-collectors/site/{site_id}", json=BOX.model_dump(mode="json"))
     assert response.status_code == 201, response.text
     return EdgeCollectorTokenResponse.model_validate(response.json())
+
+
+async def into_the_next_second() -> None:
+    """The fingerprint's time is to the second: an edit must land in a later second to move it."""
+    now = datetime.now(UTC)
+    await asyncio.sleep(1 - now.microsecond / 1_000_000 + 0.01)
 
 
 async def fingerprint(client: AsyncClient, token: str) -> str:
@@ -200,6 +207,7 @@ class TestFingerprintMoves:
         site, _, points = await edge_site(client)
         paired = await pair(client, site.site_id)
         before = await fingerprint(client, paired.token)
+        await into_the_next_second()
         await db.execute("UPDATE device_points SET scale_factor = 0.1 WHERE id = $1", points[0].id)
         after = await fingerprint(client, paired.token)
         assert after != before and after.split("@")[0] == before.split("@")[0]
@@ -208,6 +216,7 @@ class TestFingerprintMoves:
         site, device, _ = await edge_site(client)
         paired = await pair(client, site.site_id)
         before = await fingerprint(client, paired.token)
+        await into_the_next_second()
         await db.execute("UPDATE devices SET host = '10.0.0.99' WHERE device_id = $1", device.device_id)
         assert await fingerprint(client, paired.token) != before
 
@@ -221,6 +230,7 @@ class TestFingerprintMoves:
         site, _, _ = await edge_site(client)
         paired = await pair(client, site.site_id)
         before = await fingerprint(client, paired.token)
+        await into_the_next_second()
         changed = BOX.model_copy(update={"aggregator_host": "192.168.1.11"})
         response = await client.put(f"/api/edge-collectors/site/{site.site_id}", json=changed.model_dump(mode="json"))
         assert response.status_code == 200

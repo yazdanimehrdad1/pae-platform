@@ -3353,7 +3353,7 @@ export interface components {
         EdgeFingerprintResponse: {
             /**
              * Fingerprint
-             * @description '<count>@<latest>': count = the plan's NATIVE points; latest = the newest updated_at among those points, their devices and the box's pairing, in UTC (e.g. '415@2026-12-08T14:03:22.123456Z'). Computed by backend-ot only: a box keeps it as given and compares it as a string.
+             * @description '<count>@<latest>': count = the plan's NATIVE points; latest = the newest updated_at among those points, their devices and the box's pairing, in UTC (e.g. '415@2026-12-08T14:03:22Z'). Computed by backend-ot only: a box keeps it as given and compares it as a string.
              */
             fingerprint: string;
         };
@@ -3415,7 +3415,7 @@ export interface components {
             devices: components["schemas"]["EdgePollDevice"][];
             /**
              * Fingerprint
-             * @description '<count>@<latest>': count = the plan's NATIVE points; latest = the newest updated_at among those points, their devices and the box's pairing, in UTC (e.g. '415@2026-12-08T14:03:22.123456Z'). Computed by backend-ot only: a box keeps it as given and compares it as a string.
+             * @description '<count>@<latest>': count = the plan's NATIVE points; latest = the newest updated_at among those points, their devices and the box's pairing, in UTC (e.g. '415@2026-12-08T14:03:22Z'). Computed by backend-ot only: a box keeps it as given and compares it as a string.
              */
             fingerprint: string;
             /** Site Id */
