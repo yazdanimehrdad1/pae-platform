@@ -18,6 +18,7 @@ class TestSiteCascadeTables:
             "alarm_definitions",
             "alarm_evaluation_state",
             "alarm_events",
+            "cloud_poll_links",
             "device_points",
             "device_points_readings",
             "devices",

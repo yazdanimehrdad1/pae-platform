@@ -119,6 +119,32 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/cloud-links/site/{site_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get a site's cloud link */
+        get: operations["get_cloud_link_endpoint_api_cloud_links_site__site_id__get"];
+        /**
+         * Create or replace a site's cloud link
+         * @description The cloud poller reads this site's aggregator at this address from its next poll.
+         *     An 'allow_list' link needs allow_list_risk_accepted=true (422 otherwise).
+         */
+        put: operations["put_cloud_link_endpoint_api_cloud_links_site__site_id__put"];
+        post?: never;
+        /**
+         * Delete a site's cloud link
+         * @description The site goes back to the default aggregator. Returns the deleted link.
+         */
+        delete: operations["delete_cloud_link_endpoint_api_cloud_links_site__site_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/csv-exports/raw-register-map-csv": {
         parameters: {
             query?: never;
@@ -2195,6 +2221,64 @@ export interface components {
             style: "line" | "step" | "bar";
             /** Title */
             title?: string | null;
+        };
+        /**
+         * CloudLinkResponse
+         * @description A site's stored cloud link.
+         */
+        CloudLinkResponse: {
+            /** Aggregator Host */
+            aggregator_host: string;
+            /** Aggregator Port */
+            aggregator_port: number;
+            /** Allow List Risk Accepted */
+            allow_list_risk_accepted: boolean;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Link Type
+             * @enum {string}
+             */
+            link_type: "vpn" | "allow_list";
+            /** Site Id */
+            site_id: number;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+        };
+        /**
+         * CloudLinkUpsertRequest
+         * @description Create or replace a site's cloud link.
+         */
+        CloudLinkUpsertRequest: {
+            /**
+             * Aggregator Host
+             * @description Host or IP the cloud reaches the site's aggregator at
+             */
+            aggregator_host: string;
+            /**
+             * Aggregator Port
+             * @description Modbus TCP port of the site's aggregator
+             * @default 502
+             */
+            aggregator_port: number;
+            /**
+             * Allow List Risk Accepted
+             * @description The client accepted unencrypted Modbus over the internet; required for 'allow_list'
+             * @default false
+             */
+            allow_list_risk_accepted: boolean;
+            /**
+             * Link Type
+             * @description 'vpn' (Modbus inside a VPN) or 'allow_list' (plain Modbus over the internet)
+             * @enum {string}
+             */
+            link_type: "vpn" | "allow_list";
         };
         /**
          * CommsStaleAlarm
@@ -6527,6 +6611,124 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["AlarmSnapshotResponse"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_cloud_link_endpoint_api_cloud_links_site__site_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                site_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CloudLinkResponse"];
+                };
+            };
+            /** @description No such site, or the site has no cloud link (it uses the default aggregator) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    put_cloud_link_endpoint_api_cloud_links_site__site_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                site_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CloudLinkUpsertRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CloudLinkResponse"];
+                };
+            };
+            /** @description No such site */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_cloud_link_endpoint_api_cloud_links_site__site_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                site_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CloudLinkResponse"];
+                };
+            };
+            /** @description No such site, or the site has no cloud link (it uses the default aggregator) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {

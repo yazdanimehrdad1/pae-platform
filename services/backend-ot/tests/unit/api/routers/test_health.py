@@ -69,7 +69,7 @@ class TestBothTargetsAreProbed:
     async def test_aggregator_and_device_probes_target_their_own_host(self, fake_client) -> None:
         fake_client.reachable = {AGGREGATOR}
 
-        status = await health._check_device_reachability(make_device(read_from_aggregator=True))
+        status = await health._check_device_reachability(make_device(read_from_aggregator=True), *AGGREGATOR)
 
         assert (status.aggregator.host, status.aggregator.port) == AGGREGATOR
         assert status.aggregator.reachable is True
@@ -84,7 +84,7 @@ class TestTopLevelIsThePolledPath:
     async def test_aggregator_device_reports_the_aggregator_probe(self, fake_client) -> None:
         fake_client.reachable = {AGGREGATOR}
 
-        status = await health._check_device_reachability(make_device(read_from_aggregator=True))
+        status = await health._check_device_reachability(make_device(read_from_aggregator=True), *AGGREGATOR)
 
         assert (status.host, status.port, status.reachable) == (*AGGREGATOR, True)
         assert status.error is None
@@ -92,7 +92,7 @@ class TestTopLevelIsThePolledPath:
     async def test_direct_device_reports_its_own_probe(self, fake_client) -> None:
         fake_client.reachable = {AGGREGATOR}
 
-        status = await health._check_device_reachability(make_device(read_from_aggregator=False))
+        status = await health._check_device_reachability(make_device(read_from_aggregator=False), *AGGREGATOR)
 
         assert (status.host, status.port, status.reachable) == (DEVICE_HOST, DEVICE_PORT, False)
         assert status.error == status.device.error
@@ -102,7 +102,7 @@ class TestConnectError:
     async def test_exception_is_reported_without_latency(self, fake_client) -> None:
         fake_client.raises = OSError("name resolution failed")
 
-        status = await health._check_device_reachability(make_device(read_from_aggregator=False))
+        status = await health._check_device_reachability(make_device(read_from_aggregator=False), *AGGREGATOR)
 
         for probe in (status.aggregator, status.device):
             assert probe.reachable is False

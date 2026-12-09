@@ -10,6 +10,7 @@ from pymodbus.client import ModbusTcpClient
 from api.controllers.devices import get_all_devices, get_device_by_id
 from cache.connection import check_redis_health
 from config import settings
+from db.cloud_links import get_cloud_link
 from db.connection import check_db_health
 from db.sites import get_site_by_id
 from scheduler.engine import scheduler_ready
@@ -101,10 +102,12 @@ async def _probe(host: str, port: int, timeout: float) -> ReachabilityProbe:
     )
 
 
-async def _check_device_reachability(device: DeviceListItem) -> DeviceHealthStatus:
+async def _check_device_reachability(
+    device: DeviceListItem, aggregator_host: str, aggregator_port: int
+) -> DeviceHealthStatus:
     timeout = device.timeout or settings.modbus_timeout_s
     aggregator, direct = await asyncio.gather(
-        _probe(settings.modbus_host, settings.modbus_port, timeout),
+        _probe(aggregator_host, aggregator_port, timeout),
         _probe(device.host, device.port, timeout),
     )
     used = aggregator if device.read_from_aggregator else direct
@@ -128,8 +131,11 @@ _EDGE_SITE_NOT_PROBED: dict[int | str, dict[str, Any]] = {
 }
 
 
-async def _refuse_edge_site(site_id: int) -> None:
-    """These probes test the cloud poller's path; an edge site's devices are read on site."""
+async def _cloud_poll_aggregator(site_id: int) -> tuple[str, int]:
+    """The aggregator address the cloud poller reads this site at: its cloud link, else the global one.
+
+    These probes test the cloud poller's path, so an edge site (its devices are read on site) is 409.
+    """
     site = await get_site_by_id(site_id)
     if site is not None and site.acquisition_mode == "edge":
         raise HTTPException(
@@ -137,6 +143,10 @@ async def _refuse_edge_site(site_id: int) -> None:
             detail=f"Site {site_id} gets its readings from an edge collector on site; "
             "the cloud does not probe its devices",
         )
+    link = await get_cloud_link(site_id)
+    if link is not None:
+        return link.aggregator_host, link.aggregator_port
+    return settings.modbus_host, settings.modbus_port
 
 
 @router.get(
@@ -151,14 +161,14 @@ async def site_devices_health(site_id: int):
     for read_from_aggregator=true, else the device. All devices are checked concurrently.
     An edge-mode site is 409: its devices are read on site, not from the cloud.
     """
-    await _refuse_edge_site(site_id)
+    aggregator_host, aggregator_port = await _cloud_poll_aggregator(site_id)
     try:
         devices = await get_all_devices(site_id)
     except Exception:
         devices = []
 
     results: list[DeviceHealthStatus] = await asyncio.gather(
-        *[_check_device_reachability(d) for d in devices]
+        *[_check_device_reachability(d, aggregator_host, aggregator_port) for d in devices]
     )
 
     reachable_count = sum(1 for r in results if r.reachable)
@@ -180,9 +190,9 @@ async def device_health(site_id: int, device_id: int):
     """Check Modbus TCP reachability for a single device, via the aggregator and directly.
 
     An edge-mode site is 409: its devices are read on site, not from the cloud."""
-    await _refuse_edge_site(site_id)
+    aggregator_host, aggregator_port = await _cloud_poll_aggregator(site_id)
     try:
         device = await get_device_by_id(site_id, device_id)
     except Exception:
         raise HTTPException(status_code=404, detail=f"Device {device_id} not found in site {site_id}") from None
-    return await _check_device_reachability(device)
+    return await _check_device_reachability(device, aggregator_host, aggregator_port)

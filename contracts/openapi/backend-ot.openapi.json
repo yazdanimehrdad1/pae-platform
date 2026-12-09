@@ -1308,6 +1308,97 @@
         "title": "ChartResult",
         "type": "object"
       },
+      "CloudLinkResponse": {
+        "description": "A site's stored cloud link.",
+        "properties": {
+          "aggregator_host": {
+            "title": "Aggregator Host",
+            "type": "string"
+          },
+          "aggregator_port": {
+            "title": "Aggregator Port",
+            "type": "integer"
+          },
+          "allow_list_risk_accepted": {
+            "title": "Allow List Risk Accepted",
+            "type": "boolean"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "link_type": {
+            "enum": [
+              "vpn",
+              "allow_list"
+            ],
+            "title": "Link Type",
+            "type": "string"
+          },
+          "site_id": {
+            "title": "Site Id",
+            "type": "integer"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "site_id",
+          "aggregator_host",
+          "aggregator_port",
+          "link_type",
+          "allow_list_risk_accepted",
+          "created_at",
+          "updated_at"
+        ],
+        "title": "CloudLinkResponse",
+        "type": "object"
+      },
+      "CloudLinkUpsertRequest": {
+        "description": "Create or replace a site's cloud link.",
+        "properties": {
+          "aggregator_host": {
+            "description": "Host or IP the cloud reaches the site's aggregator at",
+            "maxLength": 255,
+            "minLength": 1,
+            "title": "Aggregator Host",
+            "type": "string"
+          },
+          "aggregator_port": {
+            "default": 502,
+            "description": "Modbus TCP port of the site's aggregator",
+            "maximum": 65535.0,
+            "minimum": 1.0,
+            "title": "Aggregator Port",
+            "type": "integer"
+          },
+          "allow_list_risk_accepted": {
+            "default": false,
+            "description": "The client accepted unencrypted Modbus over the internet; required for 'allow_list'",
+            "title": "Allow List Risk Accepted",
+            "type": "boolean"
+          },
+          "link_type": {
+            "description": "'vpn' (Modbus inside a VPN) or 'allow_list' (plain Modbus over the internet)",
+            "enum": [
+              "vpn",
+              "allow_list"
+            ],
+            "title": "Link Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "aggregator_host",
+          "link_type"
+        ],
+        "title": "CloudLinkUpsertRequest",
+        "type": "object"
+      },
       "CommsStaleAlarm": {
         "description": "A device with no successful poll for more than `stale_after_sec`.",
         "properties": {
@@ -10771,6 +10862,149 @@
         "tags": [
           "alarms",
           "alarms"
+        ]
+      }
+    },
+    "/api/cloud-links/site/{site_id}": {
+      "delete": {
+        "description": "The site goes back to the default aggregator. Returns the deleted link.",
+        "operationId": "delete_cloud_link_endpoint_api_cloud_links_site__site_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "site_id",
+            "required": true,
+            "schema": {
+              "title": "Site Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CloudLinkResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "No such site, or the site has no cloud link (it uses the default aggregator)"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Delete a site's cloud link",
+        "tags": [
+          "cloud-links"
+        ]
+      },
+      "get": {
+        "operationId": "get_cloud_link_endpoint_api_cloud_links_site__site_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "site_id",
+            "required": true,
+            "schema": {
+              "title": "Site Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CloudLinkResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "No such site, or the site has no cloud link (it uses the default aggregator)"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get a site's cloud link",
+        "tags": [
+          "cloud-links"
+        ]
+      },
+      "put": {
+        "description": "The cloud poller reads this site's aggregator at this address from its next poll.\nAn 'allow_list' link needs allow_list_risk_accepted=true (422 otherwise).",
+        "operationId": "put_cloud_link_endpoint_api_cloud_links_site__site_id__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "site_id",
+            "required": true,
+            "schema": {
+              "title": "Site Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CloudLinkUpsertRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CloudLinkResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "No such site"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create or replace a site's cloud link",
+        "tags": [
+          "cloud-links"
         ]
       }
     },

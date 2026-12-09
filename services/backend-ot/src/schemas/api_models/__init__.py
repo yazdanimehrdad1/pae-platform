@@ -1,5 +1,6 @@
 """API request/response models."""
 
+from schemas.api_models.cloud_links import CloudLinkResponse, CloudLinkType, CloudLinkUpsertRequest
 from schemas.api_models.reading_aggregates import (
     HeatmapCell,
     HeatmapResponse,
@@ -160,6 +161,9 @@ __all__ = [
     "VirtualConditionGroup",
     "VirtualPointDefinition",
     "SiteSld",
+    "CloudLinkResponse",
+    "CloudLinkType",
+    "CloudLinkUpsertRequest",
     "SldBus",
     "SldConnection",
     "SldNode",

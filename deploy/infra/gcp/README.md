@@ -17,7 +17,7 @@ make ssh env=prod                 # shell on the VM through IAP (no external IP,
 | (removed) | the auto-created `default` network and its firewall rules | They open SSH, RDP and ICMP to the whole internet; removed only while no VM uses it |
 | VPC + subnet | `pae-vpc`, `pae-usc1` (10.10.0.0/24) | Private Google Access on (GCS, Artifact Registry, Secret Manager without the internet) |
 | Firewall | `pae-allow-iap` | tcp 22 and 80 from Google's IAP range `35.235.240.0/20` only; nothing else is open |
-| Cloud Router + NAT | `pae-router`, `pae-nat` | Outbound internet for the VM (Claude API, Open-Meteo, Modbus to sites) |
+| Cloud Router + NAT | `pae-router`, `pae-nat` on the static `pae-nat-egress-ip` | Outbound internet for the VM (Claude API, Open-Meteo, Modbus to sites). The fixed egress IP is what a site allow-lists for an `allow_list` cloud link; a VM with its own external IP (dev with `PUBLIC_HTTP=true`) goes out through that IP instead. The summary prints the one that applies (about $3/month for the reserved address) |
 | Service accounts | `pae-prod-vm`, `pae-ci` | No keys. VM: log/metric writer, registry reader, backup bucket object admin, accessor on each secret. CI: registry writer, used through WIF |
 | Artifact Registry | `pae` (docker) | `us-central1-docker.pkg.dev/pae-platform-prod/pae/pae-<service>:<git sha>`; keeps the 30 newest versions, deletes older ones after 30 days |
 | Backup bucket | `gs://pae-platform-prod-backups` (us-east1) | Private, uniform access; another region than the VM |

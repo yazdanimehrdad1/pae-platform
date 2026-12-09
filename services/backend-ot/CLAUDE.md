@@ -205,7 +205,10 @@ Concretely, write code that already satisfies these:
   the ONE way readings enter `device_points_readings`. Each site picks `acquisition_mode` at onboarding:
   `cloud` (the `modbus_poll` job reads it) or `edge` (an edge collector on site will push batches; the poller
   skips it, and the `/healthz/site/...` probes answer 409). Nothing that reads stored readings may check the
-  mode. The cloud link and edge pairing live in their own tables, never as `sites` columns.
+  mode. The cloud link and edge pairing live in their own tables, never as `sites` columns: a cloud
+  site's aggregator address is `cloud_poll_links` (`/api/cloud-links/site/{id}`, applied per poll by
+  `helpers/modbus/cloud_link.py`, and used by the `/healthz/site/...` probes); no row = the global
+  `AGGREGATOR_MODBUS_HOST/PORT`.
 - Redis: APScheduler leader election and live-stream sessions only (not a message bus, not a
   cache). The `/api/cache/*`, `/db_health` and `/redis_health` endpoints were removed
   (2026-12): they exposed internals with no login; don't bring them back.

@@ -12,8 +12,10 @@ from typing import TypeVar, cast
 from acquisition.store_readings import store_readings
 from config import settings
 from constants import MODBUS_MAX_REGISTERS_PER_READ
+from db.cloud_links import get_cloud_link
 from helpers.device_points import get_device_points
 from helpers.modbus import translate_modbus_error
+from helpers.modbus.cloud_link import route_through_cloud_link
 from helpers.modbus.modbus_data_mapping import map_modbus_data_to_device_points
 from helpers.modbus.store_data_readings import DbStoreResult
 from helpers.sites import get_complete_site_data_with_points
@@ -136,7 +138,9 @@ async def poll_modbus_registers_per_site(site_id: int) -> None:
             logger.warning(f"No devices for site with id {site_id}")
             return
 
-        enabled_devices_to_poll = await get_enabled_devices_to_poll(devices_list, site_name)
+        enabled_devices_to_poll = route_through_cloud_link(
+            await get_enabled_devices_to_poll(devices_list, site_name), await get_cloud_link(site_id)
+        )
 
         results: list[PollResult | BaseException] = await asyncio.gather(
             *[poll_single_device_modbus(site_name, device) for device in enabled_devices_to_poll],

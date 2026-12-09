@@ -679,6 +679,23 @@ class SiteSldRecord(Base):
         return f"<SiteSldRecord(site_id={self.site_id}, revision={self.revision})>"
 
 
+class CloudPollLinkRecord(Base):
+    """How the cloud poller reaches a cloud-mode site's aggregator (at most one per site)."""
+
+    __tablename__ = "cloud_poll_links"
+
+    site_id: Mapped[int] = mapped_column(Integer, ForeignKey("sites.id", ondelete="CASCADE"), primary_key=True)
+    aggregator_host: Mapped[str] = mapped_column(String(255), nullable=False)
+    aggregator_port: Mapped[int] = mapped_column(Integer, nullable=False)
+    link_type: Mapped[str] = mapped_column(String(16), nullable=False)
+    allow_list_risk_accepted: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default="false")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
+
+    def __repr__(self) -> str:
+        return f"<CloudPollLinkRecord(site_id={self.site_id}, link_type={self.link_type})>"
+
+
 class PvArrayConfigRecord(Base):
     """The PV array behind a PV or INVERTER device: orientation, ratings and losses."""
 
