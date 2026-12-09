@@ -11,6 +11,7 @@ from api.controllers.devices import get_all_devices, get_device_by_id
 from cache.connection import check_redis_health
 from config import settings
 from db.connection import check_db_health
+from db.sites import get_site_by_id
 from scheduler.engine import scheduler_ready
 from schemas.api_models import (
     DeviceHealthStatus,
@@ -122,15 +123,35 @@ async def _check_device_reachability(device: DeviceListItem) -> DeviceHealthStat
     )
 
 
-@router.get("/healthz/site/{site_id}", response_model=SiteDevicesHealthResponse)
+_EDGE_SITE_NOT_PROBED: dict[int | str, dict[str, Any]] = {
+    409: {"description": "The site is in edge mode: its devices are read on site, not from the cloud"}
+}
+
+
+async def _refuse_edge_site(site_id: int) -> None:
+    """These probes test the cloud poller's path; an edge site's devices are read on site."""
+    site = await get_site_by_id(site_id)
+    if site is not None and site.acquisition_mode == "edge":
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=f"Site {site_id} gets its readings from an edge collector on site; "
+            "the cloud does not probe its devices",
+        )
+
+
+@router.get(
+    "/healthz/site/{site_id}", response_model=SiteDevicesHealthResponse, responses=_EDGE_SITE_NOT_PROBED
+)
 async def site_devices_health(site_id: int):
     """
-    Check Modbus TCP reachability for every active device in a site.
+    Check Modbus TCP reachability for every active device in a cloud-mode site.
 
     Each device gets two probes, the aggregator host/port and its own host/port. The
     top-level result (and the reachable count) is the path the poller uses: the aggregator
     for read_from_aggregator=true, else the device. All devices are checked concurrently.
+    An edge-mode site is 409: its devices are read on site, not from the cloud.
     """
+    await _refuse_edge_site(site_id)
     try:
         devices = await get_all_devices(site_id)
     except Exception:
@@ -150,9 +171,16 @@ async def site_devices_health(site_id: int):
     )
 
 
-@router.get("/healthz/site/{site_id}/device/{device_id}", response_model=DeviceHealthStatus)
+@router.get(
+    "/healthz/site/{site_id}/device/{device_id}",
+    response_model=DeviceHealthStatus,
+    responses=_EDGE_SITE_NOT_PROBED,
+)
 async def device_health(site_id: int, device_id: int):
-    """Check Modbus TCP reachability for a single device, via the aggregator and directly."""
+    """Check Modbus TCP reachability for a single device, via the aggregator and directly.
+
+    An edge-mode site is 409: its devices are read on site, not from the cloud."""
+    await _refuse_edge_site(site_id)
     try:
         device = await get_device_by_id(site_id, device_id)
     except Exception:

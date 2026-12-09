@@ -81,6 +81,7 @@ from schemas.api_models.types import (
     SUPPORTED_NUMERIC_DATA_TYPES,
     SUPPORTED_POINT_CLASSES,
     SUPPORTED_SEVERITIES,
+    AcquisitionMode,
     DataType,
     DevicePointData,
     DeviceType,
@@ -102,6 +103,7 @@ from schemas.api_models.virtual_points import (
 )
 
 __all__ = [
+    "AcquisitionMode",
     "DataType",
     "DeviceType",
     "ExtendedDataType",

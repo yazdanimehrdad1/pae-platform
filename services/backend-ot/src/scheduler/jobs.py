@@ -1,4 +1,4 @@
-"""Scheduled jobs: Modbus polling, alarm evaluation, and profile virtual points."""
+"""Scheduled jobs: Modbus polling (cloud-mode sites), alarm evaluation, and profile virtual points."""
 
 from datetime import UTC, datetime
 
@@ -13,14 +13,15 @@ logger = get_logger(__name__)
 
 async def cron_job_poll_modbus_registers_all_sites() -> None:
     """
-    Scheduled job to poll Modbus registers for all sites.
+    Scheduled job to poll Modbus registers for every cloud-mode site (an edge site's collector pushes its own).
     """
     logger.info("Starting Modbus polling job for all sites")
     try:
         #TODO: consider getting this from cache if possible to reduce database load
         all_sites = await get_all_sites()
-        logger.info(f"Retrieved {len(all_sites)} site(s) from database")
-        for site in all_sites:
+        cloud_sites = [site for site in all_sites if site.acquisition_mode == "cloud"]
+        logger.info(f"Retrieved {len(all_sites)} site(s) from database; polling the {len(cloud_sites)} in cloud mode")
+        for site in cloud_sites:
             await poll_modbus_registers_per_site(site.site_id)
     except Exception as e:
         # Don't re-raise - let scheduler handle retry on next interval

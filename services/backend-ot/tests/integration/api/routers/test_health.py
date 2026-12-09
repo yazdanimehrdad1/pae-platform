@@ -6,15 +6,21 @@ hit it), and nginx serves it without a login, so its body carries no configurati
 aggregator host/port). /readyz must report real connectivity. /db_health, /redis_health and
 /cache/* were removed: nothing may expose them again. The Modbus probes
 (/health_modbus_client and a *reachable* device) wait for the mock Modbus server; an
-unreachable device is covered here because it needs no server.
+unreachable device is covered here because it needs no server. An edge-mode site is never probed
+from the cloud: both probes answer 409.
 """
 
 import pytest
 
 from config import settings
 from integration.factories import create_device, create_site
-from schemas.api_models import DeviceHealthStatus, LivenessResponse, SiteDevicesHealthResponse
-from schemas.tests_models import ReadinessChecks, ReadinessResponse
+from schemas.api_models import (
+    DeviceHealthStatus,
+    LivenessResponse,
+    SiteDevicesHealthResponse,
+    SiteUpdateRequest,
+)
+from schemas.tests_models import ApiErrorResponse, ReadinessChecks, ReadinessResponse
 
 
 class TestLivenessAndReadiness:
@@ -100,3 +106,34 @@ class TestDeviceReachability:
         site = await create_site(client)
         response = await client.get(f"/api/healthz/site/{site.site_id}/device/9999")
         assert response.status_code == 404
+
+
+class TestEdgeSitesAreNotProbed:
+    """An edge site's devices are read on site, so the cloud's probes refuse it instead of
+    reporting every device unreachable."""
+
+    async def test_site_probe_is_409(self, client):
+        site = await create_site(client, acquisition_mode="edge")
+        await create_device(client, site.site_id, host="127.0.0.1", port=1, timeout=1)
+
+        response = await client.get(f"/api/healthz/site/{site.site_id}")
+        assert response.status_code == 409
+        detail = ApiErrorResponse.model_validate(response.json()).detail
+        assert isinstance(detail, str) and "edge" in detail
+
+    async def test_device_probe_is_409(self, client):
+        site = await create_site(client, acquisition_mode="edge")
+        device = await create_device(client, site.site_id, host="127.0.0.1", port=1, timeout=1)
+
+        response = await client.get(f"/api/healthz/site/{site.site_id}/device/{device.device_id}")
+        assert response.status_code == 409
+
+    async def test_back_in_cloud_mode_it_is_probed_again(self, client):
+        site = await create_site(client, acquisition_mode="edge")
+        await create_device(client, site.site_id, host="127.0.0.1", port=1, timeout=1)
+        body = SiteUpdateRequest(acquisition_mode="cloud").model_dump(mode="json", exclude_unset=True)
+        assert (await client.put(f"/api/sites/{site.site_id}", json=body)).status_code == 200
+
+        response = await client.get(f"/api/healthz/site/{site.site_id}")
+        assert response.status_code == 200
+        assert SiteDevicesHealthResponse.model_validate(response.json()).total == 1

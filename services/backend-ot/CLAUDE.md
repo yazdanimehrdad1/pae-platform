@@ -201,6 +201,11 @@ Concretely, write code that already satisfies these:
   partial unique index): the Sites page shows them in that order. The first created gets rank 1;
   `PUT .../ranking` sets them all at once and doesn't bump versions. Anyone logged in may edit them for now; role-based
   permissions come later, as one dependency on that router (every write goes through it).
+- Data acquisition (`src/acquisition/`, models in `src/schemas/acquisition/`): `store_readings(ReadingBatch)` is
+  the ONE way readings enter `device_points_readings`. Each site picks `acquisition_mode` at onboarding:
+  `cloud` (the `modbus_poll` job reads it) or `edge` (an edge collector on site will push batches; the poller
+  skips it, and the `/healthz/site/...` probes answer 409). Nothing that reads stored readings may check the
+  mode. The cloud link and edge pairing live in their own tables, never as `sites` columns.
 - Redis: APScheduler leader election and live-stream sessions only (not a message bus, not a
   cache). The `/api/cache/*`, `/db_health` and `/redis_health` endpoints were removed
   (2026-12): they exposed internals with no login; don't bring them back.
@@ -215,7 +220,8 @@ Concretely, write code that already satisfies these:
 - Scheduler uses Redis leader election: only ONE replica polls (job `modbus_poll`, every
   `POLL_INTERVAL_SECONDS`, default 10). If Redis is down it retries in the background and
   `/readyz` is 503 until it runs (README "Scheduler and Redis"); `SCHEDULER_ENABLED=false`
-  disables it. Polling targets are read from the DB (sites → devices → device-points).
+  disables it. Polling targets are read from the DB (sites → devices → device-points), cloud-mode
+  sites only (`sites.acquisition_mode`).
 - A global `validate_time_range` middleware (`src/api/middleware/`) runs on every request
   and rejects bad start/end query params.
 - `main.py` auto-reloads only with `API_RELOAD=true` (`make run` sets it); the Dockerfile runs a

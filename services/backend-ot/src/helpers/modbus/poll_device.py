@@ -9,14 +9,16 @@ import asyncio
 from datetime import UTC, datetime
 from typing import TypeVar, cast
 
+from acquisition.store_readings import store_readings
 from config import settings
 from constants import MODBUS_MAX_REGISTERS_PER_READ
 from helpers.device_points import get_device_points
 from helpers.modbus import translate_modbus_error
 from helpers.modbus.modbus_data_mapping import map_modbus_data_to_device_points
-from helpers.modbus.store_data_readings import DbStoreResult, store_device_data_in_db
+from helpers.modbus.store_data_readings import DbStoreResult
 from helpers.sites import get_complete_site_data_with_points
 from logger import get_logger
+from schemas.acquisition import BatchReading, ReadingBatch
 from schemas.api_models import (
     DeviceListItem,
     DeviceScanRanges,
@@ -254,12 +256,17 @@ async def poll_single_device_modbus(site_name: str, device: DeviceListItem) -> P
             )
             return result
 
-        db_result: DbStoreResult = await store_device_data_in_db(
-            device.device_id,
-            device.site_id,
-            mapped_raw_registers_to_device_points_all,
-            timestamp_dt,
-            device_name=device_name,
+        db_result: DbStoreResult = await store_readings(
+            ReadingBatch(
+                site_id=device.site_id,
+                device_id=device.device_id,
+                device_name=device_name,
+                timestamp=timestamp_dt,
+                readings=[
+                    BatchReading(device_point_id=reading.device_point_id, derived_value=reading.derived_value)
+                    for reading in mapped_raw_registers_to_device_points_all
+                ],
+            )
         )
 
         total_db_successful = db_result.successful

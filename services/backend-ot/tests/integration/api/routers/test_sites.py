@@ -203,6 +203,46 @@ class TestSiteTimezone:
         assert response.status_code == 422
 
 
+class TestSiteAcquisitionMode:
+    async def test_create_without_mode_is_cloud(self, client):
+        # Deliberately omit the mode, as a client that doesn't know about it would.
+        payload = site_request().model_dump(mode="json", exclude={"acquisition_mode"})
+        response = await client.post("/api/sites", json=payload)
+        assert response.status_code == 201
+        assert SiteResponse.model_validate(response.json()).acquisition_mode == "cloud"
+
+    async def test_create_in_edge_mode_persists_it(self, client):
+        site = await create_site(client, acquisition_mode="edge")
+        assert site.acquisition_mode == "edge"
+        fetched = SiteResponse.model_validate((await client.get(f"/api/sites/{site.site_id}")).json())
+        assert fetched.acquisition_mode == "edge"
+
+    async def test_create_with_unknown_mode_is_422(self, client):
+        payload = site_request().model_dump(mode="json") | {"acquisition_mode": "satellite"}
+        response = await client.post("/api/sites", json=payload)
+        assert response.status_code == 422
+
+    async def test_update_switches_it_both_ways(self, client):
+        site = await create_site(client)
+        for mode in ("edge", "cloud"):
+            body = SiteUpdateRequest(acquisition_mode=mode).model_dump(mode="json", exclude_unset=True)
+            response = await client.put(f"/api/sites/{site.site_id}", json=body)
+            assert response.status_code == 200
+            assert SiteResponse.model_validate(response.json()).acquisition_mode == mode
+
+    async def test_update_without_mode_keeps_it(self, client):
+        site = await create_site(client, acquisition_mode="edge")
+        body = SiteUpdateRequest(operator="New Operator").model_dump(mode="json", exclude_unset=True)
+        response = await client.put(f"/api/sites/{site.site_id}", json=body)
+        assert SiteResponse.model_validate(response.json()).acquisition_mode == "edge"
+
+    async def test_update_to_unknown_mode_is_422(self, client):
+        site = await create_site(client)
+        valid = SiteUpdateRequest(operator="x").model_dump(mode="json", exclude_unset=True)
+        response = await client.put(f"/api/sites/{site.site_id}", json=valid | {"acquisition_mode": "both"})
+        assert response.status_code == 422
+
+
 class TestReadSites:
     async def test_list_excludes_soft_deleted_unless_asked(self, client):
         kept = await create_site(client, name="Kept")

@@ -7415,6 +7415,16 @@
       "SiteCreateRequest": {
         "description": "Request model for creating a new site.",
         "properties": {
+          "acquisition_mode": {
+            "default": "cloud",
+            "description": "Where the site's readings come from: 'cloud' (backend-ot polls the site's Modbus devices) or 'edge' (an edge collector on site pushes them; the cloud poller skips the site)",
+            "enum": [
+              "cloud",
+              "edge"
+            ],
+            "title": "Acquisition Mode",
+            "type": "string"
+          },
           "capacity": {
             "description": "Site capacity",
             "maxLength": 255,
@@ -8251,6 +8261,16 @@
       "SiteResponse": {
         "description": "Response model for site data.",
         "properties": {
+          "acquisition_mode": {
+            "default": "cloud",
+            "description": "Where the site's readings come from: 'cloud' (backend-ot polls the site) or 'edge' (an edge collector on site pushes them)",
+            "enum": [
+              "cloud",
+              "edge"
+            ],
+            "title": "Acquisition Mode",
+            "type": "string"
+          },
           "capacity": {
             "description": "Site capacity",
             "title": "Capacity",
@@ -8488,6 +8508,22 @@
       "SiteUpdateRequest": {
         "description": "Request model for updating a site.",
         "properties": {
+          "acquisition_mode": {
+            "anyOf": [
+              {
+                "enum": [
+                  "cloud",
+                  "edge"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Where the site's readings come from: 'cloud' (backend-ot polls the site's Modbus devices) or 'edge' (an edge collector on site pushes them; the cloud poller skips the site). Omit (or null) to keep the current one",
+            "title": "Acquisition Mode"
+          },
           "capacity": {
             "anyOf": [
               {
@@ -13044,7 +13080,7 @@
     },
     "/api/healthz/site/{site_id}": {
       "get": {
-        "description": "Check Modbus TCP reachability for every active device in a site.\n\nEach device gets two probes, the aggregator host/port and its own host/port. The\ntop-level result (and the reachable count) is the path the poller uses: the aggregator\nfor read_from_aggregator=true, else the device. All devices are checked concurrently.",
+        "description": "Check Modbus TCP reachability for every active device in a cloud-mode site.\n\nEach device gets two probes, the aggregator host/port and its own host/port. The\ntop-level result (and the reachable count) is the path the poller uses: the aggregator\nfor read_from_aggregator=true, else the device. All devices are checked concurrently.\nAn edge-mode site is 409: its devices are read on site, not from the cloud.",
         "operationId": "site_devices_health_api_healthz_site__site_id__get",
         "parameters": [
           {
@@ -13068,6 +13104,9 @@
             },
             "description": "Successful Response"
           },
+          "409": {
+            "description": "The site is in edge mode: its devices are read on site, not from the cloud"
+          },
           "422": {
             "content": {
               "application/json": {
@@ -13087,7 +13126,7 @@
     },
     "/api/healthz/site/{site_id}/device/{device_id}": {
       "get": {
-        "description": "Check Modbus TCP reachability for a single device, via the aggregator and directly.",
+        "description": "Check Modbus TCP reachability for a single device, via the aggregator and directly.\n\nAn edge-mode site is 409: its devices are read on site, not from the cloud.",
         "operationId": "device_health_api_healthz_site__site_id__device__device_id__get",
         "parameters": [
           {
@@ -13119,6 +13158,9 @@
               }
             },
             "description": "Successful Response"
+          },
+          "409": {
+            "description": "The site is in edge mode: its devices are read on site, not from the cloud"
           },
           "422": {
             "content": {

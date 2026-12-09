@@ -7,7 +7,7 @@ from pydantic import AliasChoices, BaseModel, Field
 
 from schemas.api_models.requests import Coordinates, DeviceScanRanges, Location
 from schemas.api_models.single_line_diagram import SiteSld
-from schemas.api_models.types import DeviceType, PointClass, Severity
+from schemas.api_models.types import AcquisitionMode, DeviceType, PointClass, Severity
 from schemas.api_models.virtual_points import VirtualPointDefinition
 
 
@@ -93,6 +93,10 @@ class SiteResponse(BaseModel):
     )
     timezone: str = Field(
         "UTC", description="IANA time zone of the site (e.g. 'America/Los_Angeles'); local days and report schedules resolve in it"
+    )
+    acquisition_mode: AcquisitionMode = Field(
+        "cloud",
+        description="Where the site's readings come from: 'cloud' (backend-ot polls the site) or 'edge' (an edge collector on site pushes them)",
     )
     created_at: datetime = Field(..., description="Timestamp when site was created")
     updated_at: datetime = Field(..., description="Timestamp when site was last updated")

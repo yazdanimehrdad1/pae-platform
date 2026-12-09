@@ -130,6 +130,13 @@ class Site(Base):
         comment="IANA time zone of the site (e.g. America/Los_Angeles), stored canonical; local days and report schedules resolve in it"
     )
 
+    acquisition_mode: Mapped[str] = mapped_column(
+        String(16),
+        nullable=False,
+        server_default="cloud",
+        comment="Where the site's readings come from: cloud (backend-ot polls the site) or edge (an edge collector on site pushes them; the cloud poller skips the site)"
+    )
+
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
         nullable=False,

@@ -19,6 +19,7 @@ import { getErrorMessage } from "@/api/client";
 import type { SiteCreateRequest, SiteRecord } from "@/api/types/sites";
 import { Plus, Pencil, Trash2, RotateCcw, AlertTriangle } from "lucide-react";
 import { SiteFormDialog } from "./components/SiteFormDialog";
+import { ACQUISITION_MODE_LABELS } from "./lib/acquisitionModes";
 
 export default function ManageSitesPage() {
   const navigate = useNavigate();
@@ -137,6 +138,7 @@ export default function ManageSitesPage() {
       <TableCell>{site.operator}</TableCell>
       <TableCell>{site.capacity}</TableCell>
       <TableCell>{site.device_count}</TableCell>
+      <TableCell>{ACQUISITION_MODE_LABELS[site.acquisition_mode]}</TableCell>
       <TableCell>
         {variant === "active"
           ? new Date(site.updated_at).toLocaleString()
@@ -219,6 +221,7 @@ export default function ManageSitesPage() {
                     <TableHead>Operator</TableHead>
                     <TableHead>Capacity</TableHead>
                     <TableHead>Devices</TableHead>
+                    <TableHead>Data</TableHead>
                     <TableHead>Updated</TableHead>
                     <TableHead></TableHead>
                   </TableRow>
@@ -241,6 +244,7 @@ export default function ManageSitesPage() {
                     <TableHead>Operator</TableHead>
                     <TableHead>Capacity</TableHead>
                     <TableHead>Devices</TableHead>
+                    <TableHead>Data</TableHead>
                     <TableHead>Deleted</TableHead>
                     <TableHead></TableHead>
                   </TableRow>

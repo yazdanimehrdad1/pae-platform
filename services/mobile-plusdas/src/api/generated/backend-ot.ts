@@ -657,11 +657,12 @@ export interface paths {
         };
         /**
          * Site Devices Health
-         * @description Check Modbus TCP reachability for every active device in a site.
+         * @description Check Modbus TCP reachability for every active device in a cloud-mode site.
          *
          *     Each device gets two probes, the aggregator host/port and its own host/port. The
          *     top-level result (and the reachable count) is the path the poller uses: the aggregator
          *     for read_from_aggregator=true, else the device. All devices are checked concurrently.
+         *     An edge-mode site is 409: its devices are read on site, not from the cloud.
          */
         get: operations["site_devices_health_api_healthz_site__site_id__get"];
         put?: never;
@@ -682,6 +683,8 @@ export interface paths {
         /**
          * Device Health
          * @description Check Modbus TCP reachability for a single device, via the aggregator and directly.
+         *
+         *     An edge-mode site is 409: its devices are read on site, not from the cloud.
          */
         get: operations["device_health_api_healthz_site__site_id__device__device_id__get"];
         put?: never;
@@ -4900,6 +4903,13 @@ export interface components {
          */
         SiteCreateRequest: {
             /**
+             * Acquisition Mode
+             * @description Where the site's readings come from: 'cloud' (backend-ot polls the site's Modbus devices) or 'edge' (an edge collector on site pushes them; the cloud poller skips the site)
+             * @default cloud
+             * @enum {string}
+             */
+            acquisition_mode: "cloud" | "edge";
+            /**
              * Capacity
              * @description Site capacity
              */
@@ -5295,6 +5305,13 @@ export interface components {
          */
         SiteResponse: {
             /**
+             * Acquisition Mode
+             * @description Where the site's readings come from: 'cloud' (backend-ot polls the site) or 'edge' (an edge collector on site pushes them)
+             * @default cloud
+             * @enum {string}
+             */
+            acquisition_mode: "cloud" | "edge";
+            /**
              * Capacity
              * @description Site capacity
              */
@@ -5434,6 +5451,11 @@ export interface components {
          * @description Request model for updating a site.
          */
         SiteUpdateRequest: {
+            /**
+             * Acquisition Mode
+             * @description Where the site's readings come from: 'cloud' (backend-ot polls the site's Modbus devices) or 'edge' (an edge collector on site pushes them; the cloud poller skips the site). Omit (or null) to keep the current one
+             */
+            acquisition_mode?: ("cloud" | "edge") | null;
             /**
              * Capacity
              * @description Site capacity
@@ -7653,6 +7675,13 @@ export interface operations {
                     "application/json": components["schemas"]["SiteDevicesHealthResponse"];
                 };
             };
+            /** @description The site is in edge mode: its devices are read on site, not from the cloud */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description Validation Error */
             422: {
                 headers: {
@@ -7684,6 +7713,13 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["DeviceHealthStatus"];
                 };
+            };
+            /** @description The site is in edge mode: its devices are read on site, not from the cloud */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {

@@ -20,6 +20,7 @@ function site(siteId: number, name: string, overrides: Partial<Site> = {}): Site
     capacity: "5 MW",
     device_count: 9,
     timezone: "UTC",
+    acquisition_mode: "cloud",
     created_at: now,
     updated_at: now,
     last_update: now,
