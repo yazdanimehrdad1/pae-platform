@@ -1,0 +1,380 @@
+{
+  "contract": "backend-ot decode cases",
+  "version": "1",
+  "rules": [
+    "registers[i] is the register at the point's address + i; a point needs `size` registers, and any missing one makes it unreadable (null).",
+    "word_order 'lsw_first' reverses the point's registers first; any other value keeps them (msw_first).",
+    "Each register becomes 2 bytes: byte_order 'little' swaps them; any other value (including 'little-endian') is big-endian.",
+    "The bytes are then read big-endian as the data_type (case-insensitive): bool = first register (after word order) != 0; uint16/raw/status_word16/status_word32/bitfield16/bitfield32/enum16/enum32/uint32/uint64 unsigned; int16/int32/int64 signed; float32/float64 IEEE 754.",
+    "An unknown data_type, or bytes that don't fit it, is unreadable (null).",
+    "Numbers (not bool) are multiplied by scale_factor (null or 0 means 1) and rounded to 5 decimals."
+  ],
+  "cases": [
+    {
+      "name": "uint16",
+      "registers": [
+        1234
+      ],
+      "size": 1,
+      "data_type": "uint16",
+      "byte_order": "big",
+      "word_order": "msw_first",
+      "scale_factor": null,
+      "expected": 1234.0
+    },
+    {
+      "name": "uint16 scaled",
+      "registers": [
+        1234
+      ],
+      "size": 1,
+      "data_type": "uint16",
+      "byte_order": "big",
+      "word_order": "msw_first",
+      "scale_factor": 0.1,
+      "expected": 123.4
+    },
+    {
+      "name": "uint16 upper-case type",
+      "registers": [
+        7
+      ],
+      "size": 1,
+      "data_type": "UINT16",
+      "byte_order": "big",
+      "word_order": "msw_first",
+      "scale_factor": null,
+      "expected": 7.0
+    },
+    {
+      "name": "int16 negative",
+      "registers": [
+        65535
+      ],
+      "size": 1,
+      "data_type": "int16",
+      "byte_order": "big",
+      "word_order": "msw_first",
+      "scale_factor": null,
+      "expected": -1.0
+    },
+    {
+      "name": "int16 min scaled",
+      "registers": [
+        32768
+      ],
+      "size": 1,
+      "data_type": "int16",
+      "byte_order": "big",
+      "word_order": "msw_first",
+      "scale_factor": 0.01,
+      "expected": -327.68
+    },
+    {
+      "name": "uint32 msw_first",
+      "registers": [
+        1,
+        2
+      ],
+      "size": 2,
+      "data_type": "uint32",
+      "byte_order": "big",
+      "word_order": "msw_first",
+      "scale_factor": null,
+      "expected": 65538.0
+    },
+    {
+      "name": "uint32 lsw_first",
+      "registers": [
+        2,
+        1
+      ],
+      "size": 2,
+      "data_type": "uint32",
+      "byte_order": "big",
+      "word_order": "lsw_first",
+      "scale_factor": null,
+      "expected": 65538.0
+    },
+    {
+      "name": "int32 negative",
+      "registers": [
+        65535,
+        65534
+      ],
+      "size": 2,
+      "data_type": "int32",
+      "byte_order": "big",
+      "word_order": "msw_first",
+      "scale_factor": null,
+      "expected": -2.0
+    },
+    {
+      "name": "float32",
+      "registers": [
+        16712,
+        0
+      ],
+      "size": 2,
+      "data_type": "float32",
+      "byte_order": "big",
+      "word_order": "msw_first",
+      "scale_factor": null,
+      "expected": 12.5
+    },
+    {
+      "name": "float32 lsw_first",
+      "registers": [
+        0,
+        16712
+      ],
+      "size": 2,
+      "data_type": "float32",
+      "byte_order": "big",
+      "word_order": "lsw_first",
+      "scale_factor": null,
+      "expected": 12.5
+    },
+    {
+      "name": "float32 little byte order",
+      "registers": [
+        18497,
+        0
+      ],
+      "size": 2,
+      "data_type": "float32",
+      "byte_order": "little",
+      "word_order": "msw_first",
+      "scale_factor": null,
+      "expected": 12.5
+    },
+    {
+      "name": "float32 'little-endian' is big",
+      "registers": [
+        16712,
+        0
+      ],
+      "size": 2,
+      "data_type": "float32",
+      "byte_order": "little-endian",
+      "word_order": "msw_first",
+      "scale_factor": null,
+      "expected": 12.5
+    },
+    {
+      "name": "float32 scaled",
+      "registers": [
+        16712,
+        0
+      ],
+      "size": 2,
+      "data_type": "float32",
+      "byte_order": "big",
+      "word_order": "msw_first",
+      "scale_factor": 0.5,
+      "expected": 6.25
+    },
+    {
+      "name": "float32 fraction rounded",
+      "registers": [
+        15820,
+        52429
+      ],
+      "size": 2,
+      "data_type": "float32",
+      "byte_order": "big",
+      "word_order": "msw_first",
+      "scale_factor": null,
+      "expected": 0.1
+    },
+    {
+      "name": "uint64",
+      "registers": [
+        0,
+        0,
+        1,
+        0
+      ],
+      "size": 4,
+      "data_type": "uint64",
+      "byte_order": "big",
+      "word_order": "msw_first",
+      "scale_factor": null,
+      "expected": 65536.0
+    },
+    {
+      "name": "int64 negative",
+      "registers": [
+        65535,
+        65535,
+        65535,
+        65535
+      ],
+      "size": 4,
+      "data_type": "int64",
+      "byte_order": "big",
+      "word_order": "msw_first",
+      "scale_factor": null,
+      "expected": -1.0
+    },
+    {
+      "name": "float64",
+      "registers": [
+        16425,
+        0,
+        0,
+        0
+      ],
+      "size": 4,
+      "data_type": "float64",
+      "byte_order": "big",
+      "word_order": "msw_first",
+      "scale_factor": null,
+      "expected": 12.5
+    },
+    {
+      "name": "bool false",
+      "registers": [
+        0
+      ],
+      "size": 1,
+      "data_type": "bool",
+      "byte_order": "big",
+      "word_order": "msw_first",
+      "scale_factor": null,
+      "expected": false
+    },
+    {
+      "name": "bool true",
+      "registers": [
+        5
+      ],
+      "size": 1,
+      "data_type": "bool",
+      "byte_order": "big",
+      "word_order": "msw_first",
+      "scale_factor": null,
+      "expected": true
+    },
+    {
+      "name": "bool not scaled",
+      "registers": [
+        1
+      ],
+      "size": 1,
+      "data_type": "bool",
+      "byte_order": "big",
+      "word_order": "msw_first",
+      "scale_factor": 10.0,
+      "expected": true
+    },
+    {
+      "name": "bitfield16",
+      "registers": [
+        10
+      ],
+      "size": 1,
+      "data_type": "bitfield16",
+      "byte_order": "big",
+      "word_order": "msw_first",
+      "scale_factor": null,
+      "expected": 10.0
+    },
+    {
+      "name": "enum16",
+      "registers": [
+        3
+      ],
+      "size": 1,
+      "data_type": "enum16",
+      "byte_order": "big",
+      "word_order": "msw_first",
+      "scale_factor": null,
+      "expected": 3.0
+    },
+    {
+      "name": "status_word16",
+      "registers": [
+        65535
+      ],
+      "size": 1,
+      "data_type": "status_word16",
+      "byte_order": "big",
+      "word_order": "msw_first",
+      "scale_factor": null,
+      "expected": 65535.0
+    },
+    {
+      "name": "raw",
+      "registers": [
+        7
+      ],
+      "size": 1,
+      "data_type": "raw",
+      "byte_order": "big",
+      "word_order": "msw_first",
+      "scale_factor": null,
+      "expected": 7.0
+    },
+    {
+      "name": "scale 0 means 1",
+      "registers": [
+        42
+      ],
+      "size": 1,
+      "data_type": "uint16",
+      "byte_order": "big",
+      "word_order": "msw_first",
+      "scale_factor": 0.0,
+      "expected": 42.0
+    },
+    {
+      "name": "tiny scale rounds to 0",
+      "registers": [
+        1
+      ],
+      "size": 1,
+      "data_type": "uint16",
+      "byte_order": "big",
+      "word_order": "msw_first",
+      "scale_factor": 1e-06,
+      "expected": 0.0
+    },
+    {
+      "name": "unknown data type",
+      "registers": [
+        1
+      ],
+      "size": 1,
+      "data_type": "string",
+      "byte_order": "big",
+      "word_order": "msw_first",
+      "scale_factor": null,
+      "expected": null
+    },
+    {
+      "name": "missing register",
+      "registers": [
+        1
+      ],
+      "size": 2,
+      "data_type": "uint32",
+      "byte_order": "big",
+      "word_order": "msw_first",
+      "scale_factor": null,
+      "expected": null
+    },
+    {
+      "name": "float32 with one register",
+      "registers": [
+        16712
+      ],
+      "size": 1,
+      "data_type": "float32",
+      "byte_order": "big",
+      "word_order": "msw_first",
+      "scale_factor": null,
+      "expected": null
+    }
+  ]
+}

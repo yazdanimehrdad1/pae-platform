@@ -114,11 +114,14 @@ run:
 migrate:
 	$(UV_RUN) python scripts/migrate_db.py
 
-# Published HTTP API (contracts/ is the only directory shared between services).
-# Run after any route/model change; `make test` fails while the contract is stale.
+# Published contracts (contracts/ is the only directory shared between services): the HTTP API, and
+# the decode test cases every copy of the Modbus decode logic must pass (the edge collector's too).
+# Run after any route/model or decode change; `make test` fails while either is stale.
 CONTRACT_FILE := ../../contracts/openapi/backend-ot.openapi.json
+DECODE_CASES_FILE := ../../contracts/modbus/backend-ot.decode-cases.json
 contract:
 	$(UNIT_ENV) $(UV_RUN) python tools/export_openapi.py --output $(CONTRACT_FILE)
+	$(UNIT_ENV) $(UV_RUN) python tools/export_decode_cases.py --output $(DECODE_CASES_FILE)
 
 # Postman collection built from the same spec. Import it in Postman (Import > File); requests use
 # the {{baseUrl}} collection variable (default http://localhost:8000). Rerun after route changes.

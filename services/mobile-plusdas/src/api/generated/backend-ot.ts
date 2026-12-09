@@ -633,6 +633,134 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/edge-collectors": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List the paired edge collectors */
+        get: operations["list_edge_collectors_endpoint_api_edge_collectors_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/edge-collectors/site/{site_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get a site's edge collector */
+        get: operations["get_edge_collector_endpoint_api_edge_collectors_site__site_id__get"];
+        /**
+         * Change a site's edge collector settings
+         * @description The box picks up a new aggregator address with its next plan check.
+         */
+        put: operations["update_edge_collector_endpoint_api_edge_collectors_site__site_id__put"];
+        /**
+         * Pair an edge collector with a site
+         * @description The site must be in edge mode. The answer holds the box's token, shown only this once.
+         */
+        post: operations["pair_edge_collector_endpoint_api_edge_collectors_site__site_id__post"];
+        /**
+         * Unpair a site's edge collector
+         * @description The box's token stops working. Returns the removed pairing.
+         */
+        delete: operations["unpair_edge_collector_endpoint_api_edge_collectors_site__site_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/edge-collectors/site/{site_id}/token": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Replace a site's edge collector token
+         * @description The old token stops working at once; the new one is shown only this once.
+         */
+        post: operations["replace_edge_collector_token_endpoint_api_edge_collectors_site__site_id__token_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/edge/poll-plan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The box's poll plan
+         * @description The devices and NATIVE points the box reads, how to reach and decode them, and the list's
+         *     fingerprint. The box keeps it on disk and fetches it again when the fingerprint changes.
+         */
+        get: operations["get_poll_plan_endpoint_api_edge_poll_plan_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/edge/poll-plan/fingerprint": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The current fingerprint of the box's poll plan
+         * @description The cheap check: when the answer differs from the box's, it fetches the plan.
+         */
+        get: operations["get_fingerprint_endpoint_api_edge_poll_plan_fingerprint_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/edge/readings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Upload readings taken on site
+         * @description Stores the readings of points the plan still lists, and reports the rest as dropped. Sending
+         *     the same batches again changes nothing, so the box retries until it gets this answer.
+         */
+        post: operations["upload_readings_endpoint_api_edge_readings_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/health_modbus_client": {
         parameters: {
             query?: never;
@@ -3108,6 +3236,287 @@ export interface components {
              * @description Device vendor
              */
             vendor?: string | null;
+        };
+        /**
+         * EdgeCollectorResponse
+         * @description A site's paired box: its settings and what it last reported. The token is never returned.
+         */
+        EdgeCollectorResponse: {
+            /** Aggregator Host */
+            aggregator_host: string | null;
+            /** Aggregator Port */
+            aggregator_port: number;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Current Fingerprint
+             * @description The site's plan fingerprint now
+             */
+            current_fingerprint: string;
+            /**
+             * Last Fingerprint
+             * @description The plan fingerprint it last reported working with
+             */
+            last_fingerprint?: string | null;
+            /**
+             * Last Reading At
+             * @description Source time of the newest reading it delivered
+             */
+            last_reading_at?: string | null;
+            /**
+             * Last Seen At
+             * @description When the box last called the cloud
+             */
+            last_seen_at?: string | null;
+            /** Name */
+            name: string;
+            /**
+             * Queue Depth
+             * @description Batches waiting in its queue, as last reported
+             */
+            queue_depth?: number | null;
+            /** Site Id */
+            site_id: number;
+            /**
+             * Software Version
+             * @description The edge collector version it last reported
+             */
+            software_version?: string | null;
+            /**
+             * Token Prefix
+             * @description The token's first characters, to recognise it
+             */
+            token_prefix: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+        };
+        /**
+         * EdgeCollectorSettings
+         * @description Pair a box with a site, or change the pairing's settings.
+         */
+        EdgeCollectorSettings: {
+            /**
+             * Aggregator Host
+             * @description The site aggregator on the site network, for devices that read from the aggregator; null = those devices are read at their own host
+             */
+            aggregator_host?: string | null;
+            /**
+             * Aggregator Port
+             * @description Modbus TCP port of the site aggregator
+             * @default 502
+             */
+            aggregator_port: number;
+            /**
+             * Name
+             * @description A label for the box, e.g. its serial number
+             */
+            name: string;
+        };
+        /**
+         * EdgeCollectorTokenResponse
+         * @description The box's token, shown once: on pairing and on rotation. Only its hash is stored.
+         */
+        EdgeCollectorTokenResponse: {
+            collector: components["schemas"]["EdgeCollectorResponse"];
+            /**
+             * Token
+             * @description Put this on the box (EDGE_TOKEN); it cannot be shown again
+             */
+            token: string;
+        };
+        /**
+         * EdgeDeviceBatch
+         * @description The readings of one device at one moment, as read on site.
+         */
+        EdgeDeviceBatch: {
+            /** Device Id */
+            device_id: number;
+            /** Readings */
+            readings: components["schemas"]["EdgePointValue"][];
+            /**
+             * Timestamp
+             * Format: date-time
+             * @description When the box read the device (its clock, with offset)
+             */
+            timestamp: string;
+        };
+        /**
+         * EdgeFingerprintResponse
+         * @description The current fingerprint only: the box's cheap 'is my plan current?' check.
+         */
+        EdgeFingerprintResponse: {
+            /**
+             * Fingerprint
+             * @description '<count>@<latest>': count = the plan's NATIVE points; latest = the newest updated_at among those points, their devices and the box's pairing, in UTC (e.g. '415@2026-12-08T14:03:22.123456Z'). Computed by backend-ot only: a box keeps it as given and compares it as a string.
+             */
+            fingerprint: string;
+        };
+        /**
+         * EdgePointValue
+         * @description One point's decoded value; null when the box could not read or decode it.
+         */
+        EdgePointValue: {
+            /** Device Point Id */
+            device_point_id: number;
+            /** Value */
+            value: number | null;
+        };
+        /**
+         * EdgePollDevice
+         * @description One device to read on site, with the address the box reaches it at.
+         */
+        EdgePollDevice: {
+            /** Device Id */
+            device_id: number;
+            /**
+             * Host
+             * @description Where the box reads this device: the site aggregator or the device itself
+             */
+            host: string;
+            /**
+             * Modbus Address Mode
+             * @description zero_based or one_based (one_based reads address - 1)
+             */
+            modbus_address_mode: string;
+            /** Name */
+            name: string;
+            /** Points */
+            points: components["schemas"]["EdgePollPoint"][];
+            /** Port */
+            port: number;
+            /** @description The register blocks to read; their values make one map */
+            scan_ranges: components["schemas"]["DeviceScanRanges"];
+            /**
+             * Server Address
+             * @description Modbus unit id
+             */
+            server_address: number;
+            /**
+             * Timeout
+             * @description Read timeout in seconds; null = the box's default
+             */
+            timeout?: number | null;
+        };
+        /**
+         * EdgePollPlan
+         * @description Everything the paired box reads, and the fingerprint of this list.
+         */
+        EdgePollPlan: {
+            /**
+             * Devices
+             * @description Poll-enabled devices with scan ranges and at least one NATIVE point
+             */
+            devices: components["schemas"]["EdgePollDevice"][];
+            /**
+             * Fingerprint
+             * @description '<count>@<latest>': count = the plan's NATIVE points; latest = the newest updated_at among those points, their devices and the box's pairing, in UTC (e.g. '415@2026-12-08T14:03:22.123456Z'). Computed by backend-ot only: a box keeps it as given and compares it as a string.
+             */
+            fingerprint: string;
+            /** Site Id */
+            site_id: number;
+        };
+        /**
+         * EdgePollPoint
+         * @description One NATIVE point: where its value is in the device's registers and how to decode it.
+         */
+        EdgePollPoint: {
+            /**
+             * Address
+             * @description First register, in the device's address mode
+             */
+            address: number;
+            /**
+             * Byte Order
+             * @description 'little' is little-endian; any other value is big-endian
+             */
+            byte_order: string;
+            /**
+             * Data Type
+             * @description Decode type, e.g. uint16, int32, float32, bool
+             */
+            data_type: string;
+            /**
+             * Device Point Id
+             * @description The id a reading of this point is reported under
+             */
+            device_point_id: number;
+            /** Name */
+            name: string;
+            /**
+             * Record Enabled
+             * @description false: read but never reported
+             */
+            record_enabled: boolean;
+            /**
+             * Scale Factor
+             * @description Multiply the decoded number by this (null = 1)
+             */
+            scale_factor?: number | null;
+            /**
+             * Size
+             * @description Registers the value spans
+             */
+            size: number;
+            /**
+             * Word Order
+             * @description 'lsw_first' reverses the registers; any other value is msw_first
+             */
+            word_order: string;
+        };
+        /**
+         * EdgeReadingsResult
+         * @description What was stored. Rejected readings are dropped for good: the box doesn't resend them.
+         */
+        EdgeReadingsResult: {
+            /**
+             * Fingerprint
+             * @description The current fingerprint: when it differs from the box's, fetch the plan
+             */
+            fingerprint: string;
+            /**
+             * Latest Timestamp
+             * @description Source time of the newest batch stored
+             */
+            latest_timestamp?: string | null;
+            /**
+             * Rejected Batches
+             * @description Batches dropped whole: their device is no longer in the plan, or their time is in the future
+             */
+            rejected_batches: number;
+            /**
+             * Rejected Point Ids
+             * @description Points no longer in the plan (deleted, moved or not NATIVE); their readings were dropped
+             */
+            rejected_point_ids: number[];
+            /**
+             * Stored
+             * @description Readings stored (or already stored by an earlier upload)
+             */
+            stored: number;
+        };
+        /**
+         * EdgeReadingsUpload
+         * @description Batches read with one poll plan, oldest first; the box sends its backlog in several uploads.
+         */
+        EdgeReadingsUpload: {
+            /** Batches */
+            batches: components["schemas"]["EdgeDeviceBatch"][];
+            /**
+             * Fingerprint
+             * @description The plan fingerprint these were read with
+             */
+            fingerprint: string;
+            /**
+             * Queue Depth
+             * @description Batches still waiting in the box's queue after this upload
+             */
+            queue_depth?: number | null;
         };
         /** EnergySeriesResult */
         EnergySeriesResult: {
@@ -7805,6 +8214,375 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["DeviceWithPoints"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_edge_collectors_endpoint_api_edge_collectors_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EdgeCollectorResponse"][];
+                };
+            };
+        };
+    };
+    get_edge_collector_endpoint_api_edge_collectors_site__site_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                site_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EdgeCollectorResponse"];
+                };
+            };
+            /** @description No such site, or the site has no edge collector */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_edge_collector_endpoint_api_edge_collectors_site__site_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                site_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EdgeCollectorSettings"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EdgeCollectorResponse"];
+                };
+            };
+            /** @description No such site, or the site has no edge collector */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    pair_edge_collector_endpoint_api_edge_collectors_site__site_id__post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                site_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EdgeCollectorSettings"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EdgeCollectorTokenResponse"];
+                };
+            };
+            /** @description No such site */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The site is not in edge mode, or already has an edge collector */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    unpair_edge_collector_endpoint_api_edge_collectors_site__site_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                site_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EdgeCollectorResponse"];
+                };
+            };
+            /** @description No such site, or the site has no edge collector */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    replace_edge_collector_token_endpoint_api_edge_collectors_site__site_id__token_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                site_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EdgeCollectorTokenResponse"];
+                };
+            };
+            /** @description No such site, or the site has no edge collector */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_poll_plan_endpoint_api_edge_poll_plan_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description The edge collector's version */
+                "X-Edge-Collector-Version"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EdgePollPlan"];
+                };
+            };
+            /** @description Missing or unknown token (unpaired, or the token was replaced) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The box's site is not in edge mode */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_fingerprint_endpoint_api_edge_poll_plan_fingerprint_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description The edge collector's version */
+                "X-Edge-Collector-Version"?: string | null;
+                /** @description The fingerprint of the plan the box holds */
+                "X-Edge-Plan-Fingerprint"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EdgeFingerprintResponse"];
+                };
+            };
+            /** @description Missing or unknown token (unpaired, or the token was replaced) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The box's site is not in edge mode */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    upload_readings_endpoint_api_edge_readings_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description The edge collector's version */
+                "X-Edge-Collector-Version"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EdgeReadingsUpload"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EdgeReadingsResult"];
+                };
+            };
+            /** @description Missing or unknown token (unpaired, or the token was replaced) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The box's site is not in edge mode */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {

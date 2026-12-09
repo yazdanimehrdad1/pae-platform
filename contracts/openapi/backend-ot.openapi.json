@@ -3198,6 +3198,514 @@
         "title": "DeviceWithPoints",
         "type": "object"
       },
+      "EdgeCollectorResponse": {
+        "description": "A site's paired box: its settings and what it last reported. The token is never returned.",
+        "properties": {
+          "aggregator_host": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Aggregator Host"
+          },
+          "aggregator_port": {
+            "title": "Aggregator Port",
+            "type": "integer"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "current_fingerprint": {
+            "description": "The site's plan fingerprint now",
+            "title": "Current Fingerprint",
+            "type": "string"
+          },
+          "last_fingerprint": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The plan fingerprint it last reported working with",
+            "title": "Last Fingerprint"
+          },
+          "last_reading_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Source time of the newest reading it delivered",
+            "title": "Last Reading At"
+          },
+          "last_seen_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When the box last called the cloud",
+            "title": "Last Seen At"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "queue_depth": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Batches waiting in its queue, as last reported",
+            "title": "Queue Depth"
+          },
+          "site_id": {
+            "title": "Site Id",
+            "type": "integer"
+          },
+          "software_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The edge collector version it last reported",
+            "title": "Software Version"
+          },
+          "token_prefix": {
+            "description": "The token's first characters, to recognise it",
+            "title": "Token Prefix",
+            "type": "string"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "site_id",
+          "name",
+          "token_prefix",
+          "aggregator_host",
+          "aggregator_port",
+          "current_fingerprint",
+          "created_at",
+          "updated_at"
+        ],
+        "title": "EdgeCollectorResponse",
+        "type": "object"
+      },
+      "EdgeCollectorSettings": {
+        "description": "Pair a box with a site, or change the pairing's settings.",
+        "properties": {
+          "aggregator_host": {
+            "anyOf": [
+              {
+                "maxLength": 255,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The site aggregator on the site network, for devices that read from the aggregator; null = those devices are read at their own host",
+            "title": "Aggregator Host"
+          },
+          "aggregator_port": {
+            "default": 502,
+            "description": "Modbus TCP port of the site aggregator",
+            "maximum": 65535.0,
+            "minimum": 1.0,
+            "title": "Aggregator Port",
+            "type": "integer"
+          },
+          "name": {
+            "description": "A label for the box, e.g. its serial number",
+            "maxLength": 255,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "title": "EdgeCollectorSettings",
+        "type": "object"
+      },
+      "EdgeCollectorTokenResponse": {
+        "description": "The box's token, shown once: on pairing and on rotation. Only its hash is stored.",
+        "properties": {
+          "collector": {
+            "$ref": "#/components/schemas/EdgeCollectorResponse"
+          },
+          "token": {
+            "description": "Put this on the box (EDGE_TOKEN); it cannot be shown again",
+            "title": "Token",
+            "type": "string"
+          }
+        },
+        "required": [
+          "collector",
+          "token"
+        ],
+        "title": "EdgeCollectorTokenResponse",
+        "type": "object"
+      },
+      "EdgeDeviceBatch": {
+        "description": "The readings of one device at one moment, as read on site.",
+        "properties": {
+          "device_id": {
+            "minimum": 1.0,
+            "title": "Device Id",
+            "type": "integer"
+          },
+          "readings": {
+            "items": {
+              "$ref": "#/components/schemas/EdgePointValue"
+            },
+            "minItems": 1,
+            "title": "Readings",
+            "type": "array"
+          },
+          "timestamp": {
+            "description": "When the box read the device (its clock, with offset)",
+            "format": "date-time",
+            "title": "Timestamp",
+            "type": "string"
+          }
+        },
+        "required": [
+          "device_id",
+          "timestamp",
+          "readings"
+        ],
+        "title": "EdgeDeviceBatch",
+        "type": "object"
+      },
+      "EdgeFingerprintResponse": {
+        "description": "The current fingerprint only: the box's cheap 'is my plan current?' check.",
+        "properties": {
+          "fingerprint": {
+            "description": "'<count>@<latest>': count = the plan's NATIVE points; latest = the newest updated_at among those points, their devices and the box's pairing, in UTC (e.g. '415@2026-12-08T14:03:22.123456Z'). Computed by backend-ot only: a box keeps it as given and compares it as a string.",
+            "title": "Fingerprint",
+            "type": "string"
+          }
+        },
+        "required": [
+          "fingerprint"
+        ],
+        "title": "EdgeFingerprintResponse",
+        "type": "object"
+      },
+      "EdgePointValue": {
+        "description": "One point's decoded value; null when the box could not read or decode it.",
+        "properties": {
+          "device_point_id": {
+            "minimum": 1.0,
+            "title": "Device Point Id",
+            "type": "integer"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value"
+          }
+        },
+        "required": [
+          "device_point_id",
+          "value"
+        ],
+        "title": "EdgePointValue",
+        "type": "object"
+      },
+      "EdgePollDevice": {
+        "description": "One device to read on site, with the address the box reaches it at.",
+        "properties": {
+          "device_id": {
+            "title": "Device Id",
+            "type": "integer"
+          },
+          "host": {
+            "description": "Where the box reads this device: the site aggregator or the device itself",
+            "title": "Host",
+            "type": "string"
+          },
+          "modbus_address_mode": {
+            "description": "zero_based or one_based (one_based reads address - 1)",
+            "title": "Modbus Address Mode",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "points": {
+            "items": {
+              "$ref": "#/components/schemas/EdgePollPoint"
+            },
+            "title": "Points",
+            "type": "array"
+          },
+          "port": {
+            "maximum": 65535.0,
+            "minimum": 1.0,
+            "title": "Port",
+            "type": "integer"
+          },
+          "scan_ranges": {
+            "$ref": "#/components/schemas/DeviceScanRanges",
+            "description": "The register blocks to read; their values make one map"
+          },
+          "server_address": {
+            "description": "Modbus unit id",
+            "title": "Server Address",
+            "type": "integer"
+          },
+          "timeout": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Read timeout in seconds; null = the box's default",
+            "title": "Timeout"
+          }
+        },
+        "required": [
+          "device_id",
+          "name",
+          "host",
+          "port",
+          "server_address",
+          "modbus_address_mode",
+          "scan_ranges",
+          "points"
+        ],
+        "title": "EdgePollDevice",
+        "type": "object"
+      },
+      "EdgePollPlan": {
+        "description": "Everything the paired box reads, and the fingerprint of this list.",
+        "properties": {
+          "devices": {
+            "description": "Poll-enabled devices with scan ranges and at least one NATIVE point",
+            "items": {
+              "$ref": "#/components/schemas/EdgePollDevice"
+            },
+            "title": "Devices",
+            "type": "array"
+          },
+          "fingerprint": {
+            "description": "'<count>@<latest>': count = the plan's NATIVE points; latest = the newest updated_at among those points, their devices and the box's pairing, in UTC (e.g. '415@2026-12-08T14:03:22.123456Z'). Computed by backend-ot only: a box keeps it as given and compares it as a string.",
+            "title": "Fingerprint",
+            "type": "string"
+          },
+          "site_id": {
+            "title": "Site Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "site_id",
+          "fingerprint",
+          "devices"
+        ],
+        "title": "EdgePollPlan",
+        "type": "object"
+      },
+      "EdgePollPoint": {
+        "description": "One NATIVE point: where its value is in the device's registers and how to decode it.",
+        "properties": {
+          "address": {
+            "description": "First register, in the device's address mode",
+            "title": "Address",
+            "type": "integer"
+          },
+          "byte_order": {
+            "description": "'little' is little-endian; any other value is big-endian",
+            "title": "Byte Order",
+            "type": "string"
+          },
+          "data_type": {
+            "description": "Decode type, e.g. uint16, int32, float32, bool",
+            "title": "Data Type",
+            "type": "string"
+          },
+          "device_point_id": {
+            "description": "The id a reading of this point is reported under",
+            "title": "Device Point Id",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "record_enabled": {
+            "description": "false: read but never reported",
+            "title": "Record Enabled",
+            "type": "boolean"
+          },
+          "scale_factor": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Multiply the decoded number by this (null = 1)",
+            "title": "Scale Factor"
+          },
+          "size": {
+            "description": "Registers the value spans",
+            "minimum": 1.0,
+            "title": "Size",
+            "type": "integer"
+          },
+          "word_order": {
+            "description": "'lsw_first' reverses the registers; any other value is msw_first",
+            "title": "Word Order",
+            "type": "string"
+          }
+        },
+        "required": [
+          "device_point_id",
+          "name",
+          "address",
+          "size",
+          "data_type",
+          "byte_order",
+          "word_order",
+          "record_enabled"
+        ],
+        "title": "EdgePollPoint",
+        "type": "object"
+      },
+      "EdgeReadingsResult": {
+        "description": "What was stored. Rejected readings are dropped for good: the box doesn't resend them.",
+        "properties": {
+          "fingerprint": {
+            "description": "The current fingerprint: when it differs from the box's, fetch the plan",
+            "title": "Fingerprint",
+            "type": "string"
+          },
+          "latest_timestamp": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Source time of the newest batch stored",
+            "title": "Latest Timestamp"
+          },
+          "rejected_batches": {
+            "description": "Batches dropped whole: their device is no longer in the plan, or their time is in the future",
+            "title": "Rejected Batches",
+            "type": "integer"
+          },
+          "rejected_point_ids": {
+            "description": "Points no longer in the plan (deleted, moved or not NATIVE); their readings were dropped",
+            "items": {
+              "type": "integer"
+            },
+            "title": "Rejected Point Ids",
+            "type": "array"
+          },
+          "stored": {
+            "description": "Readings stored (or already stored by an earlier upload)",
+            "title": "Stored",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "stored",
+          "rejected_point_ids",
+          "rejected_batches",
+          "fingerprint"
+        ],
+        "title": "EdgeReadingsResult",
+        "type": "object"
+      },
+      "EdgeReadingsUpload": {
+        "description": "Batches read with one poll plan, oldest first; the box sends its backlog in several uploads.",
+        "properties": {
+          "batches": {
+            "items": {
+              "$ref": "#/components/schemas/EdgeDeviceBatch"
+            },
+            "maxItems": 500,
+            "minItems": 1,
+            "title": "Batches",
+            "type": "array"
+          },
+          "fingerprint": {
+            "description": "The plan fingerprint these were read with",
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Fingerprint",
+            "type": "string"
+          },
+          "queue_depth": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Batches still waiting in the box's queue after this upload",
+            "title": "Queue Depth"
+          }
+        },
+        "required": [
+          "fingerprint",
+          "batches"
+        ],
+        "title": "EdgeReadingsUpload",
+        "type": "object"
+      },
       "EnergySeriesResult": {
         "properties": {
           "end_time": {
@@ -10437,6 +10945,13 @@
         "title": "WeeklyCadence",
         "type": "object"
       }
+    },
+    "securitySchemes": {
+      "HTTPBearer": {
+        "description": "The edge collector's token, from pairing",
+        "scheme": "bearer",
+        "type": "http"
+      }
     }
   },
   "info": {
@@ -13265,6 +13780,498 @@
         "tags": [
           "devices",
           "devices"
+        ]
+      }
+    },
+    "/api/edge-collectors": {
+      "get": {
+        "operationId": "list_edge_collectors_endpoint_api_edge_collectors_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/EdgeCollectorResponse"
+                  },
+                  "title": "Response List Edge Collectors Endpoint Api Edge Collectors Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List the paired edge collectors",
+        "tags": [
+          "edge-collectors"
+        ]
+      }
+    },
+    "/api/edge-collectors/site/{site_id}": {
+      "delete": {
+        "description": "The box's token stops working. Returns the removed pairing.",
+        "operationId": "unpair_edge_collector_endpoint_api_edge_collectors_site__site_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "site_id",
+            "required": true,
+            "schema": {
+              "title": "Site Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EdgeCollectorResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "No such site, or the site has no edge collector"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Unpair a site's edge collector",
+        "tags": [
+          "edge-collectors"
+        ]
+      },
+      "get": {
+        "operationId": "get_edge_collector_endpoint_api_edge_collectors_site__site_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "site_id",
+            "required": true,
+            "schema": {
+              "title": "Site Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EdgeCollectorResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "No such site, or the site has no edge collector"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get a site's edge collector",
+        "tags": [
+          "edge-collectors"
+        ]
+      },
+      "post": {
+        "description": "The site must be in edge mode. The answer holds the box's token, shown only this once.",
+        "operationId": "pair_edge_collector_endpoint_api_edge_collectors_site__site_id__post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "site_id",
+            "required": true,
+            "schema": {
+              "title": "Site Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EdgeCollectorSettings"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EdgeCollectorTokenResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "No such site"
+          },
+          "409": {
+            "description": "The site is not in edge mode, or already has an edge collector"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Pair an edge collector with a site",
+        "tags": [
+          "edge-collectors"
+        ]
+      },
+      "put": {
+        "description": "The box picks up a new aggregator address with its next plan check.",
+        "operationId": "update_edge_collector_endpoint_api_edge_collectors_site__site_id__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "site_id",
+            "required": true,
+            "schema": {
+              "title": "Site Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EdgeCollectorSettings"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EdgeCollectorResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "No such site, or the site has no edge collector"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Change a site's edge collector settings",
+        "tags": [
+          "edge-collectors"
+        ]
+      }
+    },
+    "/api/edge-collectors/site/{site_id}/token": {
+      "post": {
+        "description": "The old token stops working at once; the new one is shown only this once.",
+        "operationId": "replace_edge_collector_token_endpoint_api_edge_collectors_site__site_id__token_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "site_id",
+            "required": true,
+            "schema": {
+              "title": "Site Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EdgeCollectorTokenResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "No such site, or the site has no edge collector"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Replace a site's edge collector token",
+        "tags": [
+          "edge-collectors"
+        ]
+      }
+    },
+    "/api/edge/poll-plan": {
+      "get": {
+        "description": "The devices and NATIVE points the box reads, how to reach and decode them, and the list's\nfingerprint. The box keeps it on disk and fetches it again when the fingerprint changes.",
+        "operationId": "get_poll_plan_endpoint_api_edge_poll_plan_get",
+        "parameters": [
+          {
+            "description": "The edge collector's version",
+            "in": "header",
+            "name": "X-Edge-Collector-Version",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 64,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The edge collector's version",
+              "title": "X-Edge-Collector-Version"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EdgePollPlan"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "Missing or unknown token (unpaired, or the token was replaced)"
+          },
+          "409": {
+            "description": "The box's site is not in edge mode"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "The box's poll plan",
+        "tags": [
+          "edge"
+        ]
+      }
+    },
+    "/api/edge/poll-plan/fingerprint": {
+      "get": {
+        "description": "The cheap check: when the answer differs from the box's, it fetches the plan.",
+        "operationId": "get_fingerprint_endpoint_api_edge_poll_plan_fingerprint_get",
+        "parameters": [
+          {
+            "description": "The edge collector's version",
+            "in": "header",
+            "name": "X-Edge-Collector-Version",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 64,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The edge collector's version",
+              "title": "X-Edge-Collector-Version"
+            }
+          },
+          {
+            "description": "The fingerprint of the plan the box holds",
+            "in": "header",
+            "name": "X-Edge-Plan-Fingerprint",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 64,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The fingerprint of the plan the box holds",
+              "title": "X-Edge-Plan-Fingerprint"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EdgeFingerprintResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "Missing or unknown token (unpaired, or the token was replaced)"
+          },
+          "409": {
+            "description": "The box's site is not in edge mode"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "The current fingerprint of the box's poll plan",
+        "tags": [
+          "edge"
+        ]
+      }
+    },
+    "/api/edge/readings": {
+      "post": {
+        "description": "Stores the readings of points the plan still lists, and reports the rest as dropped. Sending\nthe same batches again changes nothing, so the box retries until it gets this answer.",
+        "operationId": "upload_readings_endpoint_api_edge_readings_post",
+        "parameters": [
+          {
+            "description": "The edge collector's version",
+            "in": "header",
+            "name": "X-Edge-Collector-Version",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 64,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The edge collector's version",
+              "title": "X-Edge-Collector-Version"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EdgeReadingsUpload"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EdgeReadingsResult"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "Missing or unknown token (unpaired, or the token was replaced)"
+          },
+          "409": {
+            "description": "The box's site is not in edge mode"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Upload readings taken on site",
+        "tags": [
+          "edge"
         ]
       }
     },

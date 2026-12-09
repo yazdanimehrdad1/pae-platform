@@ -153,7 +153,8 @@ too, which `md:` alone can't see: phone-only behaviour that must hold sideways u
 - Login is real: PlusDAS users live in intelli-gateway (`shared/contexts/auth.tsx` = `AuthProvider`, `shared/hooks/useAuth.ts` = the context and `useAuth`, `src/api/me.ts`). The
   session is an HttpOnly cookie (code never sees a token); any 401 sends the user to `/login`. nginx
   checks the session before `/api` and `/powerflow-api` (`auth_request` to the gateway's `/api/v1/me`,
-  60 s cache; `/api/healthz` and `/powerflow-api/health` stay open). The Vite dev server (`make run`)
+  60 s cache; `/api/healthz` and `/powerflow-api/health` stay open, and so does `/api/edge/`, where
+  edge collectors (boxes on site) call backend-ot with their own token, which backend-ot checks). The Vite dev server (`make run`)
   has no such check.
 - The user's data is on the server, not in localStorage: trends (`features/historian/hooks/useSavedTrends.ts`),
   notes (`features/notes/hooks/useNotes.ts`) and preferences (`shared/hooks/usePreference.ts`: time zone

@@ -209,6 +209,18 @@ Concretely, write code that already satisfies these:
   site's aggregator address is `cloud_poll_links` (`/api/cloud-links/site/{id}`, applied per poll by
   `helpers/modbus/cloud_link.py`, and used by the `/healthz/site/...` probes); no row = the global
   `AGGREGATOR_MODBUS_HOST/PORT`.
+- Edge collectors (`src/edge/`, models in `src/schemas/edge/`, table `edge_collectors`, one per edge site):
+  users pair a box at `/api/edge-collectors/site/{id}` (edge sites only; the token is returned once and
+  stored as a SHA-256). The box calls `/api/edge/*` with `Authorization: Bearer <token>` (nginx skips the
+  user login there): `GET poll-plan` (poll-enabled devices with scan ranges and their NATIVE points, at
+  the pairing's aggregator address when the device reads from the aggregator), `GET poll-plan/fingerprint`,
+  `POST readings` (kept only for recorded points the plan still lists, then `store_readings`). The
+  fingerprint is `<count>@<newest updated_at, UTC, microseconds>` over those points, their devices and the
+  pairing (`edge/fingerprint.py`); triggers (migration 029) set `updated_at` on every UPDATE of `devices`
+  and `device_points`, so raw SQL and the seeder move it too. What the box reports never moves it.
+- Decode cases: `make contract` also writes `contracts/modbus/backend-ot.decode-cases.json`
+  (`tools/decode_cases.py`; expected values come from `map_modbus_data_to_device_points`). Changing the
+  decoder changes the file: the edge collector must then match it.
 - Redis: APScheduler leader election and live-stream sessions only (not a message bus, not a
   cache). The `/api/cache/*`, `/db_health` and `/redis_health` endpoints were removed
   (2026-12): they exposed internals with no login; don't bring them back.

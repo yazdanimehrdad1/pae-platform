@@ -22,6 +22,7 @@ class TestSiteCascadeTables:
             "device_points",
             "device_points_readings",
             "devices",
+            "edge_collectors",
             "profile_point_state",
             "pv_array_configs",
             "report_runs",

@@ -69,6 +69,7 @@ CONTRACT_USERS: dict[str, tuple[str, ...]] = {
     "modbus/powerflow.registers.json": ("powerflow", "backend-ot"),
     "powerflow/sites.json": ("powerflow", "backend-ot"),
     "powerflow/points.json": ("powerflow",),
+    "modbus/backend-ot.decode-cases.json": ("backend-ot",),
 }
 
 # A change here can break any service's CI run, so every service is checked.

@@ -570,6 +570,13 @@ class DevicePoint(Base):
         comment="Set when soft-deleted; NULL means active"
     )
 
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        nullable=False,
+        server_default=func.now(),
+        comment="When the point was last created or changed (a trigger sets it on every UPDATE)"
+    )
+
     # Table-level constraints
     __table_args__ = (
         UniqueConstraint('site_id', 'device_id', 'name', name='uq_device_point_site_device_name'),
@@ -694,6 +701,29 @@ class CloudPollLinkRecord(Base):
 
     def __repr__(self) -> str:
         return f"<CloudPollLinkRecord(site_id={self.site_id}, link_type={self.link_type})>"
+
+
+class EdgeCollectorRecord(Base):
+    """The edge collector paired with an edge-mode site (at most one per site)."""
+
+    __tablename__ = "edge_collectors"
+
+    site_id: Mapped[int] = mapped_column(Integer, ForeignKey("sites.id", ondelete="CASCADE"), primary_key=True)
+    name: Mapped[str] = mapped_column(String(255), nullable=False)
+    token_hash: Mapped[str] = mapped_column(String(64), nullable=False, unique=True)
+    token_prefix: Mapped[str] = mapped_column(String(16), nullable=False)
+    aggregator_host: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    aggregator_port: Mapped[int] = mapped_column(Integer, nullable=False, server_default="502")
+    last_seen_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    software_version: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    last_fingerprint: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    queue_depth: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    last_reading_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
+
+    def __repr__(self) -> str:
+        return f"<EdgeCollectorRecord(site_id={self.site_id}, name={self.name})>"
 
 
 class PvArrayConfigRecord(Base):

@@ -47,3 +47,8 @@ class SiteProfileConfigError(AppError):
 class SiteSldNotFoundError(NotFoundError):
     """Raised when a site exists but has no single line diagram yet (404). Its name is the `error`
     code clients check (published in the contract as SldNotFoundDetail), not the message."""
+
+
+class UnauthorizedError(AppError):
+    """Raised when a caller's credentials are missing or wrong (an edge collector's token)."""
+    http_status_code = status.HTTP_401_UNAUTHORIZED

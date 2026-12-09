@@ -17,8 +17,9 @@ import { toast } from "@/shared/hooks/useToast";
 import { sitesApi } from "@/api";
 import { getErrorMessage } from "@/api/client";
 import type { SiteCreateRequest, SiteRecord } from "@/api/types/sites";
-import { Plus, Pencil, Trash2, RotateCcw, AlertTriangle, Network } from "lucide-react";
+import { Plus, Pencil, Trash2, RotateCcw, AlertTriangle, Network, Router } from "lucide-react";
 import { CloudLinkDialog } from "./components/CloudLinkDialog";
+import { EdgeCollectorDialog } from "./components/EdgeCollectorDialog";
 import { SiteFormDialog } from "./components/SiteFormDialog";
 import { ACQUISITION_MODE_LABELS } from "./lib/acquisitionModes";
 
@@ -44,6 +45,7 @@ export default function ManageSitesPage() {
   const [editingSite, setEditingSite] = useState<SiteRecord | undefined>(undefined);
   const [deletingSite, setDeletingSite] = useState<SiteRecord | null>(null);
   const [linkSite, setLinkSite] = useState<SiteRecord | null>(null);
+  const [edgeSite, setEdgeSite] = useState<SiteRecord | null>(null);
   const [hardDeleteConfirmed, setHardDeleteConfirmed] = useState(false);
 
   const invalidate = () => queryClient.invalidateQueries({ queryKey: ["sites"] });
@@ -152,6 +154,11 @@ export default function ManageSitesPage() {
             {site.acquisition_mode === "cloud" && (
               <Button variant="ghost" size="icon" className="h-8 w-8" aria-label="Cloud link" title="Cloud link" onClick={() => setLinkSite(site)}>
                 <Network className="w-4 h-4" />
+              </Button>
+            )}
+            {site.acquisition_mode === "edge" && (
+              <Button variant="ghost" size="icon" className="h-8 w-8" aria-label="Edge collector" title="Edge collector" onClick={() => setEdgeSite(site)}>
+                <Router className="w-4 h-4" />
               </Button>
             )}
             <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => openEdit(site)}>
@@ -267,6 +274,7 @@ export default function ManageSitesPage() {
         canChooseLoadSource={isAdmin} />
 
       {linkSite && <CloudLinkDialog site={linkSite} onOpenChange={open => { if (!open) setLinkSite(null); }} />}
+      {edgeSite && <EdgeCollectorDialog site={edgeSite} onOpenChange={open => { if (!open) setEdgeSite(null); }} />}
 
       <AlertDialog open={deletingSite !== null} onOpenChange={closeDeleteDialog}>
         <AlertDialogContent>
