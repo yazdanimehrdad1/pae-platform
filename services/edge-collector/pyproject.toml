@@ -1,0 +1,46 @@
+[project]
+name = "edge-collector"
+version = "0.1.0"
+description = "Runs on a box at an edge-mode site: reads its Modbus devices from backend-ot's poll plan, queues the readings on disk and pushes them to PlusDAS"
+requires-python = ">=3.11"
+dependencies = [
+    "httpx>=0.27",
+    "pydantic>=2.0",
+    "pydantic-settings>=2.0",
+    "pymodbus>=3.15.0",
+]
+
+# PEP 735 dependency group: `uv sync` installs it by default; never shipped in the image.
+[dependency-groups]
+dev = [
+    "pyright>=1.1.414",
+    "pytest>=8.0",
+    "ruff>=0.16",
+]
+
+# Not an installable package: code runs from src/ via pythonpath / PYTHONPATH.
+[tool.uv]
+package = false
+# Copy instead of hardlinking from the uv cache: hardlinks fail on OneDrive-synced folders.
+link-mode = "copy"
+
+[tool.ruff]
+line-length = 120
+target-version = "py311"
+
+# Same rule set as every other Python service.
+[tool.ruff.lint]
+select = ["E", "W", "F", "I", "B", "C4", "UP"]
+ignore = ["E501"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src", "tests"]
+
+[tool.pyright]
+include = ["src", "tests", "scripts"]
+extraPaths = ["src", "tests"]
+pythonVersion = "3.11"
+typeCheckingMode = "standard"
+venvPath = "."
+venv = ".venv"

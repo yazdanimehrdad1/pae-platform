@@ -24,6 +24,11 @@ powerflow)
 	docker run --rm --entrypoint python "$image" \
 		-c "from powerflow.app import app; print('powerflow imports', app.title)"
 	;;
+edge-collector)
+	# No API: import the collector, its entry point and health check (with no token it only waits).
+	docker run --rm --entrypoint python "$image" \
+		-c "import edge_collector.__main__, edge_collector.healthcheck; from edge_collector import VERSION; print('edge-collector imports', VERSION)"
+	;;
 web-plusdas)
 	name="smoke-web-plusdas-$$"
 	docker run -d --rm --name "$name" -p 127.0.0.1:18080:8080 \

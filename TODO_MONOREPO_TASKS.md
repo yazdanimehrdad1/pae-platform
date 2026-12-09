@@ -16,6 +16,18 @@ backlog. Remove an item when it's done; the commit that closes it records the de
   done). CI runs on every PR to main and every push to main
   (`.github/workflows/ci.yml`); locally, `make hooks` and `make check`.
 
+## Edge boxes (hybrid acquisition)
+
+Deliberately not decided yet (2026-12-08); a box is updated and supported by hand until then
+(`deploy/edge/README.md`):
+- **Image pull permission for boxes:** how a box authenticates to Artifact Registry for
+  `pae-edge-collector` (today: a manual `docker login` or `docker load`).
+- **Remote shell access to boxes** for support.
+- **Automatic updates:** the box asking the cloud for its approved image version and pulling it
+  (needs the two items above).
+- **TLS for the box's calls:** the token travels in a header, so a box must use the HTTPS origin
+  (the dev environment is still plain HTTP, `deploy/STATUS.md`).
+
 ## Mobile (mobile-plusdas)
 
 The app is bare-bones on purpose (2026-10-06): it only lists sites. The Alarms, Reports and

@@ -1,0 +1,31 @@
+# systemd unit for the edge collector on a box at an edge-mode site. Installed by provision.sh to
+# /etc/systemd/system/edge-collector.service. It keeps one container running and restarts it after
+# a crash or a reboot. Settings: /etc/edge-collector/config.env (EDGE_IMAGE, EDGE_CLOUD_URL).
+# Token: /etc/edge-collector/token (mode 600), mounted read-only. State (plan cache, queue):
+# /var/lib/edge-collector, which survives restarts and image updates.
+[Unit]
+Description=PlusDAS edge collector
+After=docker.service network-online.target
+Requires=docker.service
+Wants=network-online.target
+
+[Service]
+EnvironmentFile=/etc/edge-collector/config.env
+# Host networking: the box reaches the site's OT network (Modbus) and the internet (HTTPS) through
+# its own interfaces, and the container opens no port.
+ExecStartPre=-/usr/bin/docker rm -f edge-collector
+ExecStart=/usr/bin/docker run --rm --name edge-collector \
+    --network host \
+    --env-file /etc/edge-collector/config.env \
+    -e EDGE_DATA_DIR=/data \
+    -e EDGE_TOKEN_FILE=/run/edge-collector/token \
+    -v /var/lib/edge-collector:/data \
+    -v /etc/edge-collector/token:/run/edge-collector/token:ro \
+    --log-driver journald \
+    ${EDGE_IMAGE}
+ExecStop=/usr/bin/docker stop --time 30 edge-collector
+Restart=always
+RestartSec=10
+
+[Install]
+WantedBy=multi-user.target
