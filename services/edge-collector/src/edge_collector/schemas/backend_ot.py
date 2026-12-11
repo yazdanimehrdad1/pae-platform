@@ -1,6 +1,7 @@
 """backend-ot's /api/edge models, as this box reads and sends them."""
 
 from datetime import datetime
+from typing import Literal
 
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field
 
@@ -77,3 +78,25 @@ class EdgeReadingsResult(_Mirror):
     rejected_batches: int
     fingerprint: str
     latest_timestamp: datetime | None = None
+
+
+EdgeDeviceReadState = Literal["ok", "partial", "failing"]
+
+
+class EdgeDeviceStatus(BaseModel):
+    device_id: int
+    state: EdgeDeviceReadState
+    checked_at: AwareDatetime
+    last_ok_at: AwareDatetime | None = None
+    error: str | None = None
+
+
+class EdgeStatusReport(BaseModel):
+    fingerprint: str
+    queue_depth: int
+    devices: list[EdgeDeviceStatus]
+
+
+class EdgeStatusResult(_Mirror):
+    rejected_device_ids: list[int]
+    fingerprint: str

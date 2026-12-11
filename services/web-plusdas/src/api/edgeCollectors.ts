@@ -1,4 +1,4 @@
-import type { EdgeCollector, EdgeCollectorSettings, EdgeCollectorToken } from './types/edgeCollectors';
+import type { EdgeCollector, EdgeCollectorSettings, EdgeCollectorToken, EdgePollPlan } from './types/edgeCollectors';
 import { ApiError, client } from './client';
 
 // The edge collector (a box on site) paired with an edge-mode site. Set up apart from the site
@@ -13,6 +13,9 @@ export const edgeCollectorsApi = {
       throw error;
     }
   },
+
+  /** The devices and points the site's box reads now (its poll plan). */
+  pollPlan: (siteId: number): Promise<EdgePollPlan> => client.get<EdgePollPlan>(`/edge-collectors/site/${siteId}/poll-plan`),
 
   pair: (siteId: number, settings: EdgeCollectorSettings): Promise<EdgeCollectorToken> =>
     client.post(`/edge-collectors/site/${siteId}`, settings),

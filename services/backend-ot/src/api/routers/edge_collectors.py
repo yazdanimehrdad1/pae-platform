@@ -6,6 +6,7 @@ from fastapi import APIRouter, status
 
 from api.controllers.edge import (
     get_edge_collector,
+    get_edge_collector_poll_plan,
     list_edge_collectors,
     pair_edge_collector,
     replace_edge_collector_token,
@@ -13,7 +14,12 @@ from api.controllers.edge import (
     update_edge_collector,
 )
 from api.error_handling import AppErrorRoute
-from schemas.edge import EdgeCollectorResponse, EdgeCollectorSettings, EdgeCollectorTokenResponse
+from schemas.edge import (
+    EdgeCollectorResponse,
+    EdgeCollectorSettings,
+    EdgeCollectorTokenResponse,
+    EdgePollPlan,
+)
 
 router = APIRouter(prefix="/edge-collectors", route_class=AppErrorRoute)
 
@@ -34,6 +40,18 @@ async def list_edge_collectors_endpoint() -> list[EdgeCollectorResponse]:
 )
 async def get_edge_collector_endpoint(site_id: int) -> EdgeCollectorResponse:
     return await get_edge_collector(site_id)
+
+
+@router.get(
+    "/site/{site_id}/poll-plan",
+    response_model=EdgePollPlan,
+    responses=_NOT_FOUND,
+    summary="The points a site's edge collector reads",
+)
+async def get_edge_collector_poll_plan_endpoint(site_id: int) -> EdgePollPlan:
+    """The poll plan the box is meant to hold now: its devices and NATIVE points. While the box reports
+    the current fingerprint, this is exactly what it reads."""
+    return await get_edge_collector_poll_plan(site_id)
 
 
 @router.post(

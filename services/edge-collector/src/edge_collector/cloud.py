@@ -8,6 +8,8 @@ from edge_collector.schemas.backend_ot import (
     EdgePollPlan,
     EdgeReadingsResult,
     EdgeReadingsUpload,
+    EdgeStatusReport,
+    EdgeStatusResult,
 )
 
 
@@ -55,3 +57,10 @@ class CloudClient:
         )
         self._check(response)
         return EdgeReadingsResult.model_validate_json(response.content)
+
+    async def report_status(self, report: EdgeStatusReport) -> EdgeStatusResult:
+        response = await self._client.post(
+            "/status", content=report.model_dump_json(), headers={"Content-Type": "application/json"}
+        )
+        self._check(response)
+        return EdgeStatusResult.model_validate_json(response.content)

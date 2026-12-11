@@ -4,7 +4,8 @@ The box's loops against a fake cloud (httpx.MockTransport) and a fake reader.
 Invariants guarded: no plan, no collecting; a plan is fetched only when its fingerprint changed (or
 forced); a batch is removed from the queue only after backend-ot answered; a WAN failure or a refusal
 (401/409) keeps everything queued; the box sends its version and token; an upload answer with a new
-fingerprint makes the next check fetch the plan.
+fingerprint makes the next check fetch the plan; the status report names each device of the plan as
+it was last read, the queue depth and the held fingerprint, also when nothing could be read.
 """
 
 import asyncio
@@ -20,6 +21,7 @@ from edge_collector.cloud import CloudClient, CloudRefusedError
 from edge_collector.config import Settings
 from edge_collector.queue import BatchQueue
 from edge_collector.runner import Collector
+from edge_collector.schemas.backend_ot import EdgeStatusReport
 
 
 class FakeCloud:
@@ -27,6 +29,7 @@ class FakeCloud:
         self.fingerprint = fingerprint
         self.requests: list[httpx.Request] = []
         self.fail_with: int | Exception | None = None
+        self.status_reports: list[dict[str, object]] = []
 
     def handle(self, request: httpx.Request) -> httpx.Response:
         self.requests.append(request)
@@ -39,6 +42,9 @@ class FakeCloud:
         if request.url.path == "/api/edge/poll-plan/fingerprint":
             return httpx.Response(200, json={"fingerprint": self.fingerprint})
         body = json.loads(request.content)
+        if request.url.path == "/api/edge/status":
+            self.status_reports.append(body)
+            return httpx.Response(200, json={"rejected_device_ids": [], "fingerprint": self.fingerprint})
         stored = sum(len(batch["readings"]) for batch in body["batches"])
         return httpx.Response(
             200, json={"stored": stored, "rejected_point_ids": [], "rejected_batches": 0, "fingerprint": self.fingerprint}
@@ -136,3 +142,38 @@ class TestCollectAndUpload:
     def test_empty_queue_sends_nothing(self, collector: Collector, cloud: FakeCloud) -> None:
         assert asyncio.run(collector.upload_once()) == 0
         assert cloud.requests == []
+
+
+class TestStatusReport:
+    def test_no_plan_reports_nothing(self, collector: Collector, cloud: FakeCloud) -> None:
+        assert asyncio.run(collector.report_status_once()) is False
+        assert cloud.requests == []
+
+    def test_reports_each_device_as_last_read(self, collector: Collector, cloud: FakeCloud) -> None:
+        asyncio.run(collector.refresh_plan())
+        asyncio.run(collector.collect_once())
+        assert asyncio.run(collector.report_status_once()) is True
+        report = EdgeStatusReport.model_validate(cloud.status_reports[-1])
+        assert (report.fingerprint, report.queue_depth) == ("2@t1", 1)
+        assert [(status.device_id, status.state, status.error) for status in report.devices] == [(1, "ok", None)]
+        assert report.devices[0].last_ok_at == report.devices[0].checked_at
+
+    def test_a_device_that_stops_answering_is_failing_and_keeps_its_last_ok(
+        self, collector: Collector, cloud: FakeCloud
+    ) -> None:
+        asyncio.run(collector.refresh_plan())
+        asyncio.run(collector.collect_once())
+        assert isinstance(collector.reader, FakeReader)
+        collector.reader.failing = {0}
+        asyncio.run(collector.collect_once())
+        asyncio.run(collector.report_status_once())
+        status = EdgeStatusReport.model_validate(cloud.status_reports[-1]).devices[0]
+        assert (status.state, status.error) == ("failing", "holding 0+10: device not answering")
+        assert status.last_ok_at is not None and status.last_ok_at < status.checked_at
+        assert collector.queue.depth() == 1  # nothing new queued, yet the report says why
+
+    def test_new_fingerprint_in_the_answer_forces_a_plan_fetch(self, collector: Collector, cloud: FakeCloud) -> None:
+        asyncio.run(collector.refresh_plan())
+        cloud.fingerprint = "3@t2"
+        asyncio.run(collector.report_status_once())
+        assert collector.plan_fetched_at == 0.0

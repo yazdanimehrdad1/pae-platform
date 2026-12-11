@@ -1,9 +1,11 @@
-"""The box's three loops, independent of each other so a WAN outage never stops collection:
+"""The box's four loops, independent of each other so a WAN outage never stops collection:
 
 - collect: every EDGE_POLL_INTERVAL_SECONDS, read every device in the cached plan, queue the batches;
 - plan:    every EDGE_PLAN_CHECK_SECONDS (and on every reconnect), compare the fingerprint, and fetch
            the plan when it differs or when it is older than EDGE_PLAN_REFRESH_SECONDS;
-- upload:  send the oldest queued batches until the queue is empty, backing off while the cloud is out.
+- upload:  send the oldest queued batches until the queue is empty, backing off while the cloud is out;
+- status:  every EDGE_STATUS_SECONDS, report how each device was last read (also when none can be read,
+           when there is nothing to upload). A report that fails is skipped: the next one replaces it.
 
 A heartbeat file is touched after each collect round; the container's health check reads it.
 """
@@ -18,11 +20,12 @@ import httpx
 
 from edge_collector.cloud import CloudClient, CloudRefusedError
 from edge_collector.config import Settings
+from edge_collector.device_health import DeviceHealth
 from edge_collector.modbus_reader import RegisterReader
 from edge_collector.plan_cache import load_plan, save_plan
 from edge_collector.poll import poll_device
 from edge_collector.queue import BatchQueue
-from edge_collector.schemas.backend_ot import EdgePollPlan, EdgeReadingsUpload
+from edge_collector.schemas.backend_ot import EdgePollPlan, EdgeReadingsUpload, EdgeStatusReport
 
 logger = logging.getLogger(__name__)
 
@@ -45,6 +48,7 @@ class Collector:
     plan: EdgePollPlan | None = None
     plan_fetched_at: float = 0.0
     cloud_reachable: bool = False
+    health: DeviceHealth = field(default_factory=DeviceHealth)
     stopping: asyncio.Event = field(default_factory=asyncio.Event)
 
     @property
@@ -88,11 +92,13 @@ class Collector:
         plan = self.plan
         if plan is None:
             return 0
-        batches = await asyncio.gather(*(poll_device(self.reader, device) for device in plan.devices))
+        polls = await asyncio.gather(*(poll_device(self.reader, device) for device in plan.devices))
         queued = 0
-        for batch in batches:
-            if batch is not None:
-                self.queue.put(plan.fingerprint, batch)
+        for poll in polls:
+            if poll.read is not None:
+                self.health.record(poll.device_id, poll.checked_at, poll.read)
+            if poll.batch is not None:
+                self.queue.put(plan.fingerprint, poll.batch)
                 queued += 1
         return queued
 
@@ -145,6 +151,31 @@ class Collector:
             await self._sleep(backoff)
             backoff = min(backoff * 2, MAX_BACKOFF_SECONDS)
 
+    # --- status ---
+
+    async def report_status_once(self) -> bool:
+        """Report how each device of the plan was last read; False when there is no plan yet."""
+        plan = self.plan
+        if plan is None:
+            return False
+        report = EdgeStatusReport(
+            fingerprint=plan.fingerprint, queue_depth=self.queue.depth(), devices=self.health.report(plan)
+        )
+        result = await self.cloud.report_status(report)
+        if result.fingerprint != plan.fingerprint:
+            self.plan_fetched_at = 0.0  # the next plan check fetches the new plan
+        return True
+
+    async def status_loop(self) -> None:
+        while not self.stopping.is_set():
+            await self._sleep(self.settings.status_seconds)
+            try:
+                await self.report_status_once()
+            except CloudRefusedError as error:
+                logger.error("cloud refused the status report (%s)", error)
+            except (httpx.HTTPError, httpx.InvalidURL) as error:
+                logger.warning("status report failed (%s); the next one replaces it", error)
+
     # --- lifecycle ---
 
     async def _sleep(self, seconds: float) -> None:
@@ -159,4 +190,4 @@ class Collector:
             logger.info("no cached poll plan: waiting for the cloud before collecting")
         else:
             logger.info("cached poll plan %s loaded", self.plan.fingerprint)
-        await asyncio.gather(self.plan_loop(), self.collect_loop(), self.upload_loop())
+        await asyncio.gather(self.plan_loop(), self.collect_loop(), self.upload_loop(), self.status_loop())

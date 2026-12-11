@@ -28,7 +28,7 @@ from db.connection import close_all_db_connections
 SERVICE_TABLES = (
     "site_dashboards", "report_runs", "report_schedules", "report_templates",
     "alarm_evaluation_state", "alarm_events", "alarm_definitions", "profile_point_state",
-    "device_points_readings", "device_points", "pv_array_configs", "devices", "site_slds", "cloud_poll_links", "edge_collectors",
+    "device_points_readings", "device_points", "pv_array_configs", "devices", "site_slds", "cloud_poll_links", "edge_device_status", "edge_collectors",
     "sites",
 )
 

@@ -33,6 +33,15 @@ def require(status: int, payload: object, expected: tuple[int, ...], what: str) 
     return payload
 
 
+def site_id_by_name(api: str, name: str) -> int:
+    sites = require(*call(api, "GET", "/sites"), (200,), "listing the sites")
+    assert isinstance(sites, list)
+    matches = [site["site_id"] for site in sites if isinstance(site, dict) and site.get("name") == name]
+    if not matches:
+        sys.exit(f"dev_pair: no site named {name!r} (seed it first: make seed-edge-site)")
+    return int(matches[0])
+
+
 def pair(api: str, site: int, aggregator: str) -> None:
     host, _, port = aggregator.partition(":")
     settings = {"name": BOX_NAME, "aggregator_host": host or None, "aggregator_port": int(port or 502)}
@@ -56,13 +65,16 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("action", choices=["pair", "unpair"])
     parser.add_argument("--api", required=True, help="backend-ot, e.g. http://localhost:8000")
-    parser.add_argument("--site", type=int, required=True)
+    which = parser.add_mutually_exclusive_group(required=True)
+    which.add_argument("--site", type=int, help="the site id")
+    which.add_argument("--site-name", help="the site name, e.g. 'Site With Edge Box'")
     parser.add_argument("--aggregator", default="mock-modbus:502", help="host:port on the site network")
     args = parser.parse_args()
+    site = args.site if args.site is not None else site_id_by_name(args.api, args.site_name)
     if args.action == "pair":
-        pair(args.api, args.site, args.aggregator)
+        pair(args.api, site, args.aggregator)
     else:
-        unpair(args.api, args.site)
+        unpair(args.api, site)
 
 
 if __name__ == "__main__":

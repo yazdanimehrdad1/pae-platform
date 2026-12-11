@@ -249,3 +249,30 @@ def mock_modbus_seed_data() -> SeedData:
         user_alarms=user_alarms,
         site_slds=site_slds,
     )
+
+
+# ---------------------------------------------------------------------------
+# The edge-mode dev site: the same mock-modbus devices, read by the dev stack's edge-collector
+# instead of the cloud poller. Its own seed (the seeder matches devices by name within one run).
+# ---------------------------------------------------------------------------
+
+EDGE_SITE = SiteCreateRequest(
+    client_id="alpha-corp",
+    name="Site With Edge Box",
+    location=Location(street="100 Solar Way", city="San Diego", state="CA", zip_code=92101),
+    operator="PAE",
+    capacity="5MW",
+    description=(
+        "Edge dev site: the mock-modbus devices, read by the dev stack's edge-collector "
+        "(make seed-edge-site pairs it); same registers as Alpha Solar Farm, which the cloud polls"
+    ),
+    coordinates=Coordinates(lat=32.7157, lng=-117.1611),
+    timezone="America/Los_Angeles",
+    acquisition_mode="edge",
+)
+
+
+def mock_modbus_edge_seed_data() -> SeedData:
+    """The edge-mode site on the mock-modbus devices (no profile, SLD or alarms: Alpha has those)."""
+    devices, points = build_seed(load_contract(default_contract_path()), site_name=EDGE_SITE.name)
+    return SeedData(sites=[EDGE_SITE], devices=devices, device_points=points)

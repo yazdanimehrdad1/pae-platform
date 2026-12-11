@@ -5,6 +5,8 @@ from typing import Self
 
 from pydantic import BaseModel, Field, model_validator
 
+from schemas.edge.device_status import EdgeDeviceHealth
+
 
 class EdgeCollectorSettings(BaseModel):
     """Pair a box with a site, or change the pairing's settings."""
@@ -41,6 +43,9 @@ class EdgeCollectorResponse(BaseModel):
     current_fingerprint: str = Field(..., description="The site's plan fingerprint now")
     queue_depth: int | None = Field(None, description="Batches waiting in its queue, as last reported")
     last_reading_at: datetime | None = Field(None, description="Source time of the newest reading it delivered")
+    devices: list[EdgeDeviceHealth] = Field(
+        default_factory=list, description="How the box last read each device of its plan, by device name"
+    )
     created_at: datetime
     updated_at: datetime
 

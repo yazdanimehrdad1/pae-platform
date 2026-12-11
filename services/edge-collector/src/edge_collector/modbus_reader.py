@@ -2,11 +2,13 @@
 
 Each range is read in chunks of at most 125 registers. A range that fails is left out of the map, so
 its points decode as unreadable, and the other ranges still count. In one_based mode the request
-address is one lower, and the map is keyed by the configured addresses again.
+address is one lower, and the map is keyed by the configured addresses again. How many ranges
+failed, and the latest error, are kept for the box's status report.
 """
 
 import asyncio
 import logging
+from dataclasses import dataclass, field
 from typing import Literal, Protocol
 
 from pymodbus.client import ModbusTcpClient
@@ -24,6 +26,16 @@ class RegisterReader(Protocol):
     """Reads one block; raises on any failure. The real one is ModbusTcpReader; tests pass a fake."""
 
     async def read(self, device: EdgePollDevice, kind: RegisterKind, address: int, count: int) -> list[int | bool]: ...
+
+
+@dataclass
+class DeviceRead:
+    """One read of a device: its registers by configured address, and how its scan ranges went."""
+
+    registers: RegisterMap = field(default_factory=dict)
+    ranges: int = 0
+    failed_ranges: int = 0
+    error: str | None = None
 
 
 class ModbusReadError(Exception):
@@ -73,10 +85,10 @@ async def _read_range(
     return values
 
 
-async def read_device_registers(reader: RegisterReader, device: EdgePollDevice) -> RegisterMap:
+async def read_device_registers(reader: RegisterReader, device: EdgePollDevice) -> DeviceRead:
     """All the device's scan ranges as one map keyed by configured address; failed ranges are left out."""
     address_offset = -1 if device.modbus_address_mode == "one_based" else 0
-    merged: RegisterMap = {}
+    result = DeviceRead()
     kinds: list[tuple[RegisterKind, list]] = [
         ("holding", device.scan_ranges.holding),
         ("input", device.scan_ranges.input),
@@ -84,6 +96,7 @@ async def read_device_registers(reader: RegisterReader, device: EdgePollDevice) 
     ]
     for kind, ranges in kinds:
         for register_range in ranges:
+            result.ranges += 1
             try:
                 raw = await _read_range(
                     reader, device, kind, register_range.start_index + address_offset, register_range.count
@@ -93,6 +106,8 @@ async def read_device_registers(reader: RegisterReader, device: EdgePollDevice) 
                     "device=%s %s@%s count=%s failed: %s",
                     device.name, kind, register_range.start_index, register_range.count, error,
                 )
+                result.failed_ranges += 1
+                result.error = f"{kind} {register_range.start_index}+{register_range.count}: {error}"
                 continue
-            merged.update({address - address_offset: value for address, value in raw.items()})
-    return merged
+            result.registers.update({address - address_offset: value for address, value in raw.items()})
+    return result

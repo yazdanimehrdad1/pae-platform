@@ -359,7 +359,9 @@ Each site picks how its data arrives at onboarding (hybrid acquisition). Everyth
    - Cloud: `GET /api/healthz/site/{site_id}` reaches every device (it uses the cloud link), and
      new readings appear in the Historian within a poll interval.
    - Edge: the Edge collector dialog shows **Online**, a recent last contact, the point list
-     **Current** and a recent newest reading. Readings appear in the Historian. (The
+     **Current** and a recent newest reading, and under "Devices on the box" every device
+     **Reading** (otherwise the box's error for it, e.g. it cannot connect: check the aggregator
+     address and the OT network port). Readings appear in the Historian. (The
      `/api/healthz/site/...` probes answer 409 for an edge site: the cloud doesn't reach its devices.)
    - Both: after the first day, check the site's dashboards and alarms like any other site.
 

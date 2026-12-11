@@ -679,6 +679,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/edge-collectors/site/{site_id}/poll-plan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The points a site's edge collector reads
+         * @description The poll plan the box is meant to hold now: its devices and NATIVE points. While the box reports
+         *     the current fingerprint, this is exactly what it reads.
+         */
+        get: operations["get_edge_collector_poll_plan_endpoint_api_edge_collectors_site__site_id__poll_plan_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/edge-collectors/site/{site_id}/token": {
         parameters: {
             query?: never;
@@ -755,6 +776,27 @@ export interface paths {
          *     the same batches again changes nothing, so the box retries until it gets this answer.
          */
         post: operations["upload_readings_endpoint_api_edge_readings_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/edge/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Report how the box reads each device
+         * @description Sent every minute, also while no device can be read (then there is nothing to upload). Each
+         *     report replaces the last; devices the current plan no longer lists are dropped.
+         */
+        post: operations["report_status_endpoint_api_edge_status_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3257,6 +3299,11 @@ export interface components {
              */
             current_fingerprint: string;
             /**
+             * Devices
+             * @description How the box last read each device of its plan, by device name
+             */
+            devices?: components["schemas"]["EdgeDeviceHealth"][];
+            /**
              * Last Fingerprint
              * @description The plan fingerprint it last reported working with
              */
@@ -3345,6 +3392,66 @@ export interface components {
              * @description When the box read the device (its clock, with offset)
              */
             timestamp: string;
+        };
+        /**
+         * EdgeDeviceHealth
+         * @description A device's read health as its site's box last reported it.
+         */
+        EdgeDeviceHealth: {
+            /**
+             * Checked At
+             * Format: date-time
+             */
+            checked_at: string;
+            /** Device Id */
+            device_id: number;
+            /** Device Name */
+            device_name: string;
+            /** Error */
+            error: string | null;
+            /** Last Ok At */
+            last_ok_at: string | null;
+            /**
+             * Reported At
+             * Format: date-time
+             * @description When backend-ot received the report
+             */
+            reported_at: string;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "ok" | "partial" | "failing";
+        };
+        /**
+         * EdgeDeviceStatus
+         * @description How the box last read one device of its plan.
+         */
+        EdgeDeviceStatus: {
+            /**
+             * Checked At
+             * Format: date-time
+             * @description When the box last tried to read it (its clock)
+             */
+            checked_at: string;
+            /** Device Id */
+            device_id: number;
+            /**
+             * Error
+             * @description The latest read error, when the state isn't ok
+             */
+            error?: string | null;
+            /**
+             * Last Ok At
+             * @description When the box last read it completely; null = not since the box started
+             */
+            last_ok_at?: string | null;
+            /**
+             * State
+             * @description ok = every scan range read; partial = some failed; failing = none read
+             * @enum {string}
+             */
+            state: "ok" | "partial" | "failing";
         };
         /**
          * EdgeFingerprintResponse
@@ -3517,6 +3624,40 @@ export interface components {
              * @description Batches still waiting in the box's queue after this upload
              */
             queue_depth?: number | null;
+        };
+        /**
+         * EdgeStatusReport
+         * @description The box's periodic report: sent even when nothing can be read, which uploads can't show.
+         */
+        EdgeStatusReport: {
+            /** Devices */
+            devices: components["schemas"]["EdgeDeviceStatus"][];
+            /**
+             * Fingerprint
+             * @description The plan fingerprint the box holds
+             */
+            fingerprint: string;
+            /**
+             * Queue Depth
+             * @description Batches waiting in the box's queue
+             */
+            queue_depth: number;
+        };
+        /**
+         * EdgeStatusResult
+         * @description What was kept; devices no longer in the plan are dropped.
+         */
+        EdgeStatusResult: {
+            /**
+             * Fingerprint
+             * @description The current fingerprint: when it differs from the box's, fetch the plan
+             */
+            fingerprint: string;
+            /**
+             * Rejected Device Ids
+             * @description Devices not in the current plan; their status was dropped
+             */
+            rejected_device_ids: number[];
         };
         /** EnergySeriesResult */
         EnergySeriesResult: {
@@ -8413,6 +8554,44 @@ export interface operations {
             };
         };
     };
+    get_edge_collector_poll_plan_endpoint_api_edge_collectors_site__site_id__poll_plan_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                site_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EdgePollPlan"];
+                };
+            };
+            /** @description No such site, or the site has no edge collector */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     replace_edge_collector_token_endpoint_api_edge_collectors_site__site_id__token_post: {
         parameters: {
             query?: never;
@@ -8568,6 +8747,56 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["EdgeReadingsResult"];
+                };
+            };
+            /** @description Missing or unknown token (unpaired, or the token was replaced) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The box's site is not in edge mode */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    report_status_endpoint_api_edge_status_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description The edge collector's version */
+                "X-Edge-Collector-Version"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EdgeStatusReport"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EdgeStatusResult"];
                 };
             };
             /** @description Missing or unknown token (unpaired, or the token was replaced) */

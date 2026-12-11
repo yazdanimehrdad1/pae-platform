@@ -30,6 +30,10 @@ class Settings(BaseSettings):
         default=3600.0, gt=0, alias="EDGE_PLAN_REFRESH_SECONDS",
         description="Fetch the whole plan this often even if the fingerprint didn't change (a safety net)",
     )
+    status_seconds: float = Field(
+        default=60.0, gt=0, alias="EDGE_STATUS_SECONDS",
+        description="How often the box reports how it reads each device",
+    )
     upload_batches: int = Field(default=200, ge=1, le=500, alias="EDGE_UPLOAD_BATCHES")
     max_queue_batches: int = Field(
         default=1_000_000, ge=1000, alias="EDGE_MAX_QUEUE_BATCHES",

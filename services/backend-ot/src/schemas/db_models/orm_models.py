@@ -726,6 +726,24 @@ class EdgeCollectorRecord(Base):
         return f"<EdgeCollectorRecord(site_id={self.site_id}, name={self.name})>"
 
 
+class EdgeDeviceStatusRecord(Base):
+    """How the site's edge collector last read one device (replaced whole by each status report)."""
+
+    __tablename__ = "edge_device_status"
+
+    device_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("devices.device_id", ondelete="CASCADE"), primary_key=True
+    )
+    site_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("edge_collectors.site_id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    state: Mapped[str] = mapped_column(String(16), nullable=False)
+    checked_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    last_ok_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    error: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    reported_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+
+
 class PvArrayConfigRecord(Base):
     """The PV array behind a PV or INVERTER device: orientation, ratings and losses."""
 

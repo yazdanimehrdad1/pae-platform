@@ -30,6 +30,12 @@ describe('edgeCollectorsApi', () => {
     await expect(edgeCollectorsApi.get(7)).rejects.toThrow();
   });
 
+  it('pollPlan reads the plan the site box reads', async () => {
+    const fetchMock = stubFetch(200, { site_id: 7, fingerprint: '2@x', devices: [] });
+    expect((await edgeCollectorsApi.pollPlan(7)).fingerprint).toBe('2@x');
+    expect(fetchMock.mock.calls[0][0]).toBe('/api/edge-collectors/site/7/poll-plan');
+  });
+
   it('pair POSTs the settings', async () => {
     const fetchMock = stubFetch(201, { token: 't' });
     await edgeCollectorsApi.pair(7, SETTINGS);

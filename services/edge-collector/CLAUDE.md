@@ -14,11 +14,16 @@ involve it. Box provisioning lives in `deploy/edge/`, not here.
 - `cloud.py`: backend-ot's `/api/edge/*` with `Authorization: Bearer <token>` and
   `X-Edge-Collector-Version`. 401 (unknown or replaced token) and 409 (site not in edge mode) are
   `CloudRefusedError`: it keeps collecting and waits for someone to fix the pairing.
-- `runner.py`: three independent loops, so a WAN outage never stops collection:
+- `runner.py`: four independent loops, so a WAN outage never stops collection:
   - collect: every 10 s, read each device in the cached plan and queue the batches;
   - plan: every 2 min, compare fingerprints; on a change (or hourly anyway), fetch the plan;
   - upload: send the oldest queued batches (one fingerprint per upload, up to 200), backing off
-    to 5 min while the cloud is out.
+    to 5 min while the cloud is out;
+  - status: every minute, `POST /api/edge/status` with each device's read state (`ok`, `partial`
+    = some scan ranges failed, `failing` = none read), its last complete read and latest error,
+    the queue depth and the held fingerprint. It is sent even when nothing can be read (then there
+    is nothing to upload), never queued (the next one replaces it), and kept in memory only
+    (`device_health.py`).
 - `plan_cache.py`: the plan on disk (atomic write). The box needs the cloud once (pairing and the
   first plan), then collects from the cache through outages and restarts. Without a plan it doesn't collect.
 - `queue.py`: SQLite (stdlib, WAL) in `EDGE_DATA_DIR`. A batch leaves the queue only after
@@ -42,7 +47,9 @@ uv only. The dependencies are pymodbus, httpx, pydantic and pydantic-settings; a
   origin, `http://localhost:5173`).
 - In the dev stack (root `make up`), it runs as the box: it reads mock-modbus and pushes through
   web-plusdas (`deploy/compose/edge-collector.dev.override.yaml`). It idles until paired:
-  - `make -C services/edge-collector dev-pair SITE=1002` sets the site to edge, pairs it (aggregator
+  - Root `make seed-edge-site` seeds "Site With Edge Box" (edge mode, the same mock-modbus devices
+    as Alpha Solar Farm, which the cloud polls) and pairs the box with it.
+  - `make -C services/edge-collector dev-pair SITE=1002` (or `SITE_NAME="..."`) sets the site to edge, pairs it (aggregator
     `mock-modbus:502`), and pipes the token straight into the container's `/data/token`, never to
     the terminal.
   - `dev-unpair SITE=1002` reverses it: no token, no plan, and the site goes back to cloud.

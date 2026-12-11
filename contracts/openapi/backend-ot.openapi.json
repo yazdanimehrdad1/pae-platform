@@ -3226,6 +3226,14 @@
             "title": "Current Fingerprint",
             "type": "string"
           },
+          "devices": {
+            "description": "How the box last read each device of its plan, by device name",
+            "items": {
+              "$ref": "#/components/schemas/EdgeDeviceHealth"
+            },
+            "title": "Devices",
+            "type": "array"
+          },
           "last_fingerprint": {
             "anyOf": [
               {
@@ -3406,6 +3414,132 @@
           "readings"
         ],
         "title": "EdgeDeviceBatch",
+        "type": "object"
+      },
+      "EdgeDeviceHealth": {
+        "description": "A device's read health as its site's box last reported it.",
+        "properties": {
+          "checked_at": {
+            "format": "date-time",
+            "title": "Checked At",
+            "type": "string"
+          },
+          "device_id": {
+            "title": "Device Id",
+            "type": "integer"
+          },
+          "device_name": {
+            "title": "Device Name",
+            "type": "string"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "last_ok_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Ok At"
+          },
+          "reported_at": {
+            "description": "When backend-ot received the report",
+            "format": "date-time",
+            "title": "Reported At",
+            "type": "string"
+          },
+          "state": {
+            "enum": [
+              "ok",
+              "partial",
+              "failing"
+            ],
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "device_id",
+          "device_name",
+          "state",
+          "checked_at",
+          "last_ok_at",
+          "error",
+          "reported_at"
+        ],
+        "title": "EdgeDeviceHealth",
+        "type": "object"
+      },
+      "EdgeDeviceStatus": {
+        "description": "How the box last read one device of its plan.",
+        "properties": {
+          "checked_at": {
+            "description": "When the box last tried to read it (its clock)",
+            "format": "date-time",
+            "title": "Checked At",
+            "type": "string"
+          },
+          "device_id": {
+            "minimum": 1.0,
+            "title": "Device Id",
+            "type": "integer"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The latest read error, when the state isn't ok",
+            "title": "Error"
+          },
+          "last_ok_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When the box last read it completely; null = not since the box started",
+            "title": "Last Ok At"
+          },
+          "state": {
+            "description": "ok = every scan range read; partial = some failed; failing = none read",
+            "enum": [
+              "ok",
+              "partial",
+              "failing"
+            ],
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "device_id",
+          "state",
+          "checked_at"
+        ],
+        "title": "EdgeDeviceStatus",
         "type": "object"
       },
       "EdgeFingerprintResponse": {
@@ -3704,6 +3838,63 @@
           "batches"
         ],
         "title": "EdgeReadingsUpload",
+        "type": "object"
+      },
+      "EdgeStatusReport": {
+        "description": "The box's periodic report: sent even when nothing can be read, which uploads can't show.",
+        "properties": {
+          "devices": {
+            "items": {
+              "$ref": "#/components/schemas/EdgeDeviceStatus"
+            },
+            "maxItems": 1000,
+            "title": "Devices",
+            "type": "array"
+          },
+          "fingerprint": {
+            "description": "The plan fingerprint the box holds",
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Fingerprint",
+            "type": "string"
+          },
+          "queue_depth": {
+            "description": "Batches waiting in the box's queue",
+            "minimum": 0.0,
+            "title": "Queue Depth",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "fingerprint",
+          "queue_depth",
+          "devices"
+        ],
+        "title": "EdgeStatusReport",
+        "type": "object"
+      },
+      "EdgeStatusResult": {
+        "description": "What was kept; devices no longer in the plan are dropped.",
+        "properties": {
+          "fingerprint": {
+            "description": "The current fingerprint: when it differs from the box's, fetch the plan",
+            "title": "Fingerprint",
+            "type": "string"
+          },
+          "rejected_device_ids": {
+            "description": "Devices not in the current plan; their status was dropped",
+            "items": {
+              "type": "integer"
+            },
+            "title": "Rejected Device Ids",
+            "type": "array"
+          }
+        },
+        "required": [
+          "rejected_device_ids",
+          "fingerprint"
+        ],
+        "title": "EdgeStatusResult",
         "type": "object"
       },
       "EnergySeriesResult": {
@@ -14008,6 +14199,52 @@
         ]
       }
     },
+    "/api/edge-collectors/site/{site_id}/poll-plan": {
+      "get": {
+        "description": "The poll plan the box is meant to hold now: its devices and NATIVE points. While the box reports\nthe current fingerprint, this is exactly what it reads.",
+        "operationId": "get_edge_collector_poll_plan_endpoint_api_edge_collectors_site__site_id__poll_plan_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "site_id",
+            "required": true,
+            "schema": {
+              "title": "Site Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EdgePollPlan"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "No such site, or the site has no edge collector"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "The points a site's edge collector reads",
+        "tags": [
+          "edge-collectors"
+        ]
+      }
+    },
     "/api/edge-collectors/site/{site_id}/token": {
       "post": {
         "description": "The old token stops working at once; the new one is shown only this once.",
@@ -14270,6 +14507,80 @@
           }
         ],
         "summary": "Upload readings taken on site",
+        "tags": [
+          "edge"
+        ]
+      }
+    },
+    "/api/edge/status": {
+      "post": {
+        "description": "Sent every minute, also while no device can be read (then there is nothing to upload). Each\nreport replaces the last; devices the current plan no longer lists are dropped.",
+        "operationId": "report_status_endpoint_api_edge_status_post",
+        "parameters": [
+          {
+            "description": "The edge collector's version",
+            "in": "header",
+            "name": "X-Edge-Collector-Version",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 64,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The edge collector's version",
+              "title": "X-Edge-Collector-Version"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EdgeStatusReport"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EdgeStatusResult"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "Missing or unknown token (unpaired, or the token was replaced)"
+          },
+          "409": {
+            "description": "The box's site is not in edge mode"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Report how the box reads each device",
         "tags": [
           "edge"
         ]

@@ -55,6 +55,9 @@ isn't a platform project; otherwise override the port.
 3. Seed backend-ot (idempotent; each seed is its own site, they coexist):
    - `make seed-mock-modbus`: the mock-modbus dev site (Alpha Solar Farm). Its devices and points
      are built from mock-modbus's published contract (`contracts/modbus/mock-modbus.devices.json`).
+   - `make seed-edge-site`: "Site With Edge Box", the same mock-modbus devices in edge mode, read by
+     the dev stack's edge-collector (it pairs the box). Its readings should match Alpha's; the Edge
+     collector dialog on Manage Sites shows the box and each device's read state.
    - `make seed-2bess-1pv`: powerflow's 2bess_1pv site as a real site ("Powerflow 2BESS 1PV"): the
      site, 9 devices (plant controller, 2 BESS, PV, load, POI and 3 feeder meters), their demo
      registers (at most 15 per device, the `demo` column of powerflow's point standard) and the SLD, built from `contracts/powerflow/sites.json` and

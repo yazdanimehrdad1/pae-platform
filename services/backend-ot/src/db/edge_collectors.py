@@ -11,8 +11,13 @@ from sqlalchemy import delete, func, select, update
 
 from db.connection import get_async_session_factory
 from logger import get_logger
-from schemas.db_models.orm_models import Device, DevicePoint, EdgeCollectorRecord
-from schemas.edge import EdgeCollectorSettings
+from schemas.db_models.orm_models import (
+    Device,
+    DevicePoint,
+    EdgeCollectorRecord,
+    EdgeDeviceStatusRecord,
+)
+from schemas.edge import EdgeCollectorSettings, EdgeDeviceHealth, EdgeDeviceStatus
 from schemas.edge.internal import EdgeCollector, FingerprintInputs, NewToken
 
 logger = get_logger(__name__)
@@ -134,6 +139,42 @@ async def record_contact(
     async with session_factory() as session:
         await session.execute(update(EdgeCollectorRecord).where(EdgeCollectorRecord.site_id == site_id).values(values))
         await session.commit()
+
+
+async def replace_device_status(site_id: int, statuses: list[EdgeDeviceStatus], reported_at: datetime) -> None:
+    """Replace the site's device status with the box's latest report (one transaction)."""
+    session_factory = get_async_session_factory()
+    async with session_factory() as session:
+        await session.execute(delete(EdgeDeviceStatusRecord).where(EdgeDeviceStatusRecord.site_id == site_id))
+        session.add_all(
+            EdgeDeviceStatusRecord(site_id=site_id, reported_at=reported_at, **status.model_dump())
+            for status in statuses
+        )
+        await session.commit()
+
+
+async def list_device_health(site_id: int) -> list[EdgeDeviceHealth]:
+    """The site's device status as last reported, with device names, by name."""
+    session_factory = get_async_session_factory()
+    async with session_factory() as session:
+        rows = await session.execute(
+            select(EdgeDeviceStatusRecord, Device.name)
+            .join(Device, Device.device_id == EdgeDeviceStatusRecord.device_id)
+            .where(EdgeDeviceStatusRecord.site_id == site_id)
+            .order_by(Device.name)
+        )
+        return [
+            EdgeDeviceHealth(
+                device_id=record.device_id,
+                device_name=device_name,
+                state=record.state,
+                checked_at=record.checked_at,
+                last_ok_at=record.last_ok_at,
+                error=record.error,
+                reported_at=record.reported_at,
+            )
+            for record, device_name in rows.tuples()
+        ]
 
 
 async def get_fingerprint_inputs(site_id: int) -> FingerprintInputs:

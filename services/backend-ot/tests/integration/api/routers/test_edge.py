@@ -25,11 +25,14 @@ from schemas.edge import (
     EdgeCollectorSettings,
     EdgeCollectorTokenResponse,
     EdgeDeviceBatch,
+    EdgeDeviceStatus,
     EdgeFingerprintResponse,
     EdgePointValue,
     EdgePollPlan,
     EdgeReadingsResult,
     EdgeReadingsUpload,
+    EdgeStatusReport,
+    EdgeStatusResult,
 )
 
 BOX = EdgeCollectorSettings(name="box-001", aggregator_host="192.168.1.10", aggregator_port=1502)
@@ -303,3 +306,115 @@ class TestReadingsUpload:
             "/api/edge/readings", headers=auth(paired.token), json={"fingerprint": "x", "batches": []}
         )
         assert response.status_code == 422
+
+
+def status_report(*statuses: EdgeDeviceStatus, queue_depth: int = 2) -> dict[str, object]:
+    return EdgeStatusReport(fingerprint="box-plan", queue_depth=queue_depth, devices=list(statuses)).model_dump(
+        mode="json"
+    )
+
+
+def device_status(device_id: int, state: str, error: str | None = None) -> EdgeDeviceStatus:
+    return EdgeDeviceStatus.model_validate(
+        {"device_id": device_id, "state": state, "checked_at": READ_AT, "last_ok_at": None, "error": error}
+    )
+
+
+class TestStatusReport:
+    async def test_the_collector_shows_each_device_as_reported(self, client):
+        site, device, _ = await edge_site(client)
+        paired = await pair(client, site.site_id)
+        response = await client.post(
+            "/api/edge/status",
+            headers=auth(paired.token),
+            json=status_report(device_status(device.device_id, "failing", "cannot connect to 10.0.0.5:502")),
+        )
+        assert response.status_code == 200, response.text
+        result = EdgeStatusResult.model_validate(response.json())
+        assert result.rejected_device_ids == []
+        assert result.fingerprint == await fingerprint(client, paired.token)
+
+        collector = EdgeCollectorResponse.model_validate(
+            (await client.get(f"/api/edge-collectors/site/{site.site_id}")).json()
+        )
+        assert [(health.device_id, health.device_name, health.state, health.error) for health in collector.devices] == [
+            (device.device_id, device.name, "failing", "cannot connect to 10.0.0.5:502"),
+        ]
+        assert (collector.queue_depth, collector.software_version, collector.last_fingerprint) == (2, "0.1.0", "box-plan")
+        assert collector.last_seen_at is not None
+
+    async def test_each_report_replaces_the_last(self, client):
+        site, device, _ = await edge_site(client)
+        paired = await pair(client, site.site_id)
+        for state in ("failing", "ok"):
+            await client.post(
+                "/api/edge/status", headers=auth(paired.token), json=status_report(device_status(device.device_id, state))
+            )
+        collector = EdgeCollectorResponse.model_validate(
+            (await client.get(f"/api/edge-collectors/site/{site.site_id}")).json()
+        )
+        assert [health.state for health in collector.devices] == ["ok"]
+
+    async def test_a_device_not_in_the_plan_is_dropped(self, client):
+        site, device, _ = await edge_site(client)
+        other_site = await create_site(client, name="Another Site")
+        other_device = await create_device(client, other_site.site_id)
+        paired = await pair(client, site.site_id)
+        response = await client.post(
+            "/api/edge/status",
+            headers=auth(paired.token),
+            json=status_report(device_status(device.device_id, "ok"), device_status(other_device.device_id, "ok")),
+        )
+        assert EdgeStatusResult.model_validate(response.json()).rejected_device_ids == [other_device.device_id]
+        assert await db_status_devices(client, site.site_id) == [device.device_id]
+
+    async def test_unpairing_forgets_the_status(self, client, db):
+        site, device, _ = await edge_site(client)
+        paired = await pair(client, site.site_id)
+        await client.post(
+            "/api/edge/status", headers=auth(paired.token), json=status_report(device_status(device.device_id, "ok"))
+        )
+        unpaired = EdgeCollectorResponse.model_validate(
+            (await client.delete(f"/api/edge-collectors/site/{site.site_id}")).json()
+        )
+        assert [health.device_id for health in unpaired.devices] == [device.device_id]
+        assert await db.fetchval("SELECT count(*) FROM edge_device_status") == 0
+
+    async def test_the_box_needs_its_token(self, client):
+        site, device, _ = await edge_site(client)
+        await pair(client, site.site_id)
+        response = await client.post("/api/edge/status", json=status_report(device_status(device.device_id, "ok")))
+        assert response.status_code == 401
+
+    async def test_unknown_state_is_422(self, client):
+        site, device, _ = await edge_site(client)
+        paired = await pair(client, site.site_id)
+        body = status_report(device_status(device.device_id, "ok"))
+        devices = body["devices"]
+        assert isinstance(devices, list)
+        response = await client.post(
+            "/api/edge/status", headers=auth(paired.token), json=body | {"devices": [devices[0] | {"state": "flaky"}]}
+        )
+        assert response.status_code == 422
+
+
+async def db_status_devices(client: AsyncClient, site_id: int) -> list[int]:
+    collector = EdgeCollectorResponse.model_validate((await client.get(f"/api/edge-collectors/site/{site_id}")).json())
+    return [health.device_id for health in collector.devices]
+
+
+class TestPointsOnTheBox:
+    async def test_users_see_the_plan_the_box_reads(self, client):
+        site, device, points = await edge_site(client)
+        paired = await pair(client, site.site_id)
+        response = await client.get(f"/api/edge-collectors/site/{site.site_id}/poll-plan")
+        assert response.status_code == 200, response.text
+        plan = EdgePollPlan.model_validate(response.json())
+        assert plan.fingerprint == await fingerprint(client, paired.token)
+        assert [planned.device_id for planned in plan.devices] == [device.device_id]
+        assert sorted(point.device_point_id for point in plan.devices[0].points) == sorted(point.id for point in points)
+
+    async def test_unpaired_site_is_404(self, client):
+        site, _, _ = await edge_site(client)
+        response = await client.get(f"/api/edge-collectors/site/{site.site_id}/poll-plan")
+        assert response.status_code == 404

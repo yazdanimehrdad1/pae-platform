@@ -13,6 +13,7 @@ from api.controllers.edge import (
     authenticate_edge_collector,
     get_fingerprint,
     get_poll_plan,
+    report_status,
     upload_readings,
 )
 from api.error_handling import AppErrorRoute
@@ -21,6 +22,8 @@ from schemas.edge import (
     EdgePollPlan,
     EdgeReadingsResult,
     EdgeReadingsUpload,
+    EdgeStatusReport,
+    EdgeStatusResult,
 )
 from schemas.edge.internal import EdgeCollector
 
@@ -90,3 +93,17 @@ async def upload_readings_endpoint(
     """Stores the readings of points the plan still lists, and reports the rest as dropped. Sending
     the same batches again changes nothing, so the box retries until it gets this answer."""
     return await upload_readings(collector, software_version, upload)
+
+
+@router.post(
+    "/status",
+    response_model=EdgeStatusResult,
+    responses=_BOX_ERRORS,
+    summary="Report how the box reads each device",
+)
+async def report_status_endpoint(
+    collector: Collector, report: EdgeStatusReport, software_version: SoftwareVersion = None
+) -> EdgeStatusResult:
+    """Sent every minute, also while no device can be read (then there is nothing to upload). Each
+    report replaces the last; devices the current plan no longer lists are dropped."""
+    return await report_status(collector, software_version, report)

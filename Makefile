@@ -35,7 +35,7 @@ DEV_COMPOSE := docker compose -f $(CURDIR)/deploy/compose/dev.yaml $(if $(wildca
 FANOUT_TARGETS := install lint format typecheck test test-integration build contract
 # Cloud environments dev and prod (deploy/PLAN.md): delegated to deploy/cloud/Makefile, always with env=prod|dev.
 CLOUD_TARGETS := infra-up admin-password ssh ui host-setup deploy status stats backup
-.PHONY: help cloud-seed-site up down down-all stop-all restart logs ps seed seed-mock-modbus seed-2bess-1pv seed-ai-2bess-1pv create-user set-password disable-user enable-user seed-powerflow-site e2e e2e-2bess-1pv mobile-dev check check-boundaries contracts-check hooks $(CLOUD_TARGETS) $(FANOUT_TARGETS)
+.PHONY: help cloud-seed-site up down down-all stop-all restart logs ps seed seed-mock-modbus seed-edge-site seed-2bess-1pv seed-ai-2bess-1pv create-user set-password disable-user enable-user seed-powerflow-site e2e e2e-2bess-1pv mobile-dev check check-boundaries contracts-check hooks $(CLOUD_TARGETS) $(FANOUT_TARGETS)
 
 help:
 	@echo "pae-platform — monorepo root"
@@ -52,6 +52,8 @@ help:
 	@echo "  restart / ps / logs [svc=...]"
 	@echo "  seed-mock-modbus   seed backend-ot with the mock-modbus site (Alpha Solar Farm), built"
 	@echo "                     from mock-modbus's contract"
+	@echo "  seed-edge-site     seed Site With Edge Box (edge mode, the same mock-modbus devices) and"
+	@echo "                     pair the dev stack's edge-collector with it"
 	@echo "  seed-2bess-1pv     seed backend-ot with powerflow's 2bess_1pv site as a real site (site,"
 	@echo "                     devices, register maps, SLD from powerflow's contracts), then make it"
 	@echo "                     powerflow's active site and start it"
@@ -145,6 +147,14 @@ seed:
 
 seed-mock-modbus:
 	$(MAKE) -C services/backend-ot seed-db-mock-modbus COMPOSE="$(DEV_COMPOSE)"
+
+# The edge-mode site: the same mock-modbus devices as Alpha Solar Farm, read by the dev stack's
+# edge-collector (the box) instead of the cloud poller. Seeding again changes nothing; pairing
+# again gives the box a new token.
+EDGE_SITE_NAME := Site With Edge Box
+seed-edge-site:
+	$(MAKE) -C services/backend-ot seed-db-mock-modbus-edge COMPOSE="$(DEV_COMPOSE)"
+	$(MAKE) -C services/edge-collector dev-pair SITE_NAME="$(EDGE_SITE_NAME)"
 
 # Seed one of powerflow's default sites into backend-ot, then make it powerflow's active site
 # and run it, so backend-ot polls the layout it was seeded with. Each site gets its own target.

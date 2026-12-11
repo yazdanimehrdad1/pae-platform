@@ -98,7 +98,7 @@ the root, and `make -C services/<svc> help` in each service.
   Third-party actions are pinned to commit SHAs (Dependabot updates them). `.github/workflows/deploy.yml`
   then deploys each green `main` commit to dev automatically, and to prod only with the owner's approval.
 - **Dev stack (all services, one network), the default for development:** `make up [svc=]`,
-  `down`, `ps`, `logs`, `seed-mock-modbus`, `seed-2bess-1pv`, `e2e`, `e2e-2bess-1pv`, and for the
+  `down`, `ps`, `logs`, `seed-mock-modbus`, `seed-edge-site`, `seed-2bess-1pv`, `e2e`, `e2e-2bess-1pv`, and for the
   phone app `mobile-dev`. See the `run-platform` skill. **The root takes priority:**
   `make up` resets, stopping every platform container (including services started on their own)
   before starting the dev stack, and `make down` stops them all (data volumes kept). `make down-all`

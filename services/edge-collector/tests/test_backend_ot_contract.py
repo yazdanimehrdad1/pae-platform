@@ -3,7 +3,7 @@ The box's mirrors of backend-ot's /api/edge models agree with backend-ot's publi
 
 Invariants guarded: every field the box reads exists in the contract, and every field it requires is
 one backend-ot always sends; every field the box sends exists in the contract, and it sends every
-field backend-ot requires; the three routes it calls exist with the methods it uses.
+field backend-ot requires; the routes it calls exist with the methods it uses.
 """
 
 import json
@@ -15,6 +15,7 @@ from pydantic import BaseModel
 from edge_collector.schemas.backend_ot import (
     DeviceScanRanges,
     EdgeDeviceBatch,
+    EdgeDeviceStatus,
     EdgeFingerprintResponse,
     EdgePointValue,
     EdgePollDevice,
@@ -22,6 +23,8 @@ from edge_collector.schemas.backend_ot import (
     EdgePollPoint,
     EdgeReadingsResult,
     EdgeReadingsUpload,
+    EdgeStatusReport,
+    EdgeStatusResult,
     RegisterRange,
 )
 
@@ -31,9 +34,9 @@ SCHEMAS = SPEC["components"]["schemas"]
 
 READ: list[type[BaseModel]] = [
     EdgePollPlan, EdgePollDevice, EdgePollPoint, DeviceScanRanges, RegisterRange,
-    EdgeFingerprintResponse, EdgeReadingsResult,
+    EdgeFingerprintResponse, EdgeReadingsResult, EdgeStatusResult,
 ]
-SENT: list[type[BaseModel]] = [EdgeReadingsUpload, EdgeDeviceBatch, EdgePointValue]
+SENT: list[type[BaseModel]] = [EdgeReadingsUpload, EdgeDeviceBatch, EdgePointValue, EdgeStatusReport, EdgeDeviceStatus]
 
 
 def contract_fields(model: type[BaseModel]) -> tuple[set[str], set[str]]:
@@ -62,7 +65,17 @@ def test_sent_models_fit_what_backend_ot_accepts(model: type[BaseModel]) -> None
 
 @pytest.mark.parametrize(
     ("path", "method"),
-    [("/api/edge/poll-plan", "get"), ("/api/edge/poll-plan/fingerprint", "get"), ("/api/edge/readings", "post")],
+    [
+        ("/api/edge/poll-plan", "get"),
+        ("/api/edge/poll-plan/fingerprint", "get"),
+        ("/api/edge/readings", "post"),
+        ("/api/edge/status", "post"),
+    ],
 )
 def test_routes_exist(path: str, method: str) -> None:
     assert method in SPEC["paths"][path]
+
+
+def test_read_states_match_the_contract() -> None:
+    contract_states = set(SCHEMAS["EdgeDeviceStatus"]["properties"]["state"]["enum"])
+    assert contract_states == {"ok", "partial", "failing"}

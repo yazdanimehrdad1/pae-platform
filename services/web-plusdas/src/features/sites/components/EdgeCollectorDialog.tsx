@@ -10,8 +10,10 @@ import { edgeCollectorsApi } from "@/api/edgeCollectors";
 import type { EdgeCollector, EdgeCollectorSettings, EdgeCollectorToken } from "@/api/types/edgeCollectors";
 import type { SiteRecord } from "@/api/types/sites";
 import { toast } from "@/shared/hooks/useToast";
+import { EDGE_COLLECTOR_REFRESH_MS } from "@/shared/config/polling";
 import { formatDateTimeOrNever } from "@/shared/lib/format";
 import { EDGE_CONNECTION_LABELS, edgeConnection, isPlanCurrent } from "../lib/edgeCollectors";
+import { EdgeDevicesOnBox } from "./EdgeDevicesOnBox";
 
 const EDGE_COLLECTOR_KEY = "edge-collector";
 const DEFAULT_PORT = "502";
@@ -26,17 +28,22 @@ export function EdgeCollectorDialog({ site, onOpenChange }: {
   const collector = useQuery({
     queryKey: [EDGE_COLLECTOR_KEY, site.site_id],
     queryFn: () => edgeCollectorsApi.get(site.site_id),
+    refetchInterval: EDGE_COLLECTOR_REFRESH_MS,
   });
   const [name, setName] = useState("");
   const [host, setHost] = useState("");
   const [port, setPort] = useState(DEFAULT_PORT);
   const [shownToken, setShownToken] = useState<string | null>(null);
 
+  // Fill the form from the saved settings, not on every status refresh (that would undo typing).
+  const savedName = collector.data?.name ?? "";
+  const savedHost = collector.data?.aggregator_host ?? "";
+  const savedPort = collector.data ? String(collector.data.aggregator_port) : DEFAULT_PORT;
   useEffect(() => {
-    setName(collector.data?.name ?? "");
-    setHost(collector.data?.aggregator_host ?? "");
-    setPort(collector.data ? String(collector.data.aggregator_port) : DEFAULT_PORT);
-  }, [collector.data]);
+    setName(savedName);
+    setHost(savedHost);
+    setPort(savedPort);
+  }, [savedName, savedHost, savedPort]);
 
   const portNumber = Number(port);
   const portValid = Number.isInteger(portNumber) && portNumber >= 1 && portNumber <= 65535;
@@ -80,7 +87,7 @@ export function EdgeCollectorDialog({ site, onOpenChange }: {
 
   return (
     <Dialog open onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-lg">
+      <DialogContent className="max-w-lg max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>Edge collector: {site.name}</DialogTitle>
           <DialogDescription>
@@ -95,6 +102,7 @@ export function EdgeCollectorDialog({ site, onOpenChange }: {
           <div className="space-y-4">
             {shownToken && <TokenOnce token={shownToken} />}
             {paired && <CollectorStatus collector={paired} />}
+            {paired && <EdgeDevicesOnBox collector={paired} />}
 
             <div className="space-y-1">
               <Label htmlFor="edge_name">Box name</Label>

@@ -4,6 +4,7 @@ from datetime import UTC, datetime
 
 import db.edge_collectors as edge_collectors_db
 import db.sites as sites_db
+from edge.device_status import sort_status_report
 from edge.fingerprint import format_fingerprint
 from edge.ingest import sort_upload, store_upload
 from edge.poll_plan import build_poll_plan
@@ -17,6 +18,8 @@ from schemas.edge import (
     EdgePollPlan,
     EdgeReadingsResult,
     EdgeReadingsUpload,
+    EdgeStatusReport,
+    EdgeStatusResult,
 )
 from schemas.edge.internal import EdgeCollector
 from utils.exceptions import ConflictError, NotFoundError, UnauthorizedError
@@ -29,7 +32,9 @@ async def _current_fingerprint(collector: EdgeCollector) -> str:
 
 async def _to_response(collector: EdgeCollector) -> EdgeCollectorResponse:
     return EdgeCollectorResponse(
-        **collector.model_dump(), current_fingerprint=await _current_fingerprint(collector)
+        **collector.model_dump(),
+        current_fingerprint=await _current_fingerprint(collector),
+        devices=await edge_collectors_db.list_device_health(collector.site_id),
     )
 
 
@@ -89,11 +94,16 @@ async def replace_edge_collector_token(site_id: int) -> EdgeCollectorTokenRespon
 
 
 async def unpair_edge_collector(site_id: int) -> EdgeCollectorResponse:
-    await _require_site(site_id)
-    collector = await edge_collectors_db.delete_edge_collector(site_id)
-    if collector is None:
+    response = await get_edge_collector(site_id)
+    if await edge_collectors_db.delete_edge_collector(site_id) is None:
         raise NotFoundError(f"Site {site_id} has no edge collector")
-    return await _to_response(collector)
+    return response
+
+
+async def get_edge_collector_poll_plan(site_id: int) -> EdgePollPlan:
+    """The plan the site's box is meant to read now. While the box reports the current fingerprint,
+    this is exactly the list it holds."""
+    return await _current_plan(await _require_collector(site_id))
 
 
 # --- The box: token auth ---
@@ -150,3 +160,17 @@ async def upload_readings(
         collector.site_id, now, software_version, upload.fingerprint, upload.queue_depth, result.latest_timestamp
     )
     return result
+
+
+async def report_status(
+    collector: EdgeCollector, software_version: str | None, report: EdgeStatusReport
+) -> EdgeStatusResult:
+    """Keep how the box reads each device the current plan lists; drop the rest."""
+    now = datetime.now(UTC)
+    plan = await _current_plan(collector)
+    sorted_status = sort_status_report(plan, report)
+    await edge_collectors_db.replace_device_status(collector.site_id, sorted_status.devices, now)
+    await edge_collectors_db.record_contact(
+        collector.site_id, now, software_version, report.fingerprint, report.queue_depth
+    )
+    return EdgeStatusResult(rejected_device_ids=sorted_status.rejected_device_ids, fingerprint=plan.fingerprint)
