@@ -15,6 +15,7 @@ import { FieldLabel, FieldMarkerLegend } from "./FieldLabel";
 import { LoadForecastSourceSection } from "./LoadForecastSourceSection";
 import { TimeZoneCombobox } from "./TimeZoneCombobox";
 import { isTimeZone } from "../lib/timeZones";
+import { ACQUISITION_MODE_HINTS, ACQUISITION_MODE_LABELS, type AcquisitionMode } from "../lib/acquisitionModes";
 
 const formSchema = z.object({
   client_id: z.string().min(1, "Required"),
@@ -35,6 +36,8 @@ const formSchema = z.object({
   timezone: z.string().trim().min(1, "Required").refine(isTimeZone, "Choose a time zone from the list"),
   // The site's code in backend-ot (its functions, alarms, virtual points); NO_PROFILE for none.
   profile: z.string(),
+  // Where the site's readings come from: the cloud poller or an edge collector on site.
+  acquisition_mode: z.enum(["cloud", "edge"]),
 }).superRefine((values, ctx) => {
   if (values.lat.trim() === "" && values.lng.trim() === "") {
     if (values.elevation_m.trim() !== "") {
@@ -73,6 +76,7 @@ const emptyValues: FormValues = {
   elevation_m: "",
   timezone: BROWSER_TIME_ZONE,
   profile: NO_PROFILE,
+  acquisition_mode: "cloud",
 };
 
 function fromSite(site: SiteRecord): FormValues {
@@ -91,6 +95,7 @@ function fromSite(site: SiteRecord): FormValues {
     elevation_m: site.coordinates?.elevation_m != null ? String(site.coordinates.elevation_m) : "",
     timezone: site.timezone,
     profile: site.profile ?? NO_PROFILE,
+    acquisition_mode: site.acquisition_mode,
   };
 }
 
@@ -111,6 +116,7 @@ function toRequest(values: FormValues): SiteCreateRequest {
       },
     timezone: values.timezone.trim(),
     profile: values.profile === NO_PROFILE ? null : values.profile,
+    acquisition_mode: values.acquisition_mode,
   };
 }
 
@@ -205,6 +211,23 @@ export function SiteFormDialog({ open, onOpenChange, site, profiles, onSubmit, c
               </Select>
             )} />
             <p className="text-xs text-muted-foreground">The site's own code: its site functions, profile alarms and virtual points.</p>
+          </div>
+
+          <div className="space-y-1">
+            <FieldLabel htmlFor="acquisition_mode" marker="required">Data acquisition</FieldLabel>
+            <Controller control={control} name="acquisition_mode" render={({ field }) => (
+              <>
+                <Select value={field.value} onValueChange={field.onChange}>
+                  <SelectTrigger id="acquisition_mode"><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    {(Object.keys(ACQUISITION_MODE_LABELS) as AcquisitionMode[]).map(mode => (
+                      <SelectItem key={mode} value={mode}>{ACQUISITION_MODE_LABELS[mode]}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+                <p className="text-xs text-muted-foreground">{ACQUISITION_MODE_HINTS[field.value]}</p>
+              </>
+            )} />
           </div>
 
           <div className="space-y-1">

@@ -14,11 +14,14 @@ from api.middleware.time_range import validate_time_range
 # Router imports
 from api.routers import (
     alarms,
+    cloud_links,
     csv_exports,
     device_points,
     device_points_csv,
     device_points_readings,
     devices,
+    edge,
+    edge_collectors,
     health,
     live_stream_raw_registers,
     live_stream_register_snapshot,
@@ -125,6 +128,9 @@ def create_app() -> FastAPI:
     app.include_router(site_profiles.router, prefix="/api", tags=["site-profiles"])
     app.include_router(reports.router, prefix="/api", tags=["reports"])
     app.include_router(site_dashboards.router, prefix="/api", tags=["site-dashboards"])
+    app.include_router(cloud_links.router, prefix="/api", tags=["cloud-links"])
+    app.include_router(edge_collectors.router, prefix="/api", tags=["edge-collectors"])
+    app.include_router(edge.router, prefix="/api", tags=["edge"])
 
     logger.info("FastAPI application created")
     return app

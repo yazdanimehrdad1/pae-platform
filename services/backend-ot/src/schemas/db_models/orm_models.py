@@ -130,6 +130,13 @@ class Site(Base):
         comment="IANA time zone of the site (e.g. America/Los_Angeles), stored canonical; local days and report schedules resolve in it"
     )
 
+    acquisition_mode: Mapped[str] = mapped_column(
+        String(16),
+        nullable=False,
+        server_default="cloud",
+        comment="Where the site's readings come from: cloud (backend-ot polls the site) or edge (an edge collector on site pushes them; the cloud poller skips the site)"
+    )
+
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
         nullable=False,
@@ -563,6 +570,13 @@ class DevicePoint(Base):
         comment="Set when soft-deleted; NULL means active"
     )
 
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        nullable=False,
+        server_default=func.now(),
+        comment="When the point was last created or changed (a trigger sets it on every UPDATE)"
+    )
+
     # Table-level constraints
     __table_args__ = (
         UniqueConstraint('site_id', 'device_id', 'name', name='uq_device_point_site_device_name'),
@@ -670,6 +684,64 @@ class SiteSldRecord(Base):
 
     def __repr__(self) -> str:
         return f"<SiteSldRecord(site_id={self.site_id}, revision={self.revision})>"
+
+
+class CloudPollLinkRecord(Base):
+    """How the cloud poller reaches a cloud-mode site's aggregator (at most one per site)."""
+
+    __tablename__ = "cloud_poll_links"
+
+    site_id: Mapped[int] = mapped_column(Integer, ForeignKey("sites.id", ondelete="CASCADE"), primary_key=True)
+    aggregator_host: Mapped[str] = mapped_column(String(255), nullable=False)
+    aggregator_port: Mapped[int] = mapped_column(Integer, nullable=False)
+    link_type: Mapped[str] = mapped_column(String(16), nullable=False)
+    allow_list_risk_accepted: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default="false")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
+
+    def __repr__(self) -> str:
+        return f"<CloudPollLinkRecord(site_id={self.site_id}, link_type={self.link_type})>"
+
+
+class EdgeCollectorRecord(Base):
+    """The edge collector paired with an edge-mode site (at most one per site)."""
+
+    __tablename__ = "edge_collectors"
+
+    site_id: Mapped[int] = mapped_column(Integer, ForeignKey("sites.id", ondelete="CASCADE"), primary_key=True)
+    name: Mapped[str] = mapped_column(String(255), nullable=False)
+    token_hash: Mapped[str] = mapped_column(String(64), nullable=False, unique=True)
+    token_prefix: Mapped[str] = mapped_column(String(16), nullable=False)
+    aggregator_host: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    aggregator_port: Mapped[int] = mapped_column(Integer, nullable=False, server_default="502")
+    last_seen_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    software_version: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    last_fingerprint: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    queue_depth: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    last_reading_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
+
+    def __repr__(self) -> str:
+        return f"<EdgeCollectorRecord(site_id={self.site_id}, name={self.name})>"
+
+
+class EdgeDeviceStatusRecord(Base):
+    """How the site's edge collector last read one device (replaced whole by each status report)."""
+
+    __tablename__ = "edge_device_status"
+
+    device_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("devices.device_id", ondelete="CASCADE"), primary_key=True
+    )
+    site_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("edge_collectors.site_id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    state: Mapped[str] = mapped_column(String(16), nullable=False)
+    checked_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    last_ok_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    error: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    reported_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
 
 
 class PvArrayConfigRecord(Base):

@@ -1,5 +1,6 @@
 """API request/response models."""
 
+from schemas.api_models.cloud_links import CloudLinkResponse, CloudLinkType, CloudLinkUpsertRequest
 from schemas.api_models.reading_aggregates import (
     HeatmapCell,
     HeatmapResponse,
@@ -81,6 +82,7 @@ from schemas.api_models.types import (
     SUPPORTED_NUMERIC_DATA_TYPES,
     SUPPORTED_POINT_CLASSES,
     SUPPORTED_SEVERITIES,
+    AcquisitionMode,
     DataType,
     DevicePointData,
     DeviceType,
@@ -102,6 +104,7 @@ from schemas.api_models.virtual_points import (
 )
 
 __all__ = [
+    "AcquisitionMode",
     "DataType",
     "DeviceType",
     "ExtendedDataType",
@@ -158,6 +161,9 @@ __all__ = [
     "VirtualConditionGroup",
     "VirtualPointDefinition",
     "SiteSld",
+    "CloudLinkResponse",
+    "CloudLinkType",
+    "CloudLinkUpsertRequest",
     "SldBus",
     "SldConnection",
     "SldNode",

@@ -59,7 +59,7 @@ Separate usage-based costs, not in the tables: Claude API (intelli-gateway), Ope
 |---|---|
 | VM e2-standard-2 (2 vCPU, 8 GB): about $0.067/h × 730 h | $48.91 (1-year CUD: about $30.80) |
 | Boot disk, 20 GB pd-balanced @ $0.10/GB | $2.00 |
-| Cloud NAT gateway + traffic (no static IP until Stage 4; see "Cost changes from GCP-native") | about $1–2 |
+| Cloud NAT gateway + traffic + reserved egress IP `pae-nat-egress-ip` (Stage 6 allow-list links; see "Cost changes from GCP-native") | about $4–5 |
 | Boot-disk snapshots (about 8 GB used @ $0.05/GB) | about $0.40 |
 | Backup bucket, platform part (other 2 DBs, configs; under 2 GB @ $0.020/GB) | about $0.05 |
 | Network egress (logs and metrics stay inside Google; internet traffic goes through Cloud NAT) | about $0–1 |
@@ -309,7 +309,7 @@ deploy/
 - While paused, sites aren't polled, so the data has gaps.
 
 ## Cost changes from GCP-native
-- **No static IP until Stage 4:** IAP needs no external address. Outbound internet (image pulls, the Claude API, Open-Meteo, Modbus to sites) goes through Cloud NAT: about $1/month for the gateway plus $0.045/GB processed. Net about −$2.50/month against the static IP.
+- **No static IP until Stage 4:** IAP needs no external address. Outbound internet (image pulls, the Claude API, Open-Meteo, Modbus to sites) goes through Cloud NAT: about $1/month for the gateway plus $0.045/GB processed. The NAT egresses from one reserved static IP (`pae-nat-egress-ip`, about $3/month, created by `deploy/infra/gcp/bootstrap.sh`) so sites can allow-list it (Stage 6 (b)). A VM with its own external IP (dev with `PUBLIC_HTTP=true`) egresses from that IP instead.
 - **Secret Manager:** about $0.06 per secret version per month, under $1. **Artifact Registry:** about $0.10/GB-month; a cleanup policy keeps the last 30 releases, about $1–3/month. **Ops Agent / Cloud Logging:** inside the free allotments for one VM (50 GiB logs).
 - The cost totals above stay within about ±$2/month.
 
@@ -324,10 +324,55 @@ deploy/
 | **3 Infra** | **Done 2026-10-25** (`make infra-up env=prod`, `make ssh env=prod` verified). `deploy/infra/gcp/bootstrap.sh`: APIs, removal of the auto-created `default` network (its rules opened SSH/RDP to the internet), VPC + firewall (IAP range only), Cloud NAT, service accounts, Artifact Registry (+ cleanup policy), backup bucket (us-east1), Secret Manager secrets, WIF for this repository, VM e2-standard-2 (20 GB boot, 50 GB data disk, no external IP), daily snapshot schedule (7 kept). CI image push switched to Artifact Registry. **dev** (`pae-development`, VM `pae-dev`, e2-medium, 30 GB data disk) from the same script with `env=dev`; it pulls the same images from prod's registry |
 | **4 Access** | IAP tunnel for the owner first (`make ui env=prod|dev`); later a public domain with HTTPS and login, then real app auth (needed before the mobile app). Decide the HTTPS front then |
 | **5 Stack** | **Done on dev 2026-10-25** (prod: same files, deployed at go-live). `deploy/cloud/compose.yaml`, `config/dev.env` + `prod.env`, `scripts/host-setup.sh` (data disk, Docker, registry login, Ops Agent, weekly backup timer), `scripts/deploy.sh` (Secret Manager → env files, pre-deploy backup, pull, migrate, up --wait, checks through the UI origin, auto-rollback), `scripts/backup.sh` (pg_dump → GCS). `make host-setup / deploy / status / logs / stats / backup env=...`, `make cloud-seed-site env=dev SITE=...`. Verified: dev deploy green, UI through IAP, container logs in Cloud Logging, `2bess_1pv` seeded, the e2e check AGREE on all 9 devices |
-| **6 Site links** | Playbooks: (a) WireGuard or Tailscale to the site router, (b) direct static IP + allow-list (needs a static egress IP on the NAT), (c) on-site backend-ot with the same compose. Verify with `/api/health_modbus_client` |
+| **6 Site links** | Playbooks: (a) WireGuard or Tailscale to the site router, (b) direct static IP + allow-list (the NAT egress IP `pae-nat-egress-ip`; per-site aggregator address in backend-ot `cloud_poll_links`, set from Manage Sites), (c) sites in `edge` acquisition mode: our box on site runs the edge collector and pushes readings (`deploy/edge/`, Stage 6c). Per site: the "Site onboarding runbook" below |
 | **7 CD** | **Done 2026-10-26**: first automatic deploy of `ce69a5a` to dev green (two fixes on the way: `CLOUDSDK_CORE_ACCOUNT` for OS Login under WIF, uploads into each SSH user's home). `.github/workflows/deploy.yml` + reusable `_deploy-env.yml`: after CI succeeds on a push to `main`, **dev** gets that SHA automatically (`make deploy env=dev RELEASE=<sha>` on the runner: WIF, then IAP SSH as `pae-ci` with OS Login, then `deploy.sh`). **prod** waits for approval in the GitHub Environment `production`; it follows dev only while the repository variable `PROD_AUTO_PROMOTE` is `true` (set at go-live), otherwise only by hand (Actions → Deploy → Run workflow). Rollback = Run workflow with an older SHA. `bootstrap.sh` grants `pae-ci` IAP tunnel, OS Admin Login, compute viewer and service-account-user on the VM account, per project |
 | **8 Cost controls** | `pause` / `resume` / `destroy` (per environment); rehearse pause → resume → restore |
 | **9 Operations** | Ops Agent dashboards and the alerts above, runbook (deploy, rollback, restore, rotate a secret, add a site) |
+
+## Site onboarding runbook (Stage 6)
+
+Each site picks how its data arrives at onboarding (hybrid acquisition). Everything after storage
+(Historian, alarms, reports, dashboards, live views, the AI assistant) works the same either way.
+
+| Mode | Who reads the devices | WAN outage | The site needs |
+|---|---|---|---|
+| **Cloud polling** (`cloud`, the default) | backend-ot on the VM, every 10 s | a gap in the data (the client accepts it) | a VPN to the site router, or a public address that allow-lists the NAT egress IP `pae-nat-egress-ip` |
+| **Edge collector** (`edge`) | our box on site (`services/edge-collector`, `deploy/edge/`) | buffered on the box, backfilled when the link returns | our box: one port to the OT network, one to the internet (outbound HTTPS only) |
+
+1. **Create the site** (Manage Sites → Add Site) and choose **Data acquisition**: Cloud polling or
+   Edge collector. It is the only mode-specific field on the site.
+2. **Add its devices and points** the same way in both modes: on the site's devices page, or with
+   the points CSV import. A device's host and port are its address **on the site network**.
+   Devices that read through the site aggregator (RTAC) have "read from aggregator" on.
+3. **Do the one mode-specific step** (Manage Sites → the site's row):
+   - **Cloud polling: Cloud link** (network icon). Enter the aggregator address the VM can reach:
+     - **VPN:** its address inside the VPN (playbook (a): WireGuard or Tailscale to the site router).
+     - **IP allow-list:** the site's public address, after the client's IT allows
+       `pae-nat-egress-ip`, and only once the client has accepted that Modbus crosses the
+       internet unencrypted (the checkbox; playbook (b)).
+     - With no cloud link, the site uses the global `AGGREGATOR_MODBUS_HOST` (`cloud/config/<env>.env`).
+   - **Edge collector: pair a box** (router icon). Provision the box first (`deploy/edge/README.md`,
+     steps 1 to 3). Then name it here and enter the aggregator's address on the site network.
+     Copy the token, which is shown only once, onto the box (`/etc/edge-collector/token`), and
+     restart it. Lost a token? Use "Replace token"; the old one stops working at once.
+4. **Confirm readings arrive:**
+   - Cloud: `GET /api/healthz/site/{site_id}` reaches every device (it uses the cloud link), and
+     new readings appear in the Historian within a poll interval.
+   - Edge: the Edge collector dialog shows **Online**, a recent last contact, the point list
+     **Current** and a recent newest reading, and under "Devices on the box" every device
+     **Reading** (otherwise the box's error for it, e.g. it cannot connect: check the aggregator
+     address and the OT network port). Readings appear in the Historian. (The
+     `/api/healthz/site/...` probes answer 409 for an edge site: the cloud doesn't reach its devices.)
+   - Both: after the first day, check the site's dashboards and alarms like any other site.
+
+**Changing a site's points later** needs nothing more in either mode. An edge box notices within
+2 minutes (the plan fingerprint changes) and fetches the new list; readings of deleted points that
+were still on the box are dropped and logged.
+
+**Switching mode** is the same field, plus step 3 for the new mode. History stays in place. Going
+from edge to cloud, the box is refused (409) and keeps its unsent queue until it is unpaired; going
+from cloud to edge, cloud polling stops at once, and only an edge site can be paired. So have the
+box provisioned and on site first, then switch and pair it right away.
 
 ## Future path: Option B (GKE Autopilot + Cloud SQL), about 1–2 weeks
 1. **Middle step, A + Cloud SQL (about 1–2 days):** Cloud SQL PG 16 (ENTERPRISE, e.g. `db-custom-1-3840`) with private IP in the VM's VPC; `pg_dump`/restore; point `POSTGRES_HOST`/`DATABASE_URL` at it. Nothing in the schema is Cloud SQL-specific. Its backups/PITR replace the data disk and dumps for that DB.

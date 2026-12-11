@@ -1,0 +1,12 @@
+# Wiring for edge-collector inside the monorepo dev stack: it plays the box at an edge-mode site.
+# It reaches the cloud the way a real box does, through the web origin (web-plusdas's nginx, which
+# forwards /api/edge/ to backend-ot without the user login), and reads mock-modbus (DEV-ONLY) at
+# the aggregator address the pairing gives it. It idles until paired:
+#   make -C services/edge-collector dev-pair SITE=<site id>
+services:
+  edge-collector:
+    environment:
+      - EDGE_CLOUD_URL=http://web-plusdas:8080
+    depends_on:
+      - web-plusdas
+      - mock-modbus

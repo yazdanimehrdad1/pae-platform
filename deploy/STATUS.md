@@ -58,16 +58,16 @@ All of these matter mainly for prod; none blocks dev.
 | Stage | What | Why |
 |---|---|---|
 | **4 Public access** | A domain with HTTPS and login, instead of the private IAP tunnel | Needed before clients or the mobile app use it (no service has real auth yet) |
-| **6 Site links** | VPN or direct links from the prod VM to the sites' RTACs | prod has nothing to poll until then (`AGGREGATOR_MODBUS_HOST` in `cloud/config/prod.env` is a placeholder) |
+| **6 Site links** | Per site: a cloud link (VPN or IP allow-list) or an edge box; the code is in place (per-site cloud links, edge pairing and `deploy/edge/`), the first real site is not | prod has nothing to poll until then; the steps are PLAN.md's "Site onboarding runbook" |
 | **8 Cost controls** | `make pause` / `resume` / `destroy` per environment | Today: `gcloud compute instances stop pae-dev --project pae-development --zone us-central1-a` |
 | **9 Operations** | Alerts (disk above 80%, VM down, container restarting, `/api/readyz` failing), dashboards, a short runbook | Problems show up before someone notices; suggested next, on dev first |
 
 Not in this work (by decision): historian retention or archiving (readings are kept; the disk grows),
-multi-site aggregator support, powerflow multi-user isolation, the 20 s vs 10 s poll question.
+powerflow multi-user isolation, the 20 s vs 10 s poll question.
 
 ## Prod go-live checklist
 
-1. Stage 6 done for the first site (the VM can reach its RTAC); set `AGGREGATOR_MODBUS_HOST` in `deploy/cloud/config/prod.env`.
+1. Stage 6 done for the first site (PLAN.md "Site onboarding runbook"): its cloud link reaches the RTAC, or its edge box is paired and Online.
 2. Stage 4 decided if anyone outside the team needs access.
 3. Start the VM: `gcloud compute instances start pae-prod --project pae-platform-prod --zone us-central1-a`.
 4. Add the Anthropic key (and the Open-Meteo commercial key if used) in `pae-platform-prod`: Console → Security → Secret Manager → the secret → New version.

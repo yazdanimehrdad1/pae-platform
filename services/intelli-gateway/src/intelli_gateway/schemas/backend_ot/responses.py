@@ -54,6 +54,8 @@ class SiteResponse(StrictModel):
     location: Location | None = None
     profile: str | None = None
     timezone: str = "UTC"
+    # Where the site's readings come from; the gateway reads stored data the same way for both.
+    acquisition_mode: Literal["cloud", "edge"] = "cloud"
 
 
 # --- PV arrays (GET /api/sites/{site_id}/pv-arrays) ---

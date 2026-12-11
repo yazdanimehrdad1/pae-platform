@@ -24,7 +24,7 @@ class SelectServices(unittest.TestCase):
     def test_a_contract_selects_its_provider_and_consumers(self) -> None:
         self.assertEqual(
             select_services(["contracts/openapi/backend-ot.openapi.json"]),
-            ["backend-ot", "web-plusdas", "mobile-plusdas", "intelli-gateway"],
+            ["backend-ot", "web-plusdas", "mobile-plusdas", "intelli-gateway", "edge-collector"],
         )
 
     def test_contract_docs_select_nothing(self) -> None:
@@ -61,11 +61,11 @@ class SelectServices(unittest.TestCase):
 
 
 class BuildOutputs(unittest.TestCase):
-    def test_images_only_for_deployed_services(self) -> None:
+    def test_images_only_for_deployed_services_and_the_edge_box(self) -> None:
         images = json.loads(build_outputs(ALL)["images"])
         self.assertEqual(
             [image["service"] for image in images],
-            ["backend-ot", "intelli-gateway", "powerflow", "web-plusdas"],
+            ["backend-ot", "intelli-gateway", "powerflow", "web-plusdas", "edge-collector"],
         )
 
     def test_dev_only_and_mobile_never_get_an_image(self) -> None:

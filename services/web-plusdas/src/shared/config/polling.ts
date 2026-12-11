@@ -7,6 +7,8 @@ export const ACTIVE_ALARMS_POLL_MS = 10_000;
 export const ALARMS_REFRESH_MS = 10_000;
 /** System alarms page: the site's devices (also their stale time). */
 export const ALARM_DEVICES_REFRESH_MS = 60_000;
+/** Edge collector dialog: the box's status (it reports every minute). */
+export const EDGE_COLLECTOR_REFRESH_MS = 30_000;
 /** Historian charts with Auto refresh on (off by default). */
 export const HISTORIAN_AUTO_REFRESH_MS = 60_000;
 /** Reports: while a run is queued or generating. */

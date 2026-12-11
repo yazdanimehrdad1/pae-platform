@@ -125,13 +125,29 @@ if exists gc compute firewall-rules describe pae-allow-iap; then skip pae-allow-
 		--description "SSH and the UI through IAP TCP forwarding only"
 fi
 
-step "Cloud NAT (outbound internet for a VM without an external IP)"
+step "Cloud NAT (outbound internet for a VM without an external IP) on a fixed egress IP"
+# The fixed address is what cloud-mode sites put on their firewall allow-list (cloud links of type
+# allow_list): the cloud poller reaches their aggregator from it. A VM with its own external IP
+# (dev with PUBLIC_HTTP=true) goes out through that IP instead; the summary prints which one applies.
+EGRESS_IP_NAME="pae-nat-egress-ip"
+if exists gc compute addresses describe "$EGRESS_IP_NAME" --region "$REGION"; then skip "$EGRESS_IP_NAME"; else
+	gc compute addresses create "$EGRESS_IP_NAME" --region "$REGION" --network-tier PREMIUM \
+		--description "Fixed outbound IP of Cloud NAT: sites allow-list it for the cloud poller"
+fi
 if exists gc compute routers describe pae-router --region "$REGION"; then skip pae-router; else
 	gc compute routers create pae-router --network "$NETWORK" --region "$REGION"
 fi
-if exists gc compute routers nats describe pae-nat --router pae-router --region "$REGION"; then skip pae-nat; else
+if exists gc compute routers nats describe pae-nat --router pae-router --region "$REGION"; then
+	if [ "$(gcv compute routers nats describe pae-nat --router pae-router --region "$REGION" --format 'value(natIpAllocateOption)')" = MANUAL_ONLY ]; then
+		skip "pae-nat on ${EGRESS_IP_NAME}"
+	else
+		# Moving from auto-allocated IPs: open outbound connections (image pulls, API calls) restart.
+		gc compute routers nats update pae-nat --router pae-router --region "$REGION" \
+			--nat-external-ip-pool "$EGRESS_IP_NAME"
+	fi
+else
 	gc compute routers nats create pae-nat --router pae-router --region "$REGION" \
-		--auto-allocate-nat-external-ips --nat-all-subnet-ip-ranges
+		--nat-external-ip-pool "$EGRESS_IP_NAME" --nat-all-subnet-ip-ranges
 fi
 
 step "Service accounts"
@@ -320,8 +336,11 @@ for disk in "$VM" "$DATA_DISK"; do
 done
 
 step "Done (${ENV})"
+egress_ip="$(gcv compute addresses describe "$EGRESS_IP_NAME" --region "$REGION" --format 'value(address)')"
+vm_external_ip="$(gcv compute instances describe "$VM" --zone "$ZONE" --format 'value(networkInterfaces[0].accessConfigs[0].natIP)')"
 cat <<SUMMARY
     VM:            ${VM} (${PROJECT}, ${ZONE}), reach it with: make ssh env=${ENV}
+    Egress IP:     ${vm_external_ip:-$egress_ip} (sites with an allow_list cloud link allow this address)
     Images from:   ${REGION}-docker.pkg.dev/${REGISTRY_PROJECT}/${REGISTRY_REPO}
     Backup bucket: gs://${BACKUP_BUCKET}
 

@@ -64,6 +64,7 @@ from dev_mock_data import (  # noqa: E402
     DEVICE_POINTS,
     DEVICES,
     SITES,
+    mock_modbus_edge_seed_data,
     mock_modbus_seed_data,
     site_slds,
     user_alarms,
@@ -75,6 +76,7 @@ __all__ = [
     "DEVICES",
     "DEVICE_POINTS",
     "SITES",
+    "mock_modbus_edge_seed_data",
     "mock_modbus_seed_data",
     "powerflow_seed_data",
     "seed",
@@ -492,6 +494,9 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="Seed backend-ot's database with dev data.")
     sources = parser.add_subparsers(dest="source")
     sources.add_parser("mock-modbus", help="the mock-modbus site (Alpha Solar Farm), the default")
+    sources.add_parser(
+        "mock-modbus-edge", help="the edge-mode site on the mock-modbus devices (Site With Edge Box)"
+    )
     powerflow = sources.add_parser("powerflow", help="one of powerflow's simulated default sites")
     powerflow.add_argument("site", help="powerflow site, e.g. 2bess_1pv")
     powerflow.add_argument(
@@ -500,7 +505,12 @@ def main() -> None:
         help="delete the site (and its history) first, then seed it fresh",
     )
     args = parser.parse_args()
-    data = powerflow_seed_data(args.site) if args.source == "powerflow" else mock_modbus_seed_data()
+    if args.source == "powerflow":
+        data = powerflow_seed_data(args.site)
+    elif args.source == "mock-modbus-edge":
+        data = mock_modbus_edge_seed_data()
+    else:
+        data = mock_modbus_seed_data()
     asyncio.run(seed(data, replace=getattr(args, "replace", False)))
 
 

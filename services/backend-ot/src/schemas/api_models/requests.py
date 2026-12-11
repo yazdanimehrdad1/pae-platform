@@ -8,7 +8,14 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator, model_valida
 
 from helpers.common.date_time import resolve_timezone
 from schemas.api_models.single_line_diagram import SiteSld
-from schemas.api_models.types import DataType, DeviceType, PointClass, Severity, register_size
+from schemas.api_models.types import (
+    AcquisitionMode,
+    DataType,
+    DeviceType,
+    PointClass,
+    Severity,
+    register_size,
+)
 from schemas.api_models.virtual_points import VirtualPointDefinition
 
 
@@ -59,6 +66,11 @@ def _canonical_timezone_or_utc(timezone_name: str | None) -> str:
 SITE_TIMEZONE_DESCRIPTION = (
     "IANA time zone of the site (e.g. 'America/Los_Angeles'); local days and report schedules "
     "resolve in it. Case-insensitive, US shorthands such as 'PT' accepted; stored canonical"
+)
+
+ACQUISITION_MODE_DESCRIPTION = (
+    "Where the site's readings come from: 'cloud' (backend-ot polls the site's Modbus devices) "
+    "or 'edge' (an edge collector on site pushes them; the cloud poller skips the site)"
 )
 
 
@@ -170,6 +182,7 @@ class SiteCreateRequest(BaseModel):
         validate_default=True,
         description=f"{SITE_TIMEZONE_DESCRIPTION}. Omit for UTC",
     )
+    acquisition_mode: AcquisitionMode = Field(default="cloud", description=ACQUISITION_MODE_DESCRIPTION)
 
     _normalize_timezone = field_validator("timezone")(_canonical_timezone_or_utc)
 
@@ -193,6 +206,9 @@ class SiteUpdateRequest(BaseModel):
     )
     timezone: str | None = Field(
         None, min_length=1, max_length=64, description=f"{SITE_TIMEZONE_DESCRIPTION}. Omit (or null) to keep the current one"
+    )
+    acquisition_mode: AcquisitionMode | None = Field(
+        None, description=f"{ACQUISITION_MODE_DESCRIPTION}. Omit (or null) to keep the current one"
     )
 
     _normalize_timezone = field_validator("timezone")(_canonical_timezone)

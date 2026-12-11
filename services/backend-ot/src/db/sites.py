@@ -8,12 +8,13 @@ Uses SQLAlchemy 2.0+ async ORM.
 from datetime import UTC, datetime
 from typing import Literal
 
+from pydantic import TypeAdapter
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 
 from db.connection import get_async_session_factory
 from logger import get_logger
-from schemas.api_models import SiteCreateRequest, SiteResponse, SiteUpdateRequest
+from schemas.api_models import AcquisitionMode, SiteCreateRequest, SiteResponse, SiteUpdateRequest
 from schemas.db_models.orm_models import Device, DevicePoint, Site
 from utils.exceptions import (
     AppError,
@@ -24,6 +25,14 @@ from utils.exceptions import (
 )
 
 logger = get_logger(__name__)
+
+_ACQUISITION_MODE: TypeAdapter[AcquisitionMode] = TypeAdapter(AcquisitionMode)
+
+
+def _acquisition_mode(stored: str) -> AcquisitionMode:
+    """The stored column as its typed value (the table's CHECK constraint allows only these)."""
+    mode: AcquisitionMode = _ACQUISITION_MODE.validate_python(stored)
+    return mode
 
 
 def _site_to_response(site: Site) -> SiteResponse:
@@ -47,6 +56,7 @@ def _site_to_response(site: Site) -> SiteResponse:
         coordinates=coordinates,
         profile=site.profile,
         timezone=site.timezone,
+        acquisition_mode=_acquisition_mode(site.acquisition_mode),
         created_at=site.created_at,
         updated_at=site.updated_at,
         last_update=site.last_update,
@@ -91,6 +101,7 @@ async def create_site(site: SiteCreateRequest) -> SiteResponse:
                 coordinates=coordinates_dict,
                 profile=site.profile,
                 timezone=site.timezone,
+                acquisition_mode=site.acquisition_mode,
                 device_count=0,
             )
 
@@ -192,6 +203,8 @@ async def update_site(site_id: int, site_update: SiteUpdateRequest) -> SiteRespo
                 site.profile = site_update.profile
             if site_update.timezone is not None:
                 site.timezone = site_update.timezone
+            if site_update.acquisition_mode is not None:
+                site.acquisition_mode = site_update.acquisition_mode
 
             site.last_update = datetime.now(UTC)
 

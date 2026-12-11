@@ -7,7 +7,7 @@ import { BROWSER_TIME_ZONE } from '@/shared/hooks/useDisplayTimeZone';
 
 const SITE: SiteRecord = {
   site_id: 1001, client_id: 'alpha-corp', name: 'Alpha Solar Farm', operator: 'PAE', capacity: '5 MW', device_count: 3,
-  description: null, profile: null, timezone: 'America/Los_Angeles',
+  description: null, profile: null, timezone: 'America/Los_Angeles', acquisition_mode: 'cloud',
   location: { street: '100 Solar Way', city: 'San Diego', state: 'CA', zip_code: 92101 },
   created_at: '2026-09-24T00:00:00Z', updated_at: '2026-09-25T00:00:00Z', last_update: '2026-09-25T00:00:00Z',
 };
@@ -117,12 +117,34 @@ describe('SiteFormDialog site profile', () => {
   });
 });
 
+describe('SiteFormDialog data acquisition', () => {
+  const modeSelect = () => screen.getByRole('combobox', { name: 'Data acquisition' });
+
+  it('starts a new site in cloud polling and explains it', () => {
+    renderForm();
+    expect(modeSelect().textContent).toContain('Cloud polling');
+    expect(screen.getByText(/readings are lost while the link is down/)).toBeTruthy();
+  });
+
+  it("shows the site's mode on edit and sends the chosen one", async () => {
+    const onSubmit = renderForm({ ...SITE, acquisition_mode: 'edge' });
+    expect(modeSelect().textContent).toContain('Edge collector');
+
+    fireEvent.pointerDown(modeSelect(), { button: 0, ctrlKey: false, pointerType: 'mouse' });
+    fireEvent.click(await screen.findByRole('option', { name: 'Cloud polling' }));
+    expect(modeSelect().textContent).toContain('Cloud polling');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({ acquisition_mode: 'cloud' })));
+  });
+});
+
 describe('SiteFormDialog field markers', () => {
   const markOf = (label: string) => screen.getByText(label, { selector: 'label' }).nextElementSibling?.textContent ?? null;
 
   it('marks required fields with * and recommended ones with †, and explains both', () => {
     renderForm();
-    for (const label of ['Client ID', 'Name', 'Operator', 'Capacity', 'Time zone', 'Street', 'City', 'State', 'Zip Code']) {
+    for (const label of ['Client ID', 'Name', 'Operator', 'Capacity', 'Time zone', 'Data acquisition', 'Street', 'City', 'State', 'Zip Code']) {
       expect(markOf(label), label).toBe('*');
     }
     for (const label of ['Site profile', 'Latitude', 'Longitude', 'Elevation (m)']) {
