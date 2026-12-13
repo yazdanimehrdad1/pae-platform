@@ -2134,7 +2134,7 @@
             "title": "Bitfield Detail"
           },
           "byte_order": {
-            "default": "big-endian",
+            "default": "big",
             "title": "Byte Order",
             "type": "string"
           },
@@ -2313,8 +2313,8 @@
             "title": "Bitfield Detail"
           },
           "byte_order": {
-            "default": "big-endian",
-            "description": "Byte order for interpretation",
+            "default": "big",
+            "description": "Byte order within each register: big or little",
             "title": "Byte Order",
             "type": "string"
           },

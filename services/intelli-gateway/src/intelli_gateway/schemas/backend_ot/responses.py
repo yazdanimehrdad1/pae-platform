@@ -90,7 +90,7 @@ class DevicePointResponse(StrictModel):
     size: int
     data_type: str
     bitfield_detail: dict[str, str] | None = None
-    byte_order: str = "big-endian"
+    byte_order: str = "big"
     category: str = "NATIVE"
     point_class: PointClassName | None = Field(default=None, alias="class")
     deleted_at: datetime | None = None

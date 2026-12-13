@@ -150,7 +150,7 @@ class DevicePointResponse(BaseModel):
     unit: str | None = Field(None, description="Unit")
     enum_detail: dict[str, str] | None = Field(None, description="Enum detail mapping")
     bitfield_detail: dict[str, str] | None = Field(None, description="Bitfield detail mapping")
-    byte_order: str = Field("big-endian", description="Byte order for interpretation")
+    byte_order: str = Field("big", description="Byte order within each register: big or little")
     word_order: str = Field("msw_first", description="Word order for multi-register types")
     poll_kind: str | None = Field(None, description="Register type: holding, input, or coils")
     category: str = Field("NATIVE", description="Point category: NATIVE, STANDARDIZED, or VIRTUAL")

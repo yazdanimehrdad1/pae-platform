@@ -484,9 +484,9 @@ class DevicePoint(Base):
     byte_order: Mapped[str] = mapped_column(
         String(20),
         nullable=False,
-        default="big-endian",
-        server_default="big-endian",
-        comment="Byte order for interpretation (e.g., big-endian, little-endian)"
+        default="big",
+        server_default="big",
+        comment="Byte order within each register: big or little (only little is read as little-endian)"
     )
 
     word_order: Mapped[str] = mapped_column(

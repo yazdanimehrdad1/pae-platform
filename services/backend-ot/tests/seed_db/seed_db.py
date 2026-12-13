@@ -12,6 +12,7 @@ Run via:
     python tests/seed_db/seed_db.py mock-modbus  # run locally (requires DB to be reachable)
     python tests/seed_db/seed_db.py powerflow 2bess_1pv
     python tests/seed_db/seed_db.py powerflow 2bess_1pv --replace   # (make ... REPLACE=1)
+    make seed-db-ricu                            # the RICU site (python ... seed_db.py ricu)
 """
 
 from __future__ import annotations
@@ -49,6 +50,7 @@ from schemas.dashboards.api import MAX_DASHBOARD_RANK  # noqa: E402
 from schemas.db_models.orm_models import (  # noqa: E402
     AlarmDefinition,
     Base,
+    CloudPollLinkRecord,
     Device,
     DevicePoint,
     PvArrayConfigRecord,
@@ -71,6 +73,7 @@ from dev_mock_data import (  # noqa: E402
     virtual_points,
 )
 from powerflow_seed import POWERFLOW_SITE_MARKER, powerflow_seed_data  # noqa: E402
+from ricu_seed import ricu_seed_data  # noqa: E402
 
 __all__ = [
     "DEVICES",
@@ -79,6 +82,7 @@ __all__ = [
     "mock_modbus_edge_seed_data",
     "mock_modbus_seed_data",
     "powerflow_seed_data",
+    "ricu_seed_data",
     "seed",
     "site_slds",
     "user_alarms",
@@ -130,6 +134,23 @@ async def seed(data: SeedData | None = None, replace: bool = False) -> None:
                     site.coordinates = site_request.coordinates.model_dump(exclude_none=True)
                 logger.info("Site already exists '%s' (id=%s)", site.name, site.id)
             site_by_name[site.name] = site
+
+        # Cloud links: only where the site has none, so a link changed through the API survives a
+        # re-seed. Mirrors db.cloud_links.upsert_cloud_link (PUT /api/cloud-links/site/{id}).
+        for site_name, link in data.cloud_links.items():
+            site = site_by_name[site_name]
+            if await session.get(CloudPollLinkRecord, site.id) is not None:
+                logger.info("Cloud link already exists for '%s'", site.name)
+                continue
+            session.add(CloudPollLinkRecord(
+                site_id=site.id,
+                aggregator_host=link.aggregator_host.strip(),
+                aggregator_port=link.aggregator_port,
+                link_type=link.link_type,
+                allow_list_risk_accepted=link.allow_list_risk_accepted,
+            ))
+            logger.info("Created cloud link for '%s' (%s)", site.name, link.link_type)
+        await session.flush()
 
         # ------------------------------------------------------------------ #
         # 2. Devices                                                          #
@@ -497,6 +518,7 @@ def main() -> None:
     sources.add_parser(
         "mock-modbus-edge", help="the edge-mode site on the mock-modbus devices (Site With Edge Box)"
     )
+    sources.add_parser("ricu", help="the RICU site (RTAC aggregator + flywheel read directly)")
     powerflow = sources.add_parser("powerflow", help="one of powerflow's simulated default sites")
     powerflow.add_argument("site", help="powerflow site, e.g. 2bess_1pv")
     powerflow.add_argument(
@@ -507,6 +529,8 @@ def main() -> None:
     args = parser.parse_args()
     if args.source == "powerflow":
         data = powerflow_seed_data(args.site)
+    elif args.source == "ricu":
+        data = ricu_seed_data()
     elif args.source == "mock-modbus-edge":
         data = mock_modbus_edge_seed_data()
     else:

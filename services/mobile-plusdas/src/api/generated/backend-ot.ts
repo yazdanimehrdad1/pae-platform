@@ -2834,7 +2834,7 @@ export interface components {
             } | null;
             /**
              * Byte Order
-             * @default big-endian
+             * @default big
              */
             byte_order: string;
             /**
@@ -2904,8 +2904,8 @@ export interface components {
             } | null;
             /**
              * Byte Order
-             * @description Byte order for interpretation
-             * @default big-endian
+             * @description Byte order within each register: big or little
+             * @default big
              */
             byte_order: string;
             /**

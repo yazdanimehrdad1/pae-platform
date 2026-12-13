@@ -130,7 +130,7 @@ class DevicePointData(BaseModel):
     unit: str | None = None
     bitfield_detail: dict[str, str] | None = None
     enum_detail: dict[str, str] | None = None
-    byte_order: str = "big-endian"
+    byte_order: str = "big"
     word_order: str = "msw_first"
 
 

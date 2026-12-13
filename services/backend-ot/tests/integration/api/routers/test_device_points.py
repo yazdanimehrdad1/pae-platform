@@ -105,6 +105,23 @@ class TestBulkUpsert:
         assert device.scan_ranges.holding == [RegisterRange(start_index=100, count=6)]
         assert device.scan_ranges_locked is False
 
+    async def test_byte_order_defaults_to_big(self, client, db: asyncpg.Connection):
+        """The UI and CSV offer big / little, so a point created without one is 'big' (API and DB)."""
+        site_id, device_id = await make_device(client)
+        body = DevicePointsBulkRequest(points=[point_request(name="active_power", address=100)])
+        response = await client.put(
+            f"{points_url(site_id, device_id)}/bulk",
+            json=body.model_dump(mode="json", by_alias=True, exclude={"points": {"__all__": {"byte_order"}}}),
+        )
+        assert response.status_code == 200, response.text
+        (point,) = DEVICE_POINT_LIST.validate_python(response.json())
+        assert point.byte_order == "big"
+        column_default = await db.fetchval(
+            "SELECT column_default FROM information_schema.columns"
+            " WHERE table_name = 'device_points' AND column_name = 'byte_order'"
+        )
+        assert column_default.startswith("'big'")
+
     async def test_existing_name_is_updated_not_duplicated(self, client):
         site_id, device_id = await make_device(client)
         await upsert_points(client, site_id, device_id, [point_request(unit="kW")])
