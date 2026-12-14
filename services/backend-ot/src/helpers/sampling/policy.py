@@ -1,16 +1,14 @@
 """When a chart gets every reading and when it gets plot values (see README.md, "Long windows").
 
 Decided by the window's length, never by how many readings it holds, so a window of up to
-RAW_WINDOW_MAX always returns every reading at its actual timestamp, at any poll rate.
+HISTORIAN_RAW_READINGS_MAX_WINDOW always returns every reading at its actual timestamp, at any poll rate.
 """
 
-from datetime import datetime, timedelta
+from datetime import datetime
 
-RAW_WINDOW_MAX = timedelta(days=1)
-
-# Bounds of the `max_points` query parameter (how many plot values a chart can use).
-MIN_PLOT_POINTS = 100
-MAX_PLOT_POINTS = 5000
+from constants.historian import (
+    HISTORIAN_RAW_READINGS_MAX_WINDOW,
+)
 
 MAX_POINTS_DESCRIPTION = (
     "For a chart: how many plot values a series may use (about the chart's width in pixels). Needs a "
@@ -23,5 +21,5 @@ MAX_POINTS_DESCRIPTION = (
 
 def use_plot_values(start: datetime | None, end: datetime | None, max_points: int | None) -> bool:
     """True only when a chart asked for plot values (max_points) over a window longer than
-    RAW_WINDOW_MAX. A window of exactly RAW_WINDOW_MAX is still raw."""
-    return max_points is not None and start is not None and end is not None and end - start > RAW_WINDOW_MAX
+    HISTORIAN_RAW_READINGS_MAX_WINDOW. A window of exactly HISTORIAN_RAW_READINGS_MAX_WINDOW is still raw."""
+    return max_points is not None and start is not None and end is not None and end - start > HISTORIAN_RAW_READINGS_MAX_WINDOW

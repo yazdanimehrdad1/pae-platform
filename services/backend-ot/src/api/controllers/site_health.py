@@ -9,13 +9,9 @@ from datetime import UTC, datetime
 
 import db.devices as devices_db
 import db.sites as sites_db
+from constants.sites import SITE_HEALTH_SEVERITY_ORDER
 from helpers.reads.device_points_readings import get_latest_readings_by_point_ids
-from helpers.sites.site_health import (
-    SEVERITY_ORDER,
-    alarm_points,
-    device_alarm_status,
-    site_alarm_counts,
-)
+from helpers.sites.site_health import alarm_points, device_alarm_status, site_alarm_counts
 from schemas.api_models import DeviceWithPoints, Severity, SiteHealthResponse
 from utils.exceptions import NotFoundError
 
@@ -45,7 +41,7 @@ async def get_site_health(
     if site is None:
         raise NotFoundError(f"Site with id {site_id} not found")
 
-    severity_filter = sorted(set(severities), key=SEVERITY_ORDER.index) if severities else None
+    severity_filter = sorted(set(severities), key=SITE_HEALTH_SEVERITY_ORDER.index) if severities else None
     device_ids_filter = sorted(set(device_ids)) if device_ids else None
     devices = _select_devices(site_id, await devices_db.get_all_devices(site_id), device_ids_filter)
 

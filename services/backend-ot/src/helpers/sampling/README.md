@@ -32,10 +32,10 @@ They are never moved onto a grid. Everything below keeps those timestamps.
 When something needs values from several points at "the same time", it lines them up at their
 own sample times, never at resampled ones:
 
-- **One poll cycle is one aligned time.** Timestamps within `ALIGN_TOLERANCE` (1 s) of each
+- **One poll cycle is one aligned time.** Timestamps within `HISTORIAN_ALIGN_TIMESTAMP_TOLERANCE` (1 s) of each
   other collapse into one aligned time, the cluster's last timestamp.
 - **Each series carries its last value forward**, for at most `default_max_gap()`
-  (`MAX_GAP_POLL_INTERVALS` = 3 poll intervals, 30 s by default), so one missed poll doesn't
+  (`HISTORIAN_ALIGN_MAX_GAP_POLL_INTERVALS` = 3 poll intervals, 30 s by default), so one missed poll doesn't
   blank the result.
 - **Missing data leaves a gap.** A time where a series has nothing that recent gives no value,
   never a made-up one.
@@ -61,7 +61,7 @@ So a function's line sits on the same timestamps as the raw points charted next 
 ## 5. The chart (web-plusdas, `src/features/historian/sampling/`)
 
 - **Poll-cycle rows.** `buildChartRows` merges readings within `ROW_TOLERANCE_MS` (1000 ms, the
-  same tolerance as `ALIGN_TOLERANCE`) into one row, at the cycle's last timestamp. Values are
+  same tolerance as `HISTORIAN_ALIGN_TIMESTAMP_TOLERANCE`) into one row, at the cycle's last timestamp. Values are
   never changed. The discrete renderers (state lanes, step lines) use these rows.
 - **One line per series.** Analog lines are drawn from each series' own samples
   (`buildLineSeries`), so a series keeps its own rate and lines stay continuous even when series
@@ -76,7 +76,7 @@ poll rate:
 
 | Window | What a chart gets |
 |---|---|
-| up to and including 24 hours (`RAW_WINDOW_MAX`) | **Every reading at its actual timestamp.** `limit` is ignored, so nothing is capped (not even past the endpoint's 10,000). |
+| up to and including 24 hours (`HISTORIAN_RAW_READINGS_MAX_WINDOW`) | **Every reading at its actual timestamp.** `limit` is ignored, so nothing is capped (not even past the endpoint's 10,000). |
 | longer than 24 hours | **Plot values** (below). |
 
 **Plot values** are a subset of the real readings, as OSIsoft PI plots long ranges. Nothing is
@@ -130,9 +130,9 @@ Improvement steps (not done yet):
 
 | Constant | backend-ot | web-plusdas |
 |---|---|---|
-| One poll cycle | `alignment.py::ALIGN_TOLERANCE` = 1 s | `sampling/constants.ts::ROW_TOLERANCE_MS` = 1000 |
-| Raw window | `policy.py::RAW_WINDOW_MAX` = 24 hours | (decided by backend-ot only) |
-| Plot values per series | `policy.py::MIN_PLOT_POINTS`..`MAX_PLOT_POINTS` = 100..5000 | `sampling/constants.ts::PLOT_POINTS` = 2000 |
+| One poll cycle | `constants/historian.py::HISTORIAN_ALIGN_TIMESTAMP_TOLERANCE` = 1 s | `sampling/constants.ts::ROW_TOLERANCE_MS` = 1000 |
+| Raw window | `constants/historian.py::HISTORIAN_RAW_READINGS_MAX_WINDOW` = 24 hours | (decided by backend-ot only) |
+| Plot values per series | `constants/historian.py::HISTORIAN_PLOT_MIN_POINTS`..`HISTORIAN_PLOT_MAX_POINTS` = 100..5000 | `sampling/constants.ts::PLOT_POINTS` = 2000 |
 
 ## 9. Files and hooks
 

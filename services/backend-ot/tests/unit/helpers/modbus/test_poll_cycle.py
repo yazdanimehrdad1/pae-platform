@@ -10,7 +10,7 @@ read failed last cycle is read last; a lane's timeout follows the devices it rea
 
 from datetime import UTC, datetime
 
-from constants import MODBUS_MAX_REGISTERS_PER_READ
+from constants.modbus import MODBUS_MAX_REGISTERS_PER_READ
 from helpers.modbus.poll_cycle import build_poll_cycle, scan_range_chunks
 from schemas.api_models import CloudLinkResponse, DeviceScanRanges, DeviceWithPoints, RegisterRange
 from schemas.internal_models import EndpointLane, ModbusEndpoint, RegisterChunk, SitePollInput

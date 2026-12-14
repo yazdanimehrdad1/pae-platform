@@ -5,6 +5,7 @@ from typing import Literal, Self
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
+from constants.reports import REPORT_MAX_WINDOW_DAYS
 from schemas.api_models.alarms import AlarmSeverity
 from schemas.api_models.types import DeviceType
 from schemas.reports.definition import BlockKind, PointStat, ReportDefinition, ReportWindow
@@ -15,7 +16,6 @@ from schemas.site_profiles import EndpointOutput, FunctionKind
 ReportRunStatus = Literal["queued", "running", "succeeded", "failed"]
 ReportRunTrigger = Literal["manual", "schedule"]
 
-MAX_WINDOW_DAYS = 92
 
 
 # --- Templates ---------------------------------------------------------------------------
@@ -148,7 +148,7 @@ class ReportCatalogResponse(BaseModel):
     timezone: str
     block_kinds: list[BlockKind]
     point_stats: list[PointStat]
-    max_window_days: int = MAX_WINDOW_DAYS
+    max_window_days: int = REPORT_MAX_WINDOW_DAYS
     site_functions: list[ReportSiteFunction] = Field(default_factory=list)
     alarms: list[ReportAlarm] = Field(default_factory=list, description="The site's live alarms, by name")
     text_variables: ReportTextVariables = Field(default_factory=ReportTextVariables)

@@ -4,7 +4,7 @@ A lane is read over a single connection, so an endpoint that allows one session 
 never asked for two. Devices of several sites that share an endpoint share its lane.
 """
 
-from constants import MODBUS_MAX_REGISTERS_PER_READ
+from constants.modbus import MODBUS_MAX_REGISTERS_PER_READ
 from schemas.api_models import DeviceScanRanges, DeviceWithPoints
 from schemas.internal_models import (
     DeviceRead,

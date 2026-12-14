@@ -19,10 +19,9 @@ from fastapi.responses import JSONResponse
 from fastapi.routing import APIRoute
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
+from constants.api_errors import API_INTERNAL_ERROR_MESSAGE
 from logger import get_logger
 from utils.exceptions import AppError
-
-INTERNAL_ERROR_DETAIL = "An internal server error occurred"
 
 
 def app_error_detail(error: AppError) -> dict[str, Any]:
@@ -55,7 +54,7 @@ def _with_internal_error(endpoint: Callable[..., Awaitable[Any]]) -> Callable[..
         except Exception as e:
             endpoint_logger.error(f"Unexpected error: {e}", exc_info=True)
             raise HTTPException(
-                status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail=INTERNAL_ERROR_DETAIL
+                status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail=API_INTERNAL_ERROR_MESSAGE
             ) from e
 
     return endpoint_with_internal_error

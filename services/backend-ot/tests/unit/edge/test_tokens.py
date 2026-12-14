@@ -7,7 +7,8 @@ prefix shown in the UI is the start of the token and doesn't reveal it.
 
 import hashlib
 
-from edge.tokens import TOKEN_PREFIX, hash_token, new_token
+from constants.edge import EDGE_TOKEN_PREFIX
+from edge.tokens import hash_token, new_token
 
 
 class TestNewToken:
@@ -22,7 +23,7 @@ class TestNewToken:
 
     def test_prefix_is_the_start_and_short(self) -> None:
         token = new_token()
-        assert token.token.startswith(TOKEN_PREFIX)
+        assert token.token.startswith(EDGE_TOKEN_PREFIX)
         assert token.token.startswith(token.token_prefix)
         assert len(token.token_prefix) <= 16
         assert len(token.token) > len(token.token_prefix) + 32

@@ -9,6 +9,12 @@ increase, ranges are ordered, panel types take only their own fields, and the de
 import pytest
 from pydantic import ValidationError
 
+from constants.dashboards import (
+    DASHBOARD_GRID_COLUMNS,
+    DASHBOARD_MAX_HISTOGRAM_TARGETS,
+    DASHBOARD_MAX_PANELS,
+    DASHBOARD_MIN_HISTOGRAM_BINS,
+)
 from schemas.dashboards import (
     BarGaugePanel,
     DashboardDefinition,
@@ -25,12 +31,6 @@ from schemas.dashboards import (
     TextPanel,
     Threshold,
     TimeseriesPanel,
-)
-from schemas.dashboards.definition import (
-    GRID_COLUMNS,
-    MAX_HISTOGRAM_TARGETS,
-    MAX_PANELS,
-    MIN_HISTOGRAM_BINS,
 )
 
 GRID = GridPosition(x=0, y=0, w=6, h=4)
@@ -59,10 +59,10 @@ class TestDefaults:
 class TestGrid:
     def test_panel_must_fit_the_columns(self):
         with pytest.raises(ValidationError, match="x \\+ w"):
-            GridPosition(x=GRID_COLUMNS - 2, y=0, w=4, h=4)
+            GridPosition(x=DASHBOARD_GRID_COLUMNS - 2, y=0, w=4, h=4)
 
     def test_full_width_fits(self):
-        assert GridPosition(x=0, y=0, w=GRID_COLUMNS, h=1).w == GRID_COLUMNS
+        assert GridPosition(x=0, y=0, w=DASHBOARD_GRID_COLUMNS, h=1).w == DASHBOARD_GRID_COLUMNS
 
     @pytest.mark.parametrize("field", ["w", "h"])
     def test_size_is_at_least_one(self, field: str):
@@ -82,7 +82,7 @@ class TestPanels:
 
     def test_at_most_max_panels(self):
         with pytest.raises(ValidationError):
-            DashboardDefinition(panels=[text(f"p{index}") for index in range(MAX_PANELS + 1)])
+            DashboardDefinition(panels=[text(f"p{index}") for index in range(DASHBOARD_MAX_PANELS + 1)])
 
     def test_timeseries_needs_a_target(self):
         with pytest.raises(ValidationError):
@@ -144,9 +144,9 @@ class TestNewPanelTypes:
     def test_histogram_bins_targets_and_range(self):
         assert HistogramPanel(type="histogram", id="h", grid=GRID, targets=[POINT]).bins == 20
         with pytest.raises(ValidationError):
-            HistogramPanel(type="histogram", id="h", grid=GRID, targets=[POINT], bins=MIN_HISTOGRAM_BINS - 1)
+            HistogramPanel(type="histogram", id="h", grid=GRID, targets=[POINT], bins=DASHBOARD_MIN_HISTOGRAM_BINS - 1)
         with pytest.raises(ValidationError):
-            HistogramPanel(type="histogram", id="h", grid=GRID, targets=[POINT] * (MAX_HISTOGRAM_TARGETS + 1))
+            HistogramPanel(type="histogram", id="h", grid=GRID, targets=[POINT] * (DASHBOARD_MAX_HISTOGRAM_TARGETS + 1))
         with pytest.raises(ValidationError, match="min and max"):
             HistogramPanel(type="histogram", id="h", grid=GRID, targets=[POINT], min=2, max=1)
 

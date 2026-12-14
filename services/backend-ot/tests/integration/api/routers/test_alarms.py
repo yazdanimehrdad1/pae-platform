@@ -22,6 +22,7 @@ import pytest
 from httpx import AsyncClient
 from pydantic import TypeAdapter
 
+from constants.alarms import ALARM_MAX_ENABLED_PER_SITE
 from integration.factories import (
     create_alarm,
     create_device,
@@ -36,7 +37,6 @@ from schemas.api_models import (
     VirtualConditionGroup,
 )
 from schemas.api_models.alarms import (
-    MAX_ENABLED_ALARMS,
     ActiveAlarmsSummaryResponse,
     AlarmDefinitionCreateRequest,
     AlarmDefinitionResponse,
@@ -156,7 +156,7 @@ class TestCreateUserAlarm:
 class TestEnabledLimit:
     async def test_at_most_twenty_alarms_are_enabled_per_site(self, client):
         site_id, _, (power, *_) = await site_with_points(client)
-        for index in range(MAX_ENABLED_ALARMS):
+        for index in range(ALARM_MAX_ENABLED_PER_SITE):
             await create_alarm(client, site_id, threshold_alarm(f"a{index}", power.id))
 
         one_more = threshold_alarm("a20", power.id)
@@ -174,7 +174,7 @@ class TestEnabledLimit:
 
     async def test_a_profile_alarm_synced_onto_a_full_site_starts_disabled(self, client):
         site_id, _, (power, *_) = await site_with_points(client)
-        for index in range(MAX_ENABLED_ALARMS):
+        for index in range(ALARM_MAX_ENABLED_PER_SITE):
             await create_alarm(client, site_id, threshold_alarm(f"a{index}", power.id))
         to_profile = await client.put(f"/api/sites/{site_id}", json=SiteUpdateRequest(profile="alpha_solar").model_dump(mode="json", exclude_unset=True))
         assert to_profile.status_code == 200, to_profile.text

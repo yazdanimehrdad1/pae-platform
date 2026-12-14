@@ -6,7 +6,7 @@ readings and call these; nothing computed here is written anywhere.
 Inputs usually come from different devices, polled a moment apart, so their timestamps don't
 match. They are lined up by helpers.sampling.alignment: each input carries its last value
 forward, for at most `max_gap`, output samples are produced at the inputs' timestamps, and one
-poll cycle across devices (ALIGN_TOLERANCE) collapses into one output sample.
+poll cycle across devices (HISTORIAN_ALIGN_TIMESTAMP_TOLERANCE) collapses into one output sample.
 """
 
 from collections.abc import Mapping
@@ -20,7 +20,7 @@ from schemas.internal_models import TimestampedValue
 
 
 def input_max_gap() -> timedelta:
-    """How long an input's value is used after it was read (MAX_GAP_POLL_INTERVALS polls)."""
+    """How long an input's value is used after it was read (HISTORIAN_ALIGN_MAX_GAP_POLL_INTERVALS polls)."""
     return default_max_gap()
 
 

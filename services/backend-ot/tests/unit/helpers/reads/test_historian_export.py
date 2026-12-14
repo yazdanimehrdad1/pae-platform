@@ -47,7 +47,9 @@ class TestTrendCsv:
 
     def test_no_readings_is_the_header_only(self):
         columns = [ExportColumn(header="Meter / Energy", values={})]
-        assert rows_of(trend_csv(columns, ZoneInfo("UTC"))) == [["timestamp (UTC)", "Meter / Energy"]]
+        assert rows_of(trend_csv(columns, ZoneInfo("UTC"))) == [
+            ["timestamp (UTC)", "Meter / Energy"]
+        ]
 
     def test_a_header_with_a_comma_stays_one_cell(self):
         columns = [ExportColumn(header="Relay 1, Main / Breaker", values={T0: 1.0})]
@@ -66,12 +68,18 @@ class TestNames:
 
     def test_export_file_name_uses_the_local_start_date(self):
         local_start = T0.astimezone(ZoneInfo("Asia/Tokyo"))
-        assert export_file_name("Site A", "Battery", local_start, "csv") == "Site_A-Battery-2026-12-14.csv"
+        assert (
+            export_file_name("Site A", "Battery", local_start, "csv")
+            == "Site_A-Battery-2026-12-14.csv"
+        )
 
 
 class TestZipFiles:
     def test_every_file_under_its_name_in_order(self):
-        files = [ExportFile(name="01-a.csv", content="x\n1\n"), ExportFile(name="02-b.csv", content="y\n2\n")]
+        files = [
+            ExportFile(name="01-a.csv", content="x\n1\n"),
+            ExportFile(name="02-b.csv", content="y\n2\n"),
+        ]
         with zipfile.ZipFile(io.BytesIO(zip_files(files))) as archive:
             assert archive.namelist() == ["01-a.csv", "02-b.csv"]
             assert archive.read("02-b.csv").decode("utf-8") == "y\n2\n"

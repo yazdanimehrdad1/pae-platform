@@ -4,10 +4,8 @@ from datetime import datetime
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from constants.dashboards import DASHBOARD_MAX_RANK
 from schemas.dashboards.definition import DashboardDefinition, PanelType, TargetRule
-
-# How many dashboards of a site the Sites page shows (ranks 1 to this).
-MAX_DASHBOARD_RANK = 5
 
 
 class SiteDashboardCreateRequest(BaseModel):
@@ -45,7 +43,7 @@ class SiteDashboardRankingRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     dashboard_ids: list[int] = Field(
-        ..., max_length=MAX_DASHBOARD_RANK, description=f"At most {MAX_DASHBOARD_RANK} dashboards of the site, each once"
+        ..., max_length=DASHBOARD_MAX_RANK, description=f"At most {DASHBOARD_MAX_RANK} dashboards of the site, each once"
     )
 
 
@@ -60,7 +58,7 @@ class SiteDashboardResponse(BaseModel):
     rank: int | None = Field(
         ...,
         ge=1,
-        le=MAX_DASHBOARD_RANK,
+        le=DASHBOARD_MAX_RANK,
         description="Its place on the Sites page (1 first, unique per site); null: not shown there",
     )
     definition: DashboardDefinition

@@ -15,12 +15,12 @@ from collections.abc import Callable
 from datetime import datetime
 from typing import cast
 
+from constants.reports import REPORT_TEXT_MISSING_VALUE
 from schemas.reports.api import ReportTextVariable, ReportTextVariables
 from schemas.reports.definition import PointStat
 from schemas.reports.internal import PointStatValues, ReportSiteContext
 
 TOKEN = re.compile(r"\{([a-z_]+)(?::(\d+)\.([a-z_]+))?\}")
-MISSING_VALUE = "—"
 
 SITE_VARIABLES: dict[str, str] = {
     "site_name": "Site name",
@@ -139,7 +139,7 @@ def render_text(
             value = stats_by_point.get(point.id, {}).get(cast(PointStat, field))
             if field == "count":
                 return str(int(value or 0))
-            return format_number(value) if value is not None else MISSING_VALUE
+            return format_number(value) if value is not None else REPORT_TEXT_MISSING_VALUE
         return match.group(0)
 
     return TOKEN.sub(fill, body)

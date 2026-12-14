@@ -9,10 +9,9 @@ from collections.abc import Collection
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from constants.devices import DEVICE_POINT_BIT_DATA_TYPE_PREFIXES
 from schemas.db_models.orm_models import DevicePoint
 from utils.exceptions import ValidationError
-
-BIT_CAPABLE_TYPE_PREFIXES = ("bitfield", "status_word")
 
 
 async def check_input_points(
@@ -48,5 +47,5 @@ async def check_input_points(
             )
     for point_id in bit_test_point_ids:
         point = points_by_id[point_id]
-        if not point.data_type.startswith(BIT_CAPABLE_TYPE_PREFIXES):
+        if not point.data_type.startswith(DEVICE_POINT_BIT_DATA_TYPE_PREFIXES):
             raise ValidationError(f"Bit conditions need a bitfield point; '{point.name}' is {point.data_type}")

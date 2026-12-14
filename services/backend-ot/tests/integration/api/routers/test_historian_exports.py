@@ -41,7 +41,11 @@ def export_url(site_id: int) -> str:
 
 def export_body(trends: list[HistorianExportTrend], **fields: object) -> dict[str, object]:
     request = HistorianExportRequest.model_validate(
-        {"trends": [trend.model_dump() for trend in trends], "start_time": WINDOW_START, "end_time": WINDOW_END}
+        {
+            "trends": [trend.model_dump() for trend in trends],
+            "start_time": WINDOW_START,
+            "end_time": WINDOW_END,
+        }
         | fields
     )
     return request.model_dump(mode="json", exclude_none=True)
@@ -57,10 +61,15 @@ async def arrange_site(
     """A site with a battery device of two points, no readings yet."""
     site = await create_site(client, name=site_name, timezone=timezone)
     device = await create_device(client, site.site_id, name="Battery")
-    soc, power = await upsert_points(client, site.site_id, device.device_id, [
-        point_request(name="SOC", address=100, unit="%"),
-        point_request(name="Power", address=110, unit="kW"),
-    ])
+    soc, power = await upsert_points(
+        client,
+        site.site_id,
+        device.device_id,
+        [
+            point_request(name="SOC", address=100, unit="%"),
+            point_request(name="Power", address=110, unit="kW"),
+        ],
+    )
     return site.site_id, soc, power
 
 
@@ -105,7 +114,11 @@ class TestOneTrend:
     ):
         site_id, soc, _ = await arrange_site(client, timezone="UTC")
         start = T0 - timedelta(days=3)
-        await insert_readings(db, soc, [(start + timedelta(minutes=minute), float(minute)) for minute in range(3 * 24 * 60)])
+        await insert_readings(
+            db,
+            soc,
+            [(start + timedelta(minutes=minute), float(minute)) for minute in range(3 * 24 * 60)],
+        )
 
         trend = HistorianExportTrend(name="SOC", point_ids=[soc.id])
         response = await client.post(
@@ -129,7 +142,9 @@ class TestOneTrend:
 
 
 class TestSeveralTrends:
-    async def test_a_zip_with_one_csv_per_trend_in_order(self, client: AsyncClient, db: asyncpg.Connection):
+    async def test_a_zip_with_one_csv_per_trend_in_order(
+        self, client: AsyncClient, db: asyncpg.Connection
+    ):
         site_id, soc, power = await arrange_site(client)
         await insert_reading(db, soc, T0, 50, 50.0)
         await insert_reading(db, power, T0, 7, 7.0)
@@ -179,7 +194,9 @@ class TestErrors:
     async def test_over_the_reading_budget_is_400(
         self, client: AsyncClient, db: asyncpg.Connection, monkeypatch: pytest.MonkeyPatch
     ):
-        monkeypatch.setattr(historian_exports_controller, "MAX_EXPORT_READINGS", 2)
+        monkeypatch.setattr(
+            historian_exports_controller, "HISTORIAN_EXPORT_MAX_READINGS_PER_EXPORT", 2
+        )
         site_id, soc, power = await arrange_site(client)
         await insert_reading(db, soc, T0, 1, 1.0)
         await insert_reading(db, soc, T0 + timedelta(seconds=10), 2, 2.0)
@@ -198,6 +215,8 @@ class TestErrors:
         trend = HistorianExportTrend(name="T", point_ids=[soc.id])
         valid = export_body([trend])
 
-        response = await client.post(export_url(site_id), json=valid | {"end_time": valid["start_time"]})
+        response = await client.post(
+            export_url(site_id), json=valid | {"end_time": valid["start_time"]}
+        )
 
         assert response.status_code == 422

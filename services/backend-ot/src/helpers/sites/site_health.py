@@ -7,6 +7,7 @@ A point is set when its latest reading is non-zero; one that has never reported 
 
 from collections.abc import Collection, Iterable
 
+from constants.sites import SITE_HEALTH_SEVERITY_ORDER
 from helpers.reads.calculate_reads import translate_bitfield_to_named_map, translate_enum_value
 from schemas.api_models import (
     ActivePointAlarm,
@@ -17,9 +18,6 @@ from schemas.api_models import (
     Severity,
 )
 from schemas.internal_models import PointReading
-
-# Highest first: the order highest_severity picks from.
-SEVERITY_ORDER: tuple[Severity, ...] = ("HIGH", "MEDIUM", "LOW")
 
 
 def alarm_points(
@@ -64,7 +62,7 @@ def active_point_alarm(point: DevicePointResponse, reading: PointReading) -> Act
 def highest_severity(severities: Iterable[Severity | None]) -> Severity | None:
     """The highest of the given severities (HIGH > MEDIUM > LOW); None when there is none."""
     present = set(severities)
-    return next((severity for severity in SEVERITY_ORDER if severity in present), None)
+    return next((severity for severity in SITE_HEALTH_SEVERITY_ORDER if severity in present), None)
 
 
 def device_alarm_status(

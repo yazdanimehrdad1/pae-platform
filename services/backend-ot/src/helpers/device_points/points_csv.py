@@ -24,6 +24,9 @@ import re
 from collections.abc import Sequence
 from typing import Literal, cast, get_args
 
+from constants.points_csv import (
+    POINTS_CSV_LABEL_SEPARATOR,
+)
 from schemas.api_models.types import DataType, PointClass, Severity, register_size
 from schemas.points_csv_models import PollKind, StoredPoint
 
@@ -59,19 +62,10 @@ FIELD_BY_HEADER: dict[str, str] = {
     **{header_key(header): name for name, header in COLUMNS},
     **{name: name for name, _ in COLUMNS},
 }
-# Larger files are refused before parsing (the request body limit is the router's).
-MAX_ROWS = 2000
-MAX_ADDRESS = 65535
-MAX_NAME_LENGTH = 255
-MAX_UNIT_LENGTH = 50
 
 POLL_KINDS: tuple[str, ...] = get_args(PollKind)
 POINT_CLASSES: tuple[str, ...] = get_args(PointClass)
 SEVERITIES: tuple[str, ...] = get_args(Severity)
-BYTE_ORDERS = ("big", "little")
-WORD_ORDERS = ("msw_first", "lsw_first")
-RECORD_VALUES = {"yes": True, "no": False, "true": True, "false": False, "1": True, "0": False}
-LABEL_SEPARATOR = "; "
 # The fields compared to tell a changed point from an unchanged one (CSV names).
 COMPARED_FIELDS: tuple[str, ...] = (
     "poll_kind",
@@ -110,7 +104,7 @@ def format_labels(detail: dict[str, str] | None) -> str:
     keys = sorted(
         detail, key=lambda key: (not key.isdigit(), int(key) if key.isdigit() else 0, key)
     )
-    return LABEL_SEPARATOR.join(f"{key}={detail[key]}" for key in keys)
+    return POINTS_CSV_LABEL_SEPARATOR.join(f"{key}={detail[key]}" for key in keys)
 
 
 def parse_labels(text: str, data_type: str) -> tuple[dict[str, str] | None, str | None]:

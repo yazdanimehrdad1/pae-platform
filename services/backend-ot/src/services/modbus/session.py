@@ -19,6 +19,7 @@ from pymodbus.client import ModbusTcpClient
 from pymodbus.exceptions import ConnectionException, ModbusException
 
 from config import settings
+from constants.modbus import MODBUS_POLL_DEADLINE_MISSED_MESSAGE, MODBUS_POLL_DEADLINE_MISSED_STATUS
 from helpers.modbus import translate_modbus_error
 from schemas.internal_models import (
     DeviceRead,
@@ -122,9 +123,6 @@ class ModbusSession:
 
 OpenSession = Callable[[ModbusEndpoint, float], LaneSession]
 
-_DEADLINE_STATUS = 504
-_DEADLINE_MESSAGE = "Not read: the poll cycle's deadline was reached"
-
 
 def _failed(chunk: RegisterChunk, status_code: int, error_message: str) -> FailedScanRange:
     return FailedScanRange(
@@ -185,7 +183,13 @@ def run_lane(
                     result.failed_ranges.append(_failed(chunk, *connection_lost))
                     continue
                 if clock() + lane.timeout_s > cycle_end:
-                    result.failed_ranges.append(_failed(chunk, _DEADLINE_STATUS, _DEADLINE_MESSAGE))
+                    result.failed_ranges.append(
+                        _failed(
+                            chunk,
+                            MODBUS_POLL_DEADLINE_MISSED_STATUS,
+                            MODBUS_POLL_DEADLINE_MISSED_MESSAGE,
+                        )
+                    )
                     continue
                 try:
                     registers = session.read(

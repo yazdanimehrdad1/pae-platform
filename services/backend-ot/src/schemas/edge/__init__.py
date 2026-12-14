@@ -6,7 +6,6 @@ from schemas.edge.collectors import (
     EdgeCollectorTokenResponse,
 )
 from schemas.edge.device_status import (
-    MAX_DEVICES_PER_REPORT,
     EdgeDeviceHealth,
     EdgeDeviceReadState,
     EdgeDeviceStatus,
@@ -21,7 +20,6 @@ from schemas.edge.poll_plan import (
     EdgePollPoint,
 )
 from schemas.edge.readings_upload import (
-    MAX_BATCHES_PER_UPLOAD,
     EdgeDeviceBatch,
     EdgePointValue,
     EdgeReadingsResult,
@@ -30,8 +28,6 @@ from schemas.edge.readings_upload import (
 
 __all__ = [
     "FINGERPRINT_DESCRIPTION",
-    "MAX_BATCHES_PER_UPLOAD",
-    "MAX_DEVICES_PER_REPORT",
     "EdgeCollectorResponse",
     "EdgeCollectorSettings",
     "EdgeCollectorTokenResponse",

@@ -115,6 +115,15 @@ integration tests, and seed/mock data alike.
   field (`valid.model_dump(mode="json") | {"name": ""}`) so the corruption is explicit.
 - Validate raw input with `Model.model_validate(raw)`, not `Model(**raw)`.
 
+## Constants live in `src/constants/`, nowhere else
+Every fixed value (limit, size, duration, pattern, fixed text, job id) is defined in
+`src/constants/<category>.py` (modbus, historian, dashboards, reports, edge, ...; the list is in its
+`__init__.py`) and imported from there: never a module-level constant in a controller, router,
+helper or schema. Values set per environment go in `config.py` instead; a site's own values stay in
+its site profile package. Name each one `<FEATURE>_<WHAT>` (`HISTORIAN_EXPORT_MAX_READINGS_PER_EXPORT`,
+not `MAX_READINGS`) with a one-line comment on what it is for. The constants modules import only the
+standard library (annotation-only types under `TYPE_CHECKING`), so schemas can import them freely.
+
 ## Unit tests are required for every feature and bug fix
 Every new feature, behavior change, or bug fix ships with unit tests **in the same change**.
 A change is not done until `make test` passes and `make lint` is clean.

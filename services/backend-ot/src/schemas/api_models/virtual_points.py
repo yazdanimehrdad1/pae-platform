@@ -19,18 +19,17 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Discriminator, Field, Tag, model_validator
 
+from constants.virtual_points import (
+    VIRTUAL_POINT_BIT_OPERATORS,
+    VIRTUAL_POINT_MAX_CALCULATION_INPUTS,
+    VIRTUAL_POINT_MAX_CASES,
+    VIRTUAL_POINT_MAX_CONDITION_GROUP_DEPTH,
+    VIRTUAL_POINT_MAX_CONDITION_OUTPUT_VALUE,
+    VIRTUAL_POINT_MAX_ITEMS_PER_GROUP,
+)
+
 ComparisonOperator = Literal[">", "<", ">=", "<=", "==", "!="]
 BitOperator = Literal["bit_set", "bit_clear"]
-COMPARISON_OPERATORS: tuple[str, ...] = (">", "<", ">=", "<=", "==", "!=")
-BIT_OPERATORS: tuple[str, ...] = ("bit_set", "bit_clear")
-
-# A case's top-level group plus one nested level.
-MAX_GROUP_DEPTH = 2
-MAX_GROUP_ITEMS = 20
-MAX_CASES = 10
-MAX_CALCULATION_INPUTS = 20
-# Condition outputs are stored as an enum16 point.
-MAX_CONDITION_OUTPUT = 65535
 
 
 class VirtualCondition(BaseModel):
@@ -56,7 +55,7 @@ class VirtualCondition(BaseModel):
 
     @model_validator(mode="after")
     def _check_operands(self) -> VirtualCondition:
-        if self.operator in BIT_OPERATORS:
+        if self.operator in VIRTUAL_POINT_BIT_OPERATORS:
             if self.bit is None:
                 raise ValueError(f"operator '{self.operator}' requires bit")
             if self.value is not None or self.compare_point_id is not None:
@@ -88,7 +87,7 @@ class VirtualConditionGroup(BaseModel):
             Annotated[VirtualCondition, Tag("condition")] | Annotated[VirtualConditionGroup, Tag("group")],
             Discriminator(_group_item_kind),
         ]
-    ] = Field(..., min_length=1, max_length=MAX_GROUP_ITEMS)
+    ] = Field(..., min_length=1, max_length=VIRTUAL_POINT_MAX_ITEMS_PER_GROUP)
 
     def depth(self) -> int:
         nested = [item.depth() for item in self.items if isinstance(item, VirtualConditionGroup)]
@@ -101,7 +100,7 @@ VirtualConditionGroup.model_rebuild()
 class VirtualCase(BaseModel):
     """When ``when`` holds, the point takes ``output``."""
 
-    output: int = Field(..., ge=0, le=MAX_CONDITION_OUTPUT, description="State value this case sets")
+    output: int = Field(..., ge=0, le=VIRTUAL_POINT_MAX_CONDITION_OUTPUT_VALUE, description="State value this case sets")
     label: str | None = Field(None, max_length=64, description="State name, stored in enum_detail")
     when: VirtualConditionGroup
 
@@ -109,16 +108,16 @@ class VirtualCase(BaseModel):
 class VirtualConditionDefinition(BaseModel):
     kind: Literal["condition"]
     cases: list[VirtualCase] = Field(
-        ..., min_length=1, max_length=MAX_CASES, description="Checked in order; the first match wins"
+        ..., min_length=1, max_length=VIRTUAL_POINT_MAX_CASES, description="Checked in order; the first match wins"
     )
-    default_output: int = Field(0, ge=0, le=MAX_CONDITION_OUTPUT, description="Output when no case matches")
+    default_output: int = Field(0, ge=0, le=VIRTUAL_POINT_MAX_CONDITION_OUTPUT_VALUE, description="Output when no case matches")
     default_label: str | None = Field(None, max_length=64, description="State name of default_output")
 
     @model_validator(mode="after")
     def _check_depth(self) -> VirtualConditionDefinition:
         for index, case in enumerate(self.cases):
-            if case.when.depth() > MAX_GROUP_DEPTH:
-                raise ValueError(f"case {index + 1}: groups nest at most {MAX_GROUP_DEPTH} levels deep")
+            if case.when.depth() > VIRTUAL_POINT_MAX_CONDITION_GROUP_DEPTH:
+                raise ValueError(f"case {index + 1}: groups nest at most {VIRTUAL_POINT_MAX_CONDITION_GROUP_DEPTH} levels deep")
         return self
 
 
@@ -127,7 +126,7 @@ class VirtualCalculationDefinition(BaseModel):
     function: Literal["sum", "avg", "min", "max", "difference", "ratio"] = Field(
         ..., description="difference = inputs[0] - inputs[1], ratio = inputs[0] / inputs[1]"
     )
-    inputs: list[int] = Field(..., min_length=1, max_length=MAX_CALCULATION_INPUTS, description="Point IDs")
+    inputs: list[int] = Field(..., min_length=1, max_length=VIRTUAL_POINT_MAX_CALCULATION_INPUTS, description="Point IDs")
     scale: float = Field(1.0, description="Applied after the function: result * scale + offset")
     offset: float = 0.0
 

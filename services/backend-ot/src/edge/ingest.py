@@ -6,17 +6,14 @@ gone. The fingerprint in the upload is only reported (it shows on the box's stat
 is what keeps stale readings out.
 """
 
-from datetime import datetime, timedelta
+from datetime import datetime
 
 from pydantic import BaseModel
 
 from acquisition.store_readings import store_readings
+from constants.edge import EDGE_READINGS_MAX_FUTURE_SKEW
 from schemas.acquisition import BatchReading, ReadingBatch
 from schemas.edge import EdgePollPlan, EdgeReadingsResult, EdgeReadingsUpload
-
-# A box's clock may run a little ahead; further ahead means a wrong clock, and a reading stored in the
-# future would sit on every chart's live edge.
-FUTURE_TOLERANCE = timedelta(minutes=5)
 
 
 class SortedUpload(BaseModel):
@@ -39,7 +36,7 @@ def sort_upload(site_id: int, plan: EdgePollPlan, upload: EdgeReadingsUpload, no
     rejected_batches = 0
     for batch in upload.batches:
         recorded_points = recorded_points_by_device.get(batch.device_id)
-        if recorded_points is None or batch.timestamp > now + FUTURE_TOLERANCE:
+        if recorded_points is None or batch.timestamp > now + EDGE_READINGS_MAX_FUTURE_SKEW:
             rejected_batches += 1
             continue
         values: dict[int, float | None] = {}  # one value per point: the last one sent wins

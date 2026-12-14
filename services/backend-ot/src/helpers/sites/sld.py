@@ -3,6 +3,7 @@ Single line diagram logic that needs no I/O: checking an SLD's device links agai
 devices, and turning point readings into an element's info-box values.
 """
 
+from constants.sites import POWER_UNIT_TO_KW_FACTOR
 from helpers.reads.calculate_reads import translate_enum_value
 from schemas.api_models import (
     SLD_ROLES_BY_NODE_TYPE,
@@ -13,7 +14,6 @@ from schemas.api_models import (
     SldValue,
 )
 from schemas.internal_models import PointReading
-from site_profiles.common.shared_helper_functions import POWER_UNIT_TO_KW
 
 # Roles whose value is shown in kW whatever the point's power unit (W, kW, MW).
 _POWER_ROLES: frozenset[SldRole] = frozenset({"power"})
@@ -51,8 +51,8 @@ def sld_value(role: SldRole, reading: PointReading) -> SldValue:
     """One role's value from its point's latest reading: power in kW, enums with their label."""
     value = reading.derived_value
     unit = reading.unit
-    if role in _POWER_ROLES and unit in POWER_UNIT_TO_KW:
-        value = None if value is None else value * POWER_UNIT_TO_KW[unit]
+    if role in _POWER_ROLES and unit in POWER_UNIT_TO_KW_FACTOR:
+        value = None if value is None else value * POWER_UNIT_TO_KW_FACTOR[unit]
         unit = "kW"
     label = None
     if value is not None and reading.enum_detail:

@@ -14,7 +14,7 @@ from collections.abc import Awaitable, Callable
 import pytest
 from pydantic import BaseModel, ValidationError
 
-from schemas.api_models.alarms import MAX_ENABLED_ALARMS
+from constants.alarms import ALARM_MAX_ENABLED_PER_SITE
 from schemas.site_profiles import AlarmCheck, AlarmContext
 from site_profiles.declarations.alarm import SiteAlarm
 from site_profiles.declarations.profile import SiteProfile
@@ -95,5 +95,5 @@ class TestValidateSiteAlarms:
 
     def test_powerflow_2bess_1pv_declares_its_15_alarms_within_the_site_limit(self):
         alarms = SITE_PROFILES_BY_KEY["powerflow_2bess_1pv"].alarms
-        assert len(alarms) == 15 < MAX_ENABLED_ALARMS
+        assert len(alarms) == 15 < ALARM_MAX_ENABLED_PER_SITE
         assert {declared.severity for declared in alarms} == {"HIGH", "MEDIUM", "LOW"}

@@ -1,14 +1,15 @@
 """Unit tests for helpers.sampling.alignment (lining up series from several points).
 
 Invariant guarded: series are lined up at their own sample times, never a resampled grid. One poll
-cycle across devices (within ALIGN_TOLERANCE) is one aligned time, each series carries its last
+cycle across devices (within HISTORIAN_ALIGN_TIMESTAMP_TOLERANCE) is one aligned time, each series carries its last
 value forward for at most `max_gap`, and a series with nothing recent enough is None, not a
 made-up value.
 """
 
 from datetime import UTC, datetime, timedelta
 
-from helpers.sampling.alignment import ALIGN_TOLERANCE, align_series, aligned_times
+from constants.historian import HISTORIAN_ALIGN_TIMESTAMP_TOLERANCE
+from helpers.sampling.alignment import align_series, aligned_times
 from schemas.internal_models import TimestampedValue
 
 T0 = datetime(2026, 9, 28, 10, 0, 0, tzinfo=UTC)
@@ -29,7 +30,7 @@ class TestAlignedTimes:
         assert offsets(aligned_times(series)) == [0.3, 10.3]
 
     def test_times_further_apart_than_the_tolerance_stay_separate(self):
-        apart = ALIGN_TOLERANCE.total_seconds() + 0.5
+        apart = HISTORIAN_ALIGN_TIMESTAMP_TOLERANCE.total_seconds() + 0.5
         assert offsets(aligned_times({1: [at(0, 1)], 2: [at(apart, 1)]})) == [0.0, apart]
 
     def test_each_series_keeps_its_own_rate(self):

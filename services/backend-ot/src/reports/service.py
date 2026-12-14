@@ -8,6 +8,7 @@ it was asked for, however long it waits in the queue.
 
 from datetime import UTC, datetime
 
+from constants.reports import REPORT_AD_HOC_RUN_NAME
 from helpers.common.date_time import resolve_timezone
 from reports import repository
 from reports.data_source import ReportDataSource
@@ -31,7 +32,6 @@ from schemas.reports.internal import ReportSiteContext
 from utils.exceptions import NotFoundError, ValidationError
 
 BLOCK_KINDS: list[BlockKind] = ["text", "kpi", "chart", "point_stats_table", "alarm_events_table"]
-AD_HOC_RUN_NAME = "Custom report"
 
 
 async def _site_context(site_id: int, data_source: ReportDataSource) -> ReportSiteContext:
@@ -135,7 +135,7 @@ async def request_run(
     window_start, window_end = _resolved_window(definition, context, now)
     return await repository.insert_run(
         site_id,
-        name=request.name or (template.name if template is not None else AD_HOC_RUN_NAME),
+        name=request.name or (template.name if template is not None else REPORT_AD_HOC_RUN_NAME),
         definition=definition,
         window_start=window_start,
         window_end=window_end,

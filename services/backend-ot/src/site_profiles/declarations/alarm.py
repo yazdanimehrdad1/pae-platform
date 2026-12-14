@@ -24,7 +24,8 @@ from collections.abc import Awaitable, Callable
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
-from schemas.api_models.alarms import ALARM_NAME_MAX_LENGTH, ALARM_NAME_PATTERN, AlarmSeverity
+from constants.alarms import ALARM_NAME_MAX_LENGTH, ALARM_NAME_PATTERN
+from schemas.api_models.alarms import AlarmSeverity
 from schemas.site_profiles import AlarmCheck, AlarmContext
 
 __all__ = ["AlarmCheck", "AlarmContext", "AlarmEvaluator", "SiteAlarm"]

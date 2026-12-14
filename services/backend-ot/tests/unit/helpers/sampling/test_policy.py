@@ -7,14 +7,15 @@ nothing is sampled unless a chart asked (max_points) over a full window.
 
 from datetime import UTC, datetime, timedelta
 
-from helpers.sampling.policy import RAW_WINDOW_MAX, use_plot_values
+from constants.historian import HISTORIAN_RAW_READINGS_MAX_WINDOW
+from helpers.sampling.policy import use_plot_values
 
 START = datetime(2026, 1, 15, tzinfo=UTC)
 
 
 class TestUsePlotValues:
     def test_twenty_four_hours_is_raw(self):
-        assert RAW_WINDOW_MAX == timedelta(days=1)
+        assert HISTORIAN_RAW_READINGS_MAX_WINDOW == timedelta(days=1)
         assert use_plot_values(START, START + timedelta(days=1), 2000) is False
 
     def test_one_second_past_twenty_four_hours_takes_plot_values(self):

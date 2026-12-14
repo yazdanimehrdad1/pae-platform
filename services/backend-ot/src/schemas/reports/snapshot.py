@@ -11,11 +11,10 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, Field
 
+from constants.reports import REPORT_SNAPSHOT_SCHEMA_VERSION
 from schemas.api_models.alarms import AlarmSeverity
 from schemas.api_models.responses import PointTimeseries
 from schemas.reports.definition import PointStat, ReportDefinition
-
-SNAPSHOT_SCHEMA_VERSION: Literal[1] = 1
 
 
 class _BlockResult(BaseModel):
@@ -94,7 +93,7 @@ BlockResult = Annotated[
 class ReportSnapshot(BaseModel):
     """A generated report: the definition it was made from, its window and each block's data."""
 
-    schema_version: Literal[1] = SNAPSHOT_SCHEMA_VERSION
+    schema_version: Literal[1] = REPORT_SNAPSHOT_SCHEMA_VERSION
     site_id: int
     site_name: str
     timezone: str = Field(..., description="The site's time zone when it was generated")

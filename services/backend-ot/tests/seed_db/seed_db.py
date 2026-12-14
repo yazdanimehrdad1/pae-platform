@@ -29,6 +29,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "src"))
 
+from constants.dashboards import DASHBOARD_MAX_RANK  # noqa: E402
 from dashboards.validation import definition_problems  # noqa: E402
 from db.session import get_session  # noqa: E402
 from helpers.alarms.definitions import new_user_alarm  # noqa: E402
@@ -46,7 +47,6 @@ from logger import get_logger  # noqa: E402
 from reports.backend_ot_source import BackendOtReportSource  # noqa: E402
 from reports.validation import definition_errors  # noqa: E402
 from schemas.api_models.responses import DevicePointResponse  # noqa: E402
-from schemas.dashboards.api import MAX_DASHBOARD_RANK  # noqa: E402
 from schemas.db_models.orm_models import (  # noqa: E402
     AlarmDefinition,
     Base,
@@ -427,7 +427,7 @@ async def _seed_report_templates(data: SeedData, site_ids: list[int]) -> None:
 async def _seed_dashboards(data: SeedData, site_ids: list[int]) -> None:
     """Each seed dashboard the site has none of that name of, checked against the site (a problem
     stops the seed), after the site's other dashboards, on its lowest free rank (none when all
-    MAX_DASHBOARD_RANK are taken). Writes rows directly, so it mirrors repository.create_dashboard."""
+    DASHBOARD_MAX_RANK are taken). Writes rows directly, so it mirrors repository.create_dashboard."""
     async with get_session() as session:
         ids = await _seeded_ids(session, site_ids)
         report_source = BackendOtReportSource()
@@ -456,7 +456,7 @@ async def _seed_dashboards(data: SeedData, site_ids: list[int]) -> None:
                     select(SiteDashboard.rank).where(SiteDashboard.site_id == site_id, SiteDashboard.rank.is_not(None))
                 )).scalars().all()
             )
-            free_ranks = [rank for rank in range(1, MAX_DASHBOARD_RANK + 1) if rank not in taken_ranks]
+            free_ranks = [rank for rank in range(1, DASHBOARD_MAX_RANK + 1) if rank not in taken_ranks]
             session.add(SiteDashboard(
                 site_id=site_id,
                 name=dashboard.name,

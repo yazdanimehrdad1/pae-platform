@@ -11,7 +11,8 @@ from unittest.mock import AsyncMock, patch
 
 import pytest
 
-from edge.ingest import FUTURE_TOLERANCE, SortedUpload, sort_upload, store_upload
+from constants.edge import EDGE_READINGS_MAX_FUTURE_SKEW
+from edge.ingest import SortedUpload, sort_upload, store_upload
 from helpers.modbus.store_data_readings import DbStoreResult
 from schemas.api_models.requests import DeviceScanRanges
 from schemas.edge import (
@@ -73,7 +74,7 @@ class TestKept:
         assert [(r.device_point_id, r.derived_value) for r in kept.readings] == [(11, 2.0)]
 
     def test_a_little_clock_drift_is_accepted(self) -> None:
-        assert len(sort(batch(1, [(11, 1.0)], at=NOW + FUTURE_TOLERANCE)).batches) == 1
+        assert len(sort(batch(1, [(11, 1.0)], at=NOW + EDGE_READINGS_MAX_FUTURE_SKEW)).batches) == 1
 
 
 class TestDropped:
@@ -104,7 +105,7 @@ class TestDropped:
         assert result.rejected_batches == 1
 
     def test_future_batch_is_dropped(self) -> None:
-        result = sort(batch(1, [(11, 1.0)], at=NOW + FUTURE_TOLERANCE + timedelta(seconds=1)))
+        result = sort(batch(1, [(11, 1.0)], at=NOW + EDGE_READINGS_MAX_FUTURE_SKEW + timedelta(seconds=1)))
         assert result.batches == []
         assert result.rejected_batches == 1
 

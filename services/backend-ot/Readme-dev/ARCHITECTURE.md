@@ -14,7 +14,7 @@ src/
   app.py          FastAPI factory: lifespan (redis → db → scheduler), middleware, routers
   main.py         uvicorn entrypoint (reload=True is hardcoded)
   config.py       pydantic-settings Settings; the only place env is read
-  constants.py    fixed protocol constants (not env-driven)
+  constants/      every fixed value, one module per category (not env-driven)
   logger.py       stdlib console logging to stdout
   api/
     routers/      HTTP surface, all mounted under /api by app.py

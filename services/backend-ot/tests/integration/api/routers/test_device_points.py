@@ -100,7 +100,7 @@ class TestBulkUpsert:
         assert all(point.category == "NATIVE" for point in points)
 
         device = await get_device(client, site_id, device_id)
-        # 100-101 and 105 are within MAX_INTER_POINT_GAP, so one range covers both.
+        # 100-101 and 105 are within MODBUS_SCAN_RANGE_MAX_REGISTER_GAP, so one range covers both.
         assert device.scan_ranges is not None
         assert device.scan_ranges.holding == [RegisterRange(start_index=100, count=6)]
         assert device.scan_ranges_locked is False

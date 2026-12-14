@@ -3802,7 +3802,7 @@ export interface components {
         };
         /**
          * GridPosition
-         * @description Where a panel sits: column x (0..GRID_COLUMNS-1), row y, width w columns, height h rows.
+         * @description Where a panel sits: column x (from 0), row y, width w columns, height h rows; x + w fits the grid.
          */
         GridPosition: {
             /** H */

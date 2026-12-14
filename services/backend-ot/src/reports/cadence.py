@@ -5,6 +5,7 @@ from zoneinfo import ZoneInfo
 
 from apscheduler.triggers.cron import CronTrigger
 
+from constants.reports import REPORT_SCHEDULE_WEEKDAY_NAMES
 from schemas.reports.schedules import (
     DailyCadence,
     HourlyCadence,
@@ -12,8 +13,6 @@ from schemas.reports.schedules import (
     ReportCadence,
     WeeklyCadence,
 )
-
-_WEEKDAY_NAMES = ("mon", "tue", "wed", "thu", "fri", "sat", "sun")
 
 
 def cadence_trigger(cadence: ReportCadence, site_timezone: ZoneInfo) -> CronTrigger:
@@ -26,7 +25,7 @@ def cadence_trigger(cadence: ReportCadence, site_timezone: ZoneInfo) -> CronTrig
             return CronTrigger(hour=hour, minute=minute, timezone=site_timezone)
         case WeeklyCadence(time=time, weekdays=weekdays):
             hour, minute = _hour_minute(time)
-            days = ",".join(_WEEKDAY_NAMES[day] for day in weekdays)
+            days = ",".join(REPORT_SCHEDULE_WEEKDAY_NAMES[day] for day in weekdays)
             return CronTrigger(day_of_week=days, hour=hour, minute=minute, timezone=site_timezone)
         case MonthlyCadence(time=time, day_of_month=day):
             hour, minute = _hour_minute(time)

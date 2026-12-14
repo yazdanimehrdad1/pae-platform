@@ -7,10 +7,10 @@ those protect guessable passwords, and a token can't be guessed).
 import hashlib
 import secrets
 
+from constants.edge import EDGE_TOKEN_PREFIX
 from schemas.edge.internal import NewToken
 
-TOKEN_PREFIX = "pae_edge_"
-_PREFIX_SHOWN = len(TOKEN_PREFIX) + 4
+_PREFIX_SHOWN = len(EDGE_TOKEN_PREFIX) + 4
 
 
 def hash_token(token: str) -> str:
@@ -20,5 +20,5 @@ def hash_token(token: str) -> str:
 
 def new_token() -> NewToken:
     """A fresh token, its hash, and the first characters the UI shows to recognise it."""
-    token = TOKEN_PREFIX + secrets.token_urlsafe(32)
+    token = EDGE_TOKEN_PREFIX + secrets.token_urlsafe(32)
     return NewToken(token=token, token_hash=hash_token(token), token_prefix=token[:_PREFIX_SHOWN])

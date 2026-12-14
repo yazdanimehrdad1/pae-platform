@@ -4,10 +4,10 @@ from datetime import datetime, timedelta
 
 from sqlalchemy import func, or_, select
 
+from constants.alarms import ALARM_RECENT_CLEARED_WINDOW_HOURS
 from db.connection import get_async_session_factory
 from helpers.alarms.definitions import list_alarm_definitions
 from schemas.api_models.alarms import (
-    RECENT_WINDOW_HOURS,
     ActiveAlarmsSummaryResponse,
     AlarmDefinitionResponse,
     AlarmEventResponse,
@@ -36,7 +36,7 @@ def build_log(events: list[AlarmEventResponse], names: dict[int, str], since: da
 async def get_alarm_snapshot(site_id: int, now: datetime) -> AlarmSnapshotResponse:
     """The site's alarms, its active events and those cleared recently, and the recent log."""
     definitions = [AlarmDefinitionResponse.model_validate(alarm) for alarm in await list_alarm_definitions(site_id)]
-    since = now - timedelta(hours=RECENT_WINDOW_HOURS)
+    since = now - timedelta(hours=ALARM_RECENT_CLEARED_WINDOW_HOURS)
     events = await query_alarm_events(site_id, start_time=since, end_time=now)
     names = {definition.id: definition.name for definition in definitions}
     return AlarmSnapshotResponse(

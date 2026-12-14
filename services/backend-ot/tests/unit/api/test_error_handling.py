@@ -11,7 +11,8 @@ import httpx
 import pytest
 from fastapi import APIRouter, FastAPI, HTTPException, status
 
-from api.error_handling import INTERNAL_ERROR_DETAIL, AppErrorRoute, app_error_handler
+from api.error_handling import AppErrorRoute, app_error_handler
+from constants.api_errors import API_INTERNAL_ERROR_MESSAGE
 from schemas.tests_models import ApiErrorResponse, ApiValidationErrorResponse
 from utils.exceptions import AppError, ConflictError, NotFoundError, ValidationError
 
@@ -86,7 +87,7 @@ class TestAppErrorRoute:
     async def test_unexpected_exception_is_a_plain_500(self) -> None:
         response = await get("/unexpected")
         assert response.status_code == 500
-        assert ApiErrorResponse.model_validate(response.json()).detail == INTERNAL_ERROR_DETAIL
+        assert ApiErrorResponse.model_validate(response.json()).detail == API_INTERNAL_ERROR_MESSAGE
 
     async def test_http_exception_passes_through(self) -> None:
         response = await get("/http-exception")

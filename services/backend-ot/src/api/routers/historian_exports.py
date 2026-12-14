@@ -4,11 +4,14 @@ from typing import Any
 
 from fastapi import APIRouter, Response
 
-from api.controllers.historian_exports import MAX_EXPORT_READINGS, export_historian
+from api.controllers.historian_exports import export_historian
 from api.error_handling import AppErrorRoute
+from constants.historian import HISTORIAN_EXPORT_MAX_READINGS_PER_EXPORT
 from schemas.api_models import HistorianExportRequest
 
-router = APIRouter(prefix="/historian-exports", tags=["historian-exports"], route_class=AppErrorRoute)
+router = APIRouter(
+    prefix="/historian-exports", tags=["historian-exports"], route_class=AppErrorRoute
+)
 
 EXPORT_RESPONSES: dict[int | str, dict[str, Any]] = {
     200: {
@@ -18,7 +21,9 @@ EXPORT_RESPONSES: dict[int | str, dict[str, Any]] = {
         },
         "description": "One trend: its CSV file. Several: a zip file with one CSV per trend",
     },
-    400: {"description": f"The export has more than {MAX_EXPORT_READINGS:,} readings"},
+    400: {
+        "description": f"The export has more than {HISTORIAN_EXPORT_MAX_READINGS_PER_EXPORT:,} readings"
+    },
     404: {"description": "No such site, or a point not on it"},
 }
 

@@ -17,6 +17,7 @@ from typing import TypeVar, get_args
 
 from pydantic import BaseModel
 
+from constants.historian import HISTORIAN_PLOT_SAMPLES_PER_SLICE
 from helpers.sampling.policy import use_plot_values
 from schemas.api_models import PointTimeseries, TimeseriesPoint
 from schemas.api_models.types import ExtendedDataType
@@ -25,7 +26,6 @@ from schemas.internal_models import PointReading
 # Enum, bitfield and status word points (and bool): their values are states, not magnitudes.
 DISCRETE_DATA_TYPES: frozenset[str] = frozenset(get_args(ExtendedDataType)) | {"bool"}
 
-SAMPLES_PER_SLICE = 4  # first, last, lowest, highest
 
 ResponseT = TypeVar("ResponseT", bound=BaseModel)
 
@@ -69,7 +69,7 @@ def _plot_value_indexes(
     discrete: bool,
 ) -> list[int]:
     """Indexes (into the time-ordered samples) of the samples kept as plot values."""
-    slices = max(1, max_points // SAMPLES_PER_SLICE)
+    slices = max(1, max_points // HISTORIAN_PLOT_SAMPLES_PER_SLICE)
     slice_length = (end - start) / slices
     edges = [start + slice_length * index for index in range(1, slices)]
     kept: set[int] = set()

@@ -2,10 +2,11 @@
 looks the points up on the site, checks they can be aggregated, and aggregates their stored readings
 (helpers.reads.aggregate_readings)."""
 
-from datetime import datetime, timedelta
+from datetime import datetime
 
 import db.devices as devices_db
 import db.sites as sites_db
+from constants.historian import HISTORIAN_AGGREGATE_MAX_WINDOW
 from helpers.reads.aggregate_readings import (
     aggregate_problem,
     bucket_counts,
@@ -22,9 +23,6 @@ from schemas.api_models import (
     SiteResponse,
 )
 from utils.exceptions import NotFoundError, ValidationError
-
-# The longest window aggregated in one request (3M is the longest time_range).
-MAX_AGGREGATE_WINDOW = timedelta(days=400)
 
 
 async def _site(site_id: int) -> SiteResponse:
@@ -53,8 +51,8 @@ async def _measured_points(site_id: int, point_ids: list[int]) -> list[DevicePoi
 
 
 def _check_window(start_time: datetime, end_time: datetime) -> None:
-    if end_time - start_time > MAX_AGGREGATE_WINDOW:
-        raise ValidationError(f"the window must be at most {MAX_AGGREGATE_WINDOW.days} days")
+    if end_time - start_time > HISTORIAN_AGGREGATE_MAX_WINDOW:
+        raise ValidationError(f"the window must be at most {HISTORIAN_AGGREGATE_MAX_WINDOW.days} days")
 
 
 async def get_heatmap(

@@ -4,9 +4,7 @@ import json
 
 from cache.connection import get_redis_client
 from config import settings
-
-_HISTORY_MAX = 10
-_SESSION_TTL = 3600  # 1 hour — data accessible after stream ends
+from constants.live_stream import LIVE_STREAM_HISTORY_MAX_ENTRIES, LIVE_STREAM_SESSION_TTL_SECONDS
 
 
 class LiveStreamHistoryStore:
@@ -18,7 +16,7 @@ class LiveStreamHistoryStore:
 
     async def store_session_params(self, session_id: str, params) -> None:
         client = await get_redis_client()
-        await client.set(self._params_key(session_id), params.model_dump_json(), ex=_SESSION_TTL)
+        await client.set(self._params_key(session_id), params.model_dump_json(), ex=LIVE_STREAM_SESSION_TTL_SECONDS)
 
     async def get_session_params(self, session_id: str) -> dict | None:
         client = await get_redis_client()
@@ -30,8 +28,8 @@ class LiveStreamHistoryStore:
         key = self._history_key(session_id)
         snapshot = json.dumps({"timestamp": timestamp, "values": values})
         await client.lpush(key, snapshot)
-        await client.ltrim(key, 0, _HISTORY_MAX - 1)
-        await client.expire(key, _SESSION_TTL)
+        await client.ltrim(key, 0, LIVE_STREAM_HISTORY_MAX_ENTRIES - 1)
+        await client.expire(key, LIVE_STREAM_SESSION_TTL_SECONDS)
 
     async def get_history(self, session_id: str) -> list[dict]:
         client = await get_redis_client()

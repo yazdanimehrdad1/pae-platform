@@ -1,7 +1,6 @@
 """API request models."""
 
 import ipaddress
-import re
 from typing import Literal, Optional
 
 from pydantic import (
@@ -13,6 +12,11 @@ from pydantic import (
     model_validator,
 )
 
+from constants.devices import DEVICE_HOST_LABEL_PATTERN
+from constants.historian import (
+    HISTORIAN_EXPORT_MAX_POINTS_PER_TREND,
+    HISTORIAN_EXPORT_MAX_TRENDS_PER_EXPORT,
+)
 from helpers.common.date_time import TimeRange, resolve_timezone
 from schemas.api_models.single_line_diagram import SiteSld
 from schemas.api_models.types import (
@@ -31,10 +35,6 @@ def _normalize_device_type(device_type: object) -> object:
     return device_type.upper() if isinstance(device_type, str) else device_type
 
 
-# One hostname label: letters, digits, '-' and '_' (Docker names), not starting or ending with '-'.
-_HOSTNAME_LABEL = re.compile(r"^(?!-)[A-Za-z0-9_-]{1,63}(?<!-)$")
-
-
 def _validate_device_host(host: str | None) -> str | None:
     """A device host must be an IP address (v4 or v6) or a hostname (RFC 1123 labels).
 
@@ -50,7 +50,7 @@ def _validate_device_host(host: str | None) -> str | None:
     except ValueError:
         pass
     labels = host.rstrip(".").split(".")
-    if len(host) <= 253 and all(_HOSTNAME_LABEL.match(label) for label in labels):
+    if len(host) <= 253 and all(DEVICE_HOST_LABEL_PATTERN.match(label) for label in labels):
         return host
     raise ValueError("host must be an IP address or a hostname (e.g. 10.0.0.5 or rtac-1.site.local)")
 
@@ -420,11 +420,6 @@ class PvArrayConfigUpsertRequest(BaseModel):
     )
 
 
-# A Historian export: at most this many trends (the Historian keeps 8), points per trend.
-MAX_EXPORT_TRENDS = 8
-MAX_EXPORT_POINTS_PER_TREND = 50
-
-
 class HistorianExportTrend(BaseModel):
     """One trend of a Historian export: one CSV file, one column per point."""
 
@@ -434,7 +429,7 @@ class HistorianExportTrend(BaseModel):
     point_ids: list[int] = Field(
         ...,
         min_length=1,
-        max_length=MAX_EXPORT_POINTS_PER_TREND,
+        max_length=HISTORIAN_EXPORT_MAX_POINTS_PER_TREND,
         description="Points of the site, one column each, in this order (a repeated id counts once)",
     )
 
@@ -447,7 +442,7 @@ class HistorianExportRequest(BaseModel):
     trends: list[HistorianExportTrend] = Field(
         ...,
         min_length=1,
-        max_length=MAX_EXPORT_TRENDS,
+        max_length=HISTORIAN_EXPORT_MAX_TRENDS_PER_EXPORT,
         description="One CSV per trend; several come in one zip file",
     )
     time_range: TimeRange | None = Field(

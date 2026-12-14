@@ -2,17 +2,15 @@
 
 from pydantic import BaseModel
 
+from constants.reports import REPORT_KPI_FIELD_UNIT_SUFFIXES
 from reports.blocks.context import BlockContext
 from reports.blocks.errors import block_error_message
 from schemas.reports import KpiBlock, KpiResult, KpiValue, PointStatKpi, SiteFunctionKpi
 from schemas.reports.definition import PointStat
 
-# Unit of a site function's result field, from the field's name suffix.
-_FIELD_UNIT_SUFFIXES = (("_mwh", "MWh"), ("_kwh", "kWh"), ("_mw", "MW"), ("_kw", "kW"), ("_pct", "%"), ("_hours", "h"))
-
 
 def unit_for_field(field: str) -> str | None:
-    return next((unit for suffix, unit in _FIELD_UNIT_SUFFIXES if field.endswith(suffix)), None)
+    return next((unit for suffix, unit in REPORT_KPI_FIELD_UNIT_SUFFIXES if field.endswith(suffix)), None)
 
 
 async def resolve_kpi(block: KpiBlock, context: BlockContext) -> KpiResult:

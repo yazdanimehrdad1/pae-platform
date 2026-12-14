@@ -16,6 +16,7 @@ spf_common_get_point_timeseries (the historian read) is pure: no DB, no network,
 from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
 
+from constants.sites import POWER_UNIT_TO_KW_FACTOR
 from helpers.reads.device_points_readings import get_timeseries_by_point_ids
 from helpers.sampling.alignment import align_series
 from schemas.api_models import (
@@ -29,16 +30,14 @@ from schemas.site_profiles import (
     TimeWindow,
 )
 
-POWER_UNIT_TO_KW: dict[str, float] = {"W": 0.001, "kW": 1.0, "MW": 1000.0}
-
 
 def spf_common_power_unit_to_kw_factor(unit: str | None) -> float:
     """Multiplier that converts a power point's unit to kW. Unknown units are an error."""
-    if unit not in POWER_UNIT_TO_KW:
+    if unit not in POWER_UNIT_TO_KW_FACTOR:
         raise ValueError(
-            f"Unsupported power unit {unit!r}; expected one of {list(POWER_UNIT_TO_KW)}"
+            f"Unsupported power unit {unit!r}; expected one of {list(POWER_UNIT_TO_KW_FACTOR)}"
         )
-    return POWER_UNIT_TO_KW[unit]
+    return POWER_UNIT_TO_KW_FACTOR[unit]
 
 
 def spf_common_integrate_power_to_energy_kwh(
