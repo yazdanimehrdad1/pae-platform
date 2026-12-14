@@ -4594,6 +4594,117 @@
         "title": "HistogramResponse",
         "type": "object"
       },
+      "HistorianExportRequest": {
+        "additionalProperties": false,
+        "description": "What to export from the Historian: the window, and the trends (each one CSV file).",
+        "properties": {
+          "end_time": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Window end, with a UTC offset",
+            "title": "End Time"
+          },
+          "start_time": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Window start, with a UTC offset",
+            "title": "Start Time"
+          },
+          "time_range": {
+            "anyOf": [
+              {
+                "enum": [
+                  "1H",
+                  "6H",
+                  "12H",
+                  "1D",
+                  "2D",
+                  "3D",
+                  "1W",
+                  "1M",
+                  "3M"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Relative window ending now. Give it, or both start_time and end_time",
+            "title": "Time Range"
+          },
+          "trends": {
+            "description": "One CSV per trend; several come in one zip file",
+            "items": {
+              "$ref": "#/components/schemas/HistorianExportTrend"
+            },
+            "maxItems": 8,
+            "minItems": 1,
+            "title": "Trends",
+            "type": "array"
+          },
+          "tz": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "IANA time zone the timestamps are written in; default: the site's",
+            "title": "Tz"
+          }
+        },
+        "required": [
+          "trends"
+        ],
+        "title": "HistorianExportRequest",
+        "type": "object"
+      },
+      "HistorianExportTrend": {
+        "additionalProperties": false,
+        "description": "One trend of a Historian export: one CSV file, one column per point.",
+        "properties": {
+          "name": {
+            "description": "The trend's name; it names its CSV file",
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "point_ids": {
+            "description": "Points of the site, one column each, in this order (a repeated id counts once)",
+            "items": {
+              "type": "integer"
+            },
+            "maxItems": 50,
+            "minItems": 1,
+            "title": "Point Ids",
+            "type": "array"
+          }
+        },
+        "required": [
+          "name",
+          "point_ids"
+        ],
+        "title": "HistorianExportTrend",
+        "type": "object"
+      },
       "HourlyCadence": {
         "additionalProperties": false,
         "description": "Every hour, at this minute.",
@@ -14728,6 +14839,72 @@
         "summary": "Device Health",
         "tags": [
           "health"
+        ]
+      }
+    },
+    "/api/historian-exports/site/{site_id}": {
+      "post": {
+        "description": "Each trend becomes one CSV: a timestamp column (in `tz`, default the site's time zone, with\nthe UTC offset), then one column per point, one row per time any of its points has a reading.\nA missing or failed reading is an empty cell. Every stored reading is exported, not plot\nvalues; a computed point's values are computed as the timeseries endpoint does.",
+        "operationId": "export_historian_route_api_historian_exports_site__site_id__post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "site_id",
+            "required": true,
+            "schema": {
+              "title": "Site Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HistorianExportRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/zip": {
+                "schema": {
+                  "format": "binary",
+                  "type": "string"
+                }
+              },
+              "text/csv": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "One trend: its CSV file. Several: a zip file with one CSV per trend"
+          },
+          "400": {
+            "description": "The export has more than 500,000 readings"
+          },
+          "404": {
+            "description": "No such site, or a point not on it"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Every reading of the given trends' points over a window, as CSV (zipped when several)",
+        "tags": [
+          "historian-exports",
+          "historian-exports"
         ]
       }
     },

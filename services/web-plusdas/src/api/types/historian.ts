@@ -9,6 +9,8 @@ export type BackendPointReadings = components['schemas']['TimeseriesResponse'];
 export type LatestPointReadings = components['schemas']['LatestResponse'];
 export type PointTimeseries = components['schemas']['PointTimeseries'];
 export type TimeseriesPoint = components['schemas']['TimeseriesPoint'];
+// A Historian export: the window and the trends, one CSV each (several come zipped).
+export type HistorianExportRequest = components['schemas']['HistorianExportRequest'];
 
 // Arguments of historianApi.getDevicePointReadings (a client call signature, not a wire type).
 interface DevicePointReadingsBase {

@@ -14,6 +14,7 @@ import { PREFERENCE_KEYS, usePreference } from "@/shared/hooks/usePreference";
 import type { TimeWindow } from "./types";
 import { TimeWindowControls } from "./components/TimeWindowControls";
 import { TrendChart } from "./components/TrendChart";
+import { ExportDataDialog } from "./components/ExportDataDialog";
 import { CreateTrendDialog, DeleteTrendDialog, RenameTrendDialog } from "./components/TrendNameDialogs";
 import { TrendsPanel, type TrendsPanelSection } from "./components/TrendsPanel";
 import { TrendTabsBar } from "./components/TrendTabsBar";
@@ -57,7 +58,7 @@ export default function Historian() {
   // The trend picked for the one-chart layout; with more charts, the first trends in order show.
   const [singleLayoutTrendId, setSingleLayoutTrendId] = useState<string | null>(null);
   const [expandedSections, setExpandedSections] = useState<Record<TrendsPanelSection, boolean>>({ collection: true, shared: true });
-  const [dialog, setDialog] = useState<{ kind: "create" } | { kind: "rename" | "delete"; trendId: string } | null>(null);
+  const [dialog, setDialog] = useState<{ kind: "create" | "export" } | { kind: "rename" | "delete"; trendId: string } | null>(null);
   // The way status points are drawn: one of the user's preferences.
   const [discreteMode, handleDiscreteModeChange] = usePreference<DiscreteModeId>(
     PREFERENCE_KEYS.discreteMode, DEFAULT_DISCRETE_MODE, isDiscreteModeId,
@@ -129,7 +130,7 @@ export default function Historian() {
       onToggleSection={section => setExpandedSections(previous => ({ ...previous, [section]: !previous[section] }))}
     />
   );
-  const dialogTrend = dialog && dialog.kind !== "create" ? trends.find(trend => trend.id === dialog.trendId) ?? null : null;
+  const dialogTrend = dialog && "trendId" in dialog ? trends.find(trend => trend.id === dialog.trendId) ?? null : null;
 
   return (
     // Laptops: header fixed, charts scroll in their pane. Smaller screens: the whole page scrolls,
@@ -149,7 +150,7 @@ export default function Historian() {
               <ArrowLeft className="w-4 h-4 mr-2" />Back to Devices
             </Button>
             <Badge variant="outline" className="bg-success/10 text-success border-success">Last: {lastDataTimeString}</Badge>
-            <Button variant="outline" size="sm">Export Data</Button>
+            <Button variant="outline" size="sm" disabled={!selectedSiteId} onClick={() => setDialog({ kind: "export" })}>Export Data</Button>
           </div>
         </div>
       </div>
@@ -260,6 +261,17 @@ export default function Historian() {
       />
       <RenameTrendDialog trend={dialog?.kind === "rename" ? dialogTrend : null} onClose={() => setDialog(null)} onRename={trendCollection.renameTrend} />
       <DeleteTrendDialog trend={dialog?.kind === "delete" ? dialogTrend : null} onClose={() => setDialog(null)} onDelete={trendCollection.deleteTrend} />
+      {selectedSiteId && (
+        <ExportDataDialog
+          open={dialog?.kind === "export"}
+          onOpenChange={open => setDialog(open ? { kind: "export" } : null)}
+          siteId={selectedSiteId}
+          trends={trends}
+          visibleTrendIds={visibleTrendIds}
+          timeWindow={timeWindow}
+          timeZone={timeZone}
+        />
+      )}
     </div>
   );
 }

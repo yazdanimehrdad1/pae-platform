@@ -895,6 +895,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/historian-exports/site/{site_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Every reading of the given trends' points over a window, as CSV (zipped when several)
+         * @description Each trend becomes one CSV: a timestamp column (in `tz`, default the site's time zone, with
+         *     the UTC offset), then one column per point, one row per time any of its points has a reading.
+         *     A missing or failed reading is an empty cell. Every stored reading is exported, not plot
+         *     values; a computed point's values are computed as the timeseries endpoint does.
+         */
+        post: operations["export_historian_route_api_historian_exports_site__site_id__post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/modbus-live-stream-raw-registers/sessions": {
         parameters: {
             query?: never;
@@ -4009,6 +4032,53 @@ export interface components {
              * Format: date-time
              */
             start_time: string;
+        };
+        /**
+         * HistorianExportRequest
+         * @description What to export from the Historian: the window, and the trends (each one CSV file).
+         */
+        HistorianExportRequest: {
+            /**
+             * End Time
+             * @description Window end, with a UTC offset
+             */
+            end_time?: string | null;
+            /**
+             * Start Time
+             * @description Window start, with a UTC offset
+             */
+            start_time?: string | null;
+            /**
+             * Time Range
+             * @description Relative window ending now. Give it, or both start_time and end_time
+             */
+            time_range?: ("1H" | "6H" | "12H" | "1D" | "2D" | "3D" | "1W" | "1M" | "3M") | null;
+            /**
+             * Trends
+             * @description One CSV per trend; several come in one zip file
+             */
+            trends: components["schemas"]["HistorianExportTrend"][];
+            /**
+             * Tz
+             * @description IANA time zone the timestamps are written in; default: the site's
+             */
+            tz?: string | null;
+        };
+        /**
+         * HistorianExportTrend
+         * @description One trend of a Historian export: one CSV file, one column per point.
+         */
+        HistorianExportTrend: {
+            /**
+             * Name
+             * @description The trend's name; it names its CSV file
+             */
+            name: string;
+            /**
+             * Point Ids
+             * @description Points of the site, one column each, in this order (a repeated id counts once)
+             */
+            point_ids: number[];
         };
         /**
          * HourlyCadence
@@ -8929,6 +8999,56 @@ export interface operations {
             };
             /** @description The site is in edge mode: its devices are read on site, not from the cloud */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    export_historian_route_api_historian_exports_site__site_id__post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                site_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["HistorianExportRequest"];
+            };
+        };
+        responses: {
+            /** @description One trend: its CSV file. Several: a zip file with one CSV per trend */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/zip": string;
+                    "text/csv": string;
+                };
+            };
+            /** @description The export has more than 500,000 readings */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No such site, or a point not on it */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

@@ -81,6 +81,18 @@ export async function request<T>(path: string, init?: RequestInit): Promise<T> {
   return (await send(BASE_URL, path, init)).json();
 }
 
+/** A file an API answered with: its bytes and the name its Content-Disposition gives (null: none). */
+export interface DownloadedFile {
+  blob: Blob;
+  fileName: string | null;
+}
+
+/** The filename of an `attachment; filename="x.csv"` Content-Disposition header, or null. */
+export function attachmentFileName(contentDisposition: string | null): string | null {
+  const match = /filename="([^"]+)"/.exec(contentDisposition ?? '');
+  return match ? match[1] : null;
+}
+
 // One API's verbs on its own base URL.
 export function createClient(baseUrl: string) {
   const json = async <T>(path: string, init?: RequestInit): Promise<T> =>
@@ -94,6 +106,11 @@ export function createClient(baseUrl: string) {
     getText: async (path: string): Promise<string> => (await send(baseUrl, path)).text(),
     post: <T>(path: string, body: unknown) =>
       json<T>(path, { method: 'POST', body: JSON.stringify(body) }),
+    // A JSON body answered with a file to download (e.g. a CSV or a zip).
+    postForFile: async (path: string, body: unknown): Promise<DownloadedFile> => {
+      const response = await send(baseUrl, path, { method: 'POST', body: JSON.stringify(body) });
+      return { blob: await response.blob(), fileName: attachmentFileName(response.headers.get('Content-Disposition')) };
+    },
     // A text body sent as is (e.g. a CSV file), answered with JSON.
     postText: <T>(path: string, text: string, contentType = 'text/csv') =>
       json<T>(path, { method: 'POST', body: text, headers: { 'Content-Type': contentType } }),

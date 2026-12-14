@@ -116,3 +116,25 @@ class PointReading(BaseModel):
     # None only from the latest query: a point with no reading (or a virtual point without one).
     timestamp: datetime | None = None
     derived_value: float | None = None
+
+
+class ExportColumn(BaseModel):
+    """One point's column of a Historian export CSV: its header and its readings by time."""
+
+    header: str
+    values: dict[datetime, float | None]
+
+
+class ExportFile(BaseModel):
+    """One file of a Historian export: its name and its CSV text."""
+
+    name: str
+    content: str
+
+
+class ExportDownload(BaseModel):
+    """What a Historian export answers with: a CSV for one trend, a zip for several."""
+
+    name: str
+    media_type: str
+    body: bytes

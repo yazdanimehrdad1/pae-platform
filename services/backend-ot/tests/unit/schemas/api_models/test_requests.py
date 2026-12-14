@@ -7,7 +7,9 @@ class / severity accept exactly their vocabulary in any casing, under the wire n
 that a new point records by default while an update or upsert that leaves record_enabled out
 doesn't change it,
 that a site's time zone is stored as its canonical IANA name (unknown zones rejected),
-and that a device's host, timeout and Modbus unit id are valid connection values.
+that a device's host, timeout and Modbus unit id are valid connection values,
+and that a Historian export names exactly one window (time_range, or both bounds in order,
+with offsets), a known time zone, and 1 to 8 trends of 1 to 50 points.
 """
 
 import pytest
@@ -18,6 +20,8 @@ from schemas.api_models.requests import (
     DevicePointCreateRequest,
     DevicePointUpdateRequest,
     DeviceUpdate,
+    HistorianExportRequest,
+    HistorianExportTrend,
     Location,
     SiteCreateRequest,
     SiteUpdateRequest,
@@ -240,3 +244,49 @@ class TestDeviceConnectionFields:
             self._create(server_address=server_address)
         with pytest.raises(ValidationError):
             DeviceUpdate.model_validate({"server_address": server_address})
+
+
+class TestHistorianExportRequest:
+    TREND = HistorianExportTrend(name="Battery", point_ids=[1, 2])
+    START = "2026-12-13T00:00:00Z"
+    END = "2026-12-13T06:00:00Z"
+
+    def valid(self, **fields: object) -> dict[str, object]:
+        return {"trends": [self.TREND.model_dump()], "start_time": self.START, "end_time": self.END} | fields
+
+    def test_accepts_bounds_or_a_time_range(self):
+        assert HistorianExportRequest.model_validate(self.valid()).start_time is not None
+        request = HistorianExportRequest.model_validate(
+            self.valid(start_time=None, end_time=None, time_range="1D")
+        )
+        assert request.time_range == "1D"
+
+    @pytest.mark.parametrize(
+        "window",
+        [
+            {"start_time": None, "end_time": None},
+            {"end_time": None},
+            {"time_range": "1D"},
+            {"start_time": "2026-12-13T06:00:00Z", "end_time": "2026-12-13T00:00:00Z"},
+            {"start_time": "2026-12-13T00:00:00"},
+        ],
+        ids=["no window", "one bound", "both kinds", "reversed", "no offset"],
+    )
+    def test_rejects_a_bad_window(self, window: dict[str, object]):
+        with pytest.raises(ValidationError):
+            HistorianExportRequest.model_validate(self.valid(**window))
+
+    def test_time_zone_is_stored_canonical_and_unknown_rejected(self):
+        assert HistorianExportRequest.model_validate(self.valid(tz="pt")).tz == "America/Los_Angeles"
+        with pytest.raises(ValidationError):
+            HistorianExportRequest.model_validate(self.valid(tz="Mars/Base"))
+
+    @pytest.mark.parametrize(
+        "trends",
+        [[], [{"name": "T", "point_ids": [1]}] * 9, [{"name": "T", "point_ids": []}],
+         [{"name": "T", "point_ids": list(range(51))}], [{"name": "", "point_ids": [1]}]],
+        ids=["no trend", "nine trends", "no points", "51 points", "no name"],
+    )
+    def test_rejects_bad_trends(self, trends: list[dict[str, object]]):
+        with pytest.raises(ValidationError):
+            HistorianExportRequest.model_validate(self.valid(trends=trends))

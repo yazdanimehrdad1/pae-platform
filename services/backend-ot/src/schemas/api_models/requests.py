@@ -4,9 +4,16 @@ import ipaddress
 import re
 from typing import Literal, Optional
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+from pydantic import (
+    AwareDatetime,
+    BaseModel,
+    ConfigDict,
+    Field,
+    field_validator,
+    model_validator,
+)
 
-from helpers.common.date_time import resolve_timezone
+from helpers.common.date_time import TimeRange, resolve_timezone
 from schemas.api_models.single_line_diagram import SiteSld
 from schemas.api_models.types import (
     AcquisitionMode,
@@ -411,3 +418,59 @@ class PvArrayConfigUpsertRequest(BaseModel):
     temp_coefficient_pct_per_c: float = Field(
         -0.35, ge=-2, le=0, description="Module power temperature coefficient, percent per degC (negative)"
     )
+
+
+# A Historian export: at most this many trends (the Historian keeps 8), points per trend.
+MAX_EXPORT_TRENDS = 8
+MAX_EXPORT_POINTS_PER_TREND = 50
+
+
+class HistorianExportTrend(BaseModel):
+    """One trend of a Historian export: one CSV file, one column per point."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    name: str = Field(..., min_length=1, max_length=100, description="The trend's name; it names its CSV file")
+    point_ids: list[int] = Field(
+        ...,
+        min_length=1,
+        max_length=MAX_EXPORT_POINTS_PER_TREND,
+        description="Points of the site, one column each, in this order (a repeated id counts once)",
+    )
+
+
+class HistorianExportRequest(BaseModel):
+    """What to export from the Historian: the window, and the trends (each one CSV file)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    trends: list[HistorianExportTrend] = Field(
+        ...,
+        min_length=1,
+        max_length=MAX_EXPORT_TRENDS,
+        description="One CSV per trend; several come in one zip file",
+    )
+    time_range: TimeRange | None = Field(
+        None, description="Relative window ending now. Give it, or both start_time and end_time"
+    )
+    start_time: AwareDatetime | None = Field(None, description="Window start, with a UTC offset")
+    end_time: AwareDatetime | None = Field(None, description="Window end, with a UTC offset")
+    tz: str | None = Field(
+        None, description="IANA time zone the timestamps are written in; default: the site's"
+    )
+
+    @field_validator("tz")
+    @classmethod
+    def _known_zone(cls, tz: str | None) -> str | None:
+        return resolve_timezone(tz).key if tz else None
+
+    @model_validator(mode="after")
+    def _one_window(self) -> "HistorianExportRequest":
+        has_bounds = self.start_time is not None or self.end_time is not None
+        if self.time_range is not None and has_bounds:
+            raise ValueError("give time_range or start_time/end_time, not both")
+        if self.time_range is None and (self.start_time is None or self.end_time is None):
+            raise ValueError("give time_range, or both start_time and end_time")
+        if self.start_time is not None and self.end_time is not None and self.start_time >= self.end_time:
+            raise ValueError("start_time must be before end_time")
+        return self
