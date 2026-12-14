@@ -15,4 +15,4 @@ export { siteProfilesApi } from './siteProfiles';
 export { knowledgeApi } from './knowledge';
 export { assistantApi } from './assistant';
 export { cloudLinksApi } from './cloudLinks';
-export { edgeCollectorsApi } from './edgeCollectors';
+export { edgeMuxesApi } from './edgeMuxes';

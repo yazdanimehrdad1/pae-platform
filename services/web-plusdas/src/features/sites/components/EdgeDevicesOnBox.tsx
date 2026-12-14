@@ -1,10 +1,10 @@
 import { useQuery } from "@tanstack/react-query";
 import { getErrorMessage } from "@/api/client";
-import { edgeCollectorsApi } from "@/api/edgeCollectors";
-import type { EdgeCollector } from "@/api/types/edgeCollectors";
-import { EDGE_COLLECTOR_REFRESH_MS } from "@/shared/config/polling";
+import { edgeMuxesApi } from "@/api/edgeMuxes";
+import type { EdgeMux } from "@/api/types/edgeMuxes";
+import { EDGE_MUX_REFRESH_MS } from "@/shared/config/polling";
 import { formatDateTimeOrNever } from "@/shared/lib/format";
-import { DEVICE_READING_LABELS, type DeviceReading, deviceHealthOf, devicesOnBox } from "../lib/edgeCollectors";
+import { DEVICE_READING_LABELS, type DeviceReading, deviceHealthOf, devicesOnBox } from "../lib/edgeMuxes";
 
 const READING_CLASSES: Record<DeviceReading, string> = {
   ok: "text-emerald-600 dark:text-emerald-400",
@@ -15,16 +15,16 @@ const READING_CLASSES: Record<DeviceReading, string> = {
 };
 
 /** The devices and points the site's box reads, and how it last read each device. */
-export function EdgeDevicesOnBox({ collector }: { collector: EdgeCollector }) {
+export function EdgeDevicesOnBox({ mux }: { mux: EdgeMux }) {
   const plan = useQuery({
-    queryKey: ["edge-collector-plan", collector.site_id, collector.current_fingerprint],
-    queryFn: () => edgeCollectorsApi.pollPlan(collector.site_id),
-    refetchInterval: EDGE_COLLECTOR_REFRESH_MS,
+    queryKey: ["edge-mux-plan", mux.site_id, mux.current_fingerprint],
+    queryFn: () => edgeMuxesApi.pollPlan(mux.site_id),
+    refetchInterval: EDGE_MUX_REFRESH_MS,
   });
 
   if (plan.isError) return <p className="text-sm text-destructive">{getErrorMessage(plan.error)}</p>;
   if (!plan.data) return <p className="text-sm text-muted-foreground">Loading the devices…</p>;
-  const devices = devicesOnBox(plan.data, deviceHealthOf(collector), new Date());
+  const devices = devicesOnBox(plan.data, deviceHealthOf(mux), new Date());
   const pointsByDevice = new Map(plan.data.devices.map(device => [device.device_id, device.points]));
 
   return (

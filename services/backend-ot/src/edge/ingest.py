@@ -1,4 +1,4 @@
-"""Check an edge collector's upload against the current poll plan, then store it through the one seam.
+"""Check an edge mux's upload against the current poll plan, then store it through the one seam.
 
 A reading is stored only if its point is in the plan now, on the device the batch names, and recorded.
 Anything else is dropped and reported back, and the box doesn't resend it: the list it was read with is

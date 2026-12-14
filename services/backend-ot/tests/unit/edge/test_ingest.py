@@ -1,5 +1,5 @@
 """
-Sorting an edge collector's upload against the current poll plan, and storing what is kept.
+Sorting an edge mux's upload against the current poll plan, and storing what is kept.
 
 Invariants guarded: only recorded points the plan still lists on the batch's device are stored;
 everything else is reported as dropped; a batch from the future or for a device no longer in the

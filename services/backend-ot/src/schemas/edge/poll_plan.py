@@ -1,4 +1,4 @@
-"""What an edge collector reads: its site's poll plan, and the plan's fingerprint.
+"""What an edge mux reads: its site's poll plan, and the plan's fingerprint.
 
 The plan is the handshake between backend-ot and the box: backend-ot owns the device point list, the
 box only follows it. The plan holds the site's poll-enabled devices with their NATIVE points, each with

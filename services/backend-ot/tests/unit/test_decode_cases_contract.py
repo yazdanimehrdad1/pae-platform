@@ -2,7 +2,7 @@
 The published decode test cases match what backend-ot stores.
 
 Invariant guarded: ``contracts/modbus/backend-ot.decode-cases.json`` is exactly what ``make contract``
-would write now, so the edge collector (which must pass every case) never checks itself against a
+would write now, so the edge mux (which must pass every case) never checks itself against a
 decoder backend-ot no longer has.
 """
 

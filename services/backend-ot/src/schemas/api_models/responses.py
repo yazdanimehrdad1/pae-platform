@@ -96,7 +96,7 @@ class SiteResponse(BaseModel):
     )
     acquisition_mode: AcquisitionMode = Field(
         "cloud",
-        description="Where the site's readings come from: 'cloud' (backend-ot polls the site) or 'edge' (an edge collector on site pushes them)",
+        description="Where the site's readings come from: 'cloud' (backend-ot polls the site) or 'edge' (an edge mux on site pushes them)",
     )
     created_at: datetime = Field(..., description="Timestamp when site was created")
     updated_at: datetime = Field(..., description="Timestamp when site was last updated")

@@ -1,6 +1,6 @@
 """The readings every acquisition path hands to acquisition.store_readings.
 
-The cloud poller builds one today; edge ingest will build one from what an edge collector pushes.
+The cloud poller builds one today; edge ingest will build one from what an edge mux pushes.
 Nothing past store_readings sees which path a batch came from.
 """
 

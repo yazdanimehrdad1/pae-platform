@@ -118,7 +118,7 @@ migrate:
 	$(UV_RUN) python scripts/migrate_db.py
 
 # Published contracts (contracts/ is the only directory shared between services): the HTTP API, and
-# the decode test cases every copy of the Modbus decode logic must pass (the edge collector's too).
+# the decode test cases every copy of the Modbus decode logic must pass (the edge mux's too).
 # Run after any route/model or decode change; `make test` fails while either is stale.
 CONTRACT_FILE := ../../contracts/openapi/backend-ot.openapi.json
 DECODE_CASES_FILE := ../../contracts/modbus/backend-ot.decode-cases.json
@@ -198,7 +198,7 @@ seed-db-mock-modbus:
 	$(COMPOSE) exec -T $(APP) python tests/seed_db/seed_db.py mock-modbus
 
 # The edge-mode site on the same mock-modbus devices (Site With Edge Box); the root's
-# seed-edge-site also pairs the dev stack's edge-collector with it.
+# seed-edge-site also pairs the dev stack's edge-mux with it.
 seed-db-mock-modbus-edge:
 	$(COMPOSE) exec -T $(APP) mkdir -p /app/tests/seed_db
 	$(COMPOSE) cp tests/seed_db/. $(APP):/app/tests/seed_db/

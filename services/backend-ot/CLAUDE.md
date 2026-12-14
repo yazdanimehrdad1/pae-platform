@@ -214,27 +214,27 @@ Concretely, write code that already satisfies these:
   permissions come later, as one dependency on that router (every write goes through it).
 - Data acquisition (`src/acquisition/`, models in `src/schemas/acquisition/`): `store_readings(ReadingBatch)` is
   the ONE way readings enter `device_points_readings`. Each site picks `acquisition_mode` at onboarding:
-  `cloud` (the `modbus_poll` job reads it) or `edge` (an edge collector on site will push batches; the poller
+  `cloud` (the `modbus_poll` job reads it) or `edge` (an edge mux on site will push batches; the poller
   skips it, and the `/healthz/site/...` probes answer 409). Nothing that reads stored readings may check the
   mode. The cloud link and edge pairing live in their own tables, never as `sites` columns: a cloud
   site's aggregator address is `cloud_poll_links` (`/api/cloud-links/site/{id}`, applied per poll by
   `helpers/modbus/poll_cycle.py`, and used by the `/healthz/site/...` probes); no row = the global
   `AGGREGATOR_MODBUS_HOST/PORT`.
-- Edge collectors (`src/edge/`, models in `src/schemas/edge/`, table `edge_collectors`, one per edge site):
-  users pair a box at `/api/edge-collectors/site/{id}` (edge sites only; the token is returned once and
+- Edge muxes (`src/edge/`, models in `src/schemas/edge/`, table `edge_muxes`, one per edge site):
+  users pair a box at `/api/edge-muxes/site/{id}` (edge sites only; the token is returned once and
   stored as a SHA-256). The box calls `/api/edge/*` with `Authorization: Bearer <token>` (nginx skips the
   user login there): `GET poll-plan` (poll-enabled devices with scan ranges and their NATIVE points, at
   the pairing's aggregator address when the device reads from the aggregator), `GET poll-plan/fingerprint`,
   `POST readings` (kept only for recorded points the plan still lists, then `store_readings`), `POST status`
   (each device's read state, replacing the last report in `edge_device_status`; devices the plan no longer
-  lists are dropped). Users see that health on `GET /api/edge-collectors/site/{id}` (`devices`) and the
+  lists are dropped). Users see that health on `GET /api/edge-muxes/site/{id}` (`devices`) and the
   points the box reads on `GET .../site/{id}/poll-plan`. The
   fingerprint is `<count>@<newest updated_at, UTC, to the second>` over those points, their devices and the
   pairing (`edge/fingerprint.py`); triggers (migration 029) set `updated_at` on every UPDATE of `devices`
   and `device_points`, so raw SQL and the seeder move it too. What the box reports never moves it.
 - Decode cases: `make contract` also writes `contracts/modbus/backend-ot.decode-cases.json`
   (`tools/decode_cases.py`; expected values come from `map_modbus_data_to_device_points`). Changing the
-  decoder changes the file: the edge collector must then match it.
+  decoder changes the file: the edge mux must then match it.
 - Redis: APScheduler leader election and live-stream sessions only (not a message bus, not a
   cache). The `/api/cache/*`, `/db_health` and `/redis_health` endpoints were removed
   (2026-12): they exposed internals with no login; don't bring them back.

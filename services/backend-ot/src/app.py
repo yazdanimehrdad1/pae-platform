@@ -21,7 +21,7 @@ from api.routers import (
     device_points_readings,
     devices,
     edge,
-    edge_collectors,
+    edge_muxes,
     health,
     historian_exports,
     live_stream_raw_registers,
@@ -106,7 +106,7 @@ def create_app() -> FastAPI:
     app = FastAPI(
         title="PAE Backend OT",
         description="Modbus TCP service for polling and storing time-series data",
-        version="5.0.0",
+        version="6.0.0",
         lifespan=lifespan,
     )
 
@@ -131,7 +131,7 @@ def create_app() -> FastAPI:
     app.include_router(reports.router, prefix="/api", tags=["reports"])
     app.include_router(site_dashboards.router, prefix="/api", tags=["site-dashboards"])
     app.include_router(cloud_links.router, prefix="/api", tags=["cloud-links"])
-    app.include_router(edge_collectors.router, prefix="/api", tags=["edge-collectors"])
+    app.include_router(edge_muxes.router, prefix="/api", tags=["edge-muxes"])
     app.include_router(edge.router, prefix="/api", tags=["edge"])
 
     logger.info("FastAPI application created")

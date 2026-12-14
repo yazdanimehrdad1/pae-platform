@@ -1,4 +1,4 @@
-"""What an edge collector pushes: decoded readings by point id, with their source timestamps."""
+"""What an edge mux pushes: decoded readings by point id, with their source timestamps."""
 
 from datetime import datetime
 

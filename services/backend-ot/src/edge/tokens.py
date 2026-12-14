@@ -1,4 +1,4 @@
-"""Edge collector tokens: random, shown once, stored only as a SHA-256 hash.
+"""Edge mux tokens: random, shown once, stored only as a SHA-256 hash.
 
 A token has 256 random bits, so a plain SHA-256 is enough to store it (no salt or slow hash needed:
 those protect guessable passwords, and a token can't be guessed).

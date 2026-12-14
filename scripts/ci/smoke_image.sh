@@ -24,10 +24,10 @@ powerflow)
 	docker run --rm --entrypoint python "$image" \
 		-c "from powerflow.app import app; print('powerflow imports', app.title)"
 	;;
-edge-collector)
-	# No API: import the collector, its entry point and health check (with no token it only waits).
+edge-mux)
+	# No API: import the mux, its entry point and health check (with no token it only waits).
 	docker run --rm --entrypoint python "$image" \
-		-c "import edge_collector.__main__, edge_collector.healthcheck; from edge_collector import VERSION; print('edge-collector imports', VERSION)"
+		-c "import edge_mux.__main__, edge_mux.healthcheck; from edge_mux import VERSION; print('edge-mux imports', VERSION)"
 	;;
 web-plusdas)
 	name="smoke-web-plusdas-$$"

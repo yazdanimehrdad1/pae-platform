@@ -1,4 +1,4 @@
-"""What an edge collector reports about reading each device, and how the UI sees it."""
+"""What an edge mux reports about reading each device, and how the UI sees it."""
 
 from datetime import datetime
 from typing import Literal

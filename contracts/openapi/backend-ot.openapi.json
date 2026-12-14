@@ -3198,193 +3198,6 @@
         "title": "DeviceWithPoints",
         "type": "object"
       },
-      "EdgeCollectorResponse": {
-        "description": "A site's paired box: its settings and what it last reported. The token is never returned.",
-        "properties": {
-          "aggregator_host": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Aggregator Host"
-          },
-          "aggregator_port": {
-            "title": "Aggregator Port",
-            "type": "integer"
-          },
-          "created_at": {
-            "format": "date-time",
-            "title": "Created At",
-            "type": "string"
-          },
-          "current_fingerprint": {
-            "description": "The site's plan fingerprint now",
-            "title": "Current Fingerprint",
-            "type": "string"
-          },
-          "devices": {
-            "description": "How the box last read each device of its plan, by device name",
-            "items": {
-              "$ref": "#/components/schemas/EdgeDeviceHealth"
-            },
-            "title": "Devices",
-            "type": "array"
-          },
-          "last_fingerprint": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "The plan fingerprint it last reported working with",
-            "title": "Last Fingerprint"
-          },
-          "last_reading_at": {
-            "anyOf": [
-              {
-                "format": "date-time",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "Source time of the newest reading it delivered",
-            "title": "Last Reading At"
-          },
-          "last_seen_at": {
-            "anyOf": [
-              {
-                "format": "date-time",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "When the box last called the cloud",
-            "title": "Last Seen At"
-          },
-          "name": {
-            "title": "Name",
-            "type": "string"
-          },
-          "queue_depth": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "Batches waiting in its queue, as last reported",
-            "title": "Queue Depth"
-          },
-          "site_id": {
-            "title": "Site Id",
-            "type": "integer"
-          },
-          "software_version": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "The edge collector version it last reported",
-            "title": "Software Version"
-          },
-          "token_prefix": {
-            "description": "The token's first characters, to recognise it",
-            "title": "Token Prefix",
-            "type": "string"
-          },
-          "updated_at": {
-            "format": "date-time",
-            "title": "Updated At",
-            "type": "string"
-          }
-        },
-        "required": [
-          "site_id",
-          "name",
-          "token_prefix",
-          "aggregator_host",
-          "aggregator_port",
-          "current_fingerprint",
-          "created_at",
-          "updated_at"
-        ],
-        "title": "EdgeCollectorResponse",
-        "type": "object"
-      },
-      "EdgeCollectorSettings": {
-        "description": "Pair a box with a site, or change the pairing's settings.",
-        "properties": {
-          "aggregator_host": {
-            "anyOf": [
-              {
-                "maxLength": 255,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "The site aggregator on the site network, for devices that read from the aggregator; null = those devices are read at their own host",
-            "title": "Aggregator Host"
-          },
-          "aggregator_port": {
-            "default": 502,
-            "description": "Modbus TCP port of the site aggregator",
-            "maximum": 65535.0,
-            "minimum": 1.0,
-            "title": "Aggregator Port",
-            "type": "integer"
-          },
-          "name": {
-            "description": "A label for the box, e.g. its serial number",
-            "maxLength": 255,
-            "minLength": 1,
-            "title": "Name",
-            "type": "string"
-          }
-        },
-        "required": [
-          "name"
-        ],
-        "title": "EdgeCollectorSettings",
-        "type": "object"
-      },
-      "EdgeCollectorTokenResponse": {
-        "description": "The box's token, shown once: on pairing and on rotation. Only its hash is stored.",
-        "properties": {
-          "collector": {
-            "$ref": "#/components/schemas/EdgeCollectorResponse"
-          },
-          "token": {
-            "description": "Put this on the box (EDGE_TOKEN); it cannot be shown again",
-            "title": "Token",
-            "type": "string"
-          }
-        },
-        "required": [
-          "collector",
-          "token"
-        ],
-        "title": "EdgeCollectorTokenResponse",
-        "type": "object"
-      },
       "EdgeDeviceBatch": {
         "description": "The readings of one device at one moment, as read on site.",
         "properties": {
@@ -3555,6 +3368,193 @@
           "fingerprint"
         ],
         "title": "EdgeFingerprintResponse",
+        "type": "object"
+      },
+      "EdgeMuxResponse": {
+        "description": "A site's paired box: its settings and what it last reported. The token is never returned.",
+        "properties": {
+          "aggregator_host": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Aggregator Host"
+          },
+          "aggregator_port": {
+            "title": "Aggregator Port",
+            "type": "integer"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "current_fingerprint": {
+            "description": "The site's plan fingerprint now",
+            "title": "Current Fingerprint",
+            "type": "string"
+          },
+          "devices": {
+            "description": "How the box last read each device of its plan, by device name",
+            "items": {
+              "$ref": "#/components/schemas/EdgeDeviceHealth"
+            },
+            "title": "Devices",
+            "type": "array"
+          },
+          "last_fingerprint": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The plan fingerprint it last reported working with",
+            "title": "Last Fingerprint"
+          },
+          "last_reading_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Source time of the newest reading it delivered",
+            "title": "Last Reading At"
+          },
+          "last_seen_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When the box last called the cloud",
+            "title": "Last Seen At"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "queue_depth": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Batches waiting in its queue, as last reported",
+            "title": "Queue Depth"
+          },
+          "site_id": {
+            "title": "Site Id",
+            "type": "integer"
+          },
+          "software_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The edge mux version it last reported",
+            "title": "Software Version"
+          },
+          "token_prefix": {
+            "description": "The token's first characters, to recognise it",
+            "title": "Token Prefix",
+            "type": "string"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "site_id",
+          "name",
+          "token_prefix",
+          "aggregator_host",
+          "aggregator_port",
+          "current_fingerprint",
+          "created_at",
+          "updated_at"
+        ],
+        "title": "EdgeMuxResponse",
+        "type": "object"
+      },
+      "EdgeMuxSettings": {
+        "description": "Pair a box with a site, or change the pairing's settings.",
+        "properties": {
+          "aggregator_host": {
+            "anyOf": [
+              {
+                "maxLength": 255,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The site aggregator on the site network, for devices that read from the aggregator; null = those devices are read at their own host",
+            "title": "Aggregator Host"
+          },
+          "aggregator_port": {
+            "default": 502,
+            "description": "Modbus TCP port of the site aggregator",
+            "maximum": 65535.0,
+            "minimum": 1.0,
+            "title": "Aggregator Port",
+            "type": "integer"
+          },
+          "name": {
+            "description": "A label for the box, e.g. its serial number",
+            "maxLength": 255,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "title": "EdgeMuxSettings",
+        "type": "object"
+      },
+      "EdgeMuxTokenResponse": {
+        "description": "The box's token, shown once: on pairing and on rotation. Only its hash is stored.",
+        "properties": {
+          "mux": {
+            "$ref": "#/components/schemas/EdgeMuxResponse"
+          },
+          "token": {
+            "description": "Put this on the box (EDGE_TOKEN); it cannot be shown again",
+            "title": "Token",
+            "type": "string"
+          }
+        },
+        "required": [
+          "mux",
+          "token"
+        ],
+        "title": "EdgeMuxTokenResponse",
         "type": "object"
       },
       "EdgePointValue": {
@@ -8318,7 +8318,7 @@
         "properties": {
           "acquisition_mode": {
             "default": "cloud",
-            "description": "Where the site's readings come from: 'cloud' (backend-ot polls the site's Modbus devices) or 'edge' (an edge collector on site pushes them; the cloud poller skips the site)",
+            "description": "Where the site's readings come from: 'cloud' (backend-ot polls the site's Modbus devices) or 'edge' (an edge mux on site pushes them; the cloud poller skips the site)",
             "enum": [
               "cloud",
               "edge"
@@ -9164,7 +9164,7 @@
         "properties": {
           "acquisition_mode": {
             "default": "cloud",
-            "description": "Where the site's readings come from: 'cloud' (backend-ot polls the site) or 'edge' (an edge collector on site pushes them)",
+            "description": "Where the site's readings come from: 'cloud' (backend-ot polls the site) or 'edge' (an edge mux on site pushes them)",
             "enum": [
               "cloud",
               "edge"
@@ -9422,7 +9422,7 @@
                 "type": "null"
               }
             ],
-            "description": "Where the site's readings come from: 'cloud' (backend-ot polls the site's Modbus devices) or 'edge' (an edge collector on site pushes them; the cloud poller skips the site). Omit (or null) to keep the current one",
+            "description": "Where the site's readings come from: 'cloud' (backend-ot polls the site's Modbus devices) or 'edge' (an edge mux on site pushes them; the cloud poller skips the site). Omit (or null) to keep the current one",
             "title": "Acquisition Mode"
           },
           "capacity": {
@@ -11250,7 +11250,7 @@
     },
     "securitySchemes": {
       "HTTPBearer": {
-        "description": "The edge collector's token, from pairing",
+        "description": "The edge mux's token, from pairing",
         "scheme": "bearer",
         "type": "http"
       }
@@ -11259,7 +11259,7 @@
   "info": {
     "description": "Modbus TCP service for polling and storing time-series data",
     "title": "PAE Backend OT",
-    "version": "5.0.0"
+    "version": "6.0.0"
   },
   "openapi": "3.1.0",
   "paths": {
@@ -14085,18 +14085,18 @@
         ]
       }
     },
-    "/api/edge-collectors": {
+    "/api/edge-muxes": {
       "get": {
-        "operationId": "list_edge_collectors_endpoint_api_edge_collectors_get",
+        "operationId": "list_edge_muxes_endpoint_api_edge_muxes_get",
         "responses": {
           "200": {
             "content": {
               "application/json": {
                 "schema": {
                   "items": {
-                    "$ref": "#/components/schemas/EdgeCollectorResponse"
+                    "$ref": "#/components/schemas/EdgeMuxResponse"
                   },
-                  "title": "Response List Edge Collectors Endpoint Api Edge Collectors Get",
+                  "title": "Response List Edge Muxes Endpoint Api Edge Muxes Get",
                   "type": "array"
                 }
               }
@@ -14104,16 +14104,16 @@
             "description": "Successful Response"
           }
         },
-        "summary": "List the paired edge collectors",
+        "summary": "List the paired edge muxes",
         "tags": [
-          "edge-collectors"
+          "edge-muxes"
         ]
       }
     },
-    "/api/edge-collectors/site/{site_id}": {
+    "/api/edge-muxes/site/{site_id}": {
       "delete": {
         "description": "The box's token stops working. Returns the removed pairing.",
-        "operationId": "unpair_edge_collector_endpoint_api_edge_collectors_site__site_id__delete",
+        "operationId": "unpair_edge_mux_endpoint_api_edge_muxes_site__site_id__delete",
         "parameters": [
           {
             "in": "path",
@@ -14130,14 +14130,14 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/EdgeCollectorResponse"
+                  "$ref": "#/components/schemas/EdgeMuxResponse"
                 }
               }
             },
             "description": "Successful Response"
           },
           "404": {
-            "description": "No such site, or the site has no edge collector"
+            "description": "No such site, or the site has no edge mux"
           },
           "422": {
             "content": {
@@ -14150,13 +14150,13 @@
             "description": "Validation Error"
           }
         },
-        "summary": "Unpair a site's edge collector",
+        "summary": "Unpair a site's edge mux",
         "tags": [
-          "edge-collectors"
+          "edge-muxes"
         ]
       },
       "get": {
-        "operationId": "get_edge_collector_endpoint_api_edge_collectors_site__site_id__get",
+        "operationId": "get_edge_mux_endpoint_api_edge_muxes_site__site_id__get",
         "parameters": [
           {
             "in": "path",
@@ -14173,14 +14173,14 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/EdgeCollectorResponse"
+                  "$ref": "#/components/schemas/EdgeMuxResponse"
                 }
               }
             },
             "description": "Successful Response"
           },
           "404": {
-            "description": "No such site, or the site has no edge collector"
+            "description": "No such site, or the site has no edge mux"
           },
           "422": {
             "content": {
@@ -14193,14 +14193,14 @@
             "description": "Validation Error"
           }
         },
-        "summary": "Get a site's edge collector",
+        "summary": "Get a site's edge mux",
         "tags": [
-          "edge-collectors"
+          "edge-muxes"
         ]
       },
       "post": {
         "description": "The site must be in edge mode. The answer holds the box's token, shown only this once.",
-        "operationId": "pair_edge_collector_endpoint_api_edge_collectors_site__site_id__post",
+        "operationId": "pair_edge_mux_endpoint_api_edge_muxes_site__site_id__post",
         "parameters": [
           {
             "in": "path",
@@ -14216,7 +14216,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/EdgeCollectorSettings"
+                "$ref": "#/components/schemas/EdgeMuxSettings"
               }
             }
           },
@@ -14227,7 +14227,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/EdgeCollectorTokenResponse"
+                  "$ref": "#/components/schemas/EdgeMuxTokenResponse"
                 }
               }
             },
@@ -14237,7 +14237,7 @@
             "description": "No such site"
           },
           "409": {
-            "description": "The site is not in edge mode, or already has an edge collector"
+            "description": "The site is not in edge mode, or already has an edge mux"
           },
           "422": {
             "content": {
@@ -14250,14 +14250,14 @@
             "description": "Validation Error"
           }
         },
-        "summary": "Pair an edge collector with a site",
+        "summary": "Pair an edge mux with a site",
         "tags": [
-          "edge-collectors"
+          "edge-muxes"
         ]
       },
       "put": {
         "description": "The box picks up a new aggregator address with its next plan check.",
-        "operationId": "update_edge_collector_endpoint_api_edge_collectors_site__site_id__put",
+        "operationId": "update_edge_mux_endpoint_api_edge_muxes_site__site_id__put",
         "parameters": [
           {
             "in": "path",
@@ -14273,7 +14273,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/EdgeCollectorSettings"
+                "$ref": "#/components/schemas/EdgeMuxSettings"
               }
             }
           },
@@ -14284,14 +14284,14 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/EdgeCollectorResponse"
+                  "$ref": "#/components/schemas/EdgeMuxResponse"
                 }
               }
             },
             "description": "Successful Response"
           },
           "404": {
-            "description": "No such site, or the site has no edge collector"
+            "description": "No such site, or the site has no edge mux"
           },
           "422": {
             "content": {
@@ -14304,16 +14304,16 @@
             "description": "Validation Error"
           }
         },
-        "summary": "Change a site's edge collector settings",
+        "summary": "Change a site's edge mux settings",
         "tags": [
-          "edge-collectors"
+          "edge-muxes"
         ]
       }
     },
-    "/api/edge-collectors/site/{site_id}/poll-plan": {
+    "/api/edge-muxes/site/{site_id}/poll-plan": {
       "get": {
         "description": "The poll plan the box is meant to hold now: its devices and NATIVE points. While the box reports\nthe current fingerprint, this is exactly what it reads.",
-        "operationId": "get_edge_collector_poll_plan_endpoint_api_edge_collectors_site__site_id__poll_plan_get",
+        "operationId": "get_edge_mux_poll_plan_endpoint_api_edge_muxes_site__site_id__poll_plan_get",
         "parameters": [
           {
             "in": "path",
@@ -14337,7 +14337,7 @@
             "description": "Successful Response"
           },
           "404": {
-            "description": "No such site, or the site has no edge collector"
+            "description": "No such site, or the site has no edge mux"
           },
           "422": {
             "content": {
@@ -14350,16 +14350,16 @@
             "description": "Validation Error"
           }
         },
-        "summary": "The points a site's edge collector reads",
+        "summary": "The points a site's edge mux reads",
         "tags": [
-          "edge-collectors"
+          "edge-muxes"
         ]
       }
     },
-    "/api/edge-collectors/site/{site_id}/token": {
+    "/api/edge-muxes/site/{site_id}/token": {
       "post": {
         "description": "The old token stops working at once; the new one is shown only this once.",
-        "operationId": "replace_edge_collector_token_endpoint_api_edge_collectors_site__site_id__token_post",
+        "operationId": "replace_edge_mux_token_endpoint_api_edge_muxes_site__site_id__token_post",
         "parameters": [
           {
             "in": "path",
@@ -14376,14 +14376,14 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/EdgeCollectorTokenResponse"
+                  "$ref": "#/components/schemas/EdgeMuxTokenResponse"
                 }
               }
             },
             "description": "Successful Response"
           },
           "404": {
-            "description": "No such site, or the site has no edge collector"
+            "description": "No such site, or the site has no edge mux"
           },
           "422": {
             "content": {
@@ -14396,9 +14396,9 @@
             "description": "Validation Error"
           }
         },
-        "summary": "Replace a site's edge collector token",
+        "summary": "Replace a site's edge mux token",
         "tags": [
-          "edge-collectors"
+          "edge-muxes"
         ]
       }
     },
@@ -14408,9 +14408,9 @@
         "operationId": "get_poll_plan_endpoint_api_edge_poll_plan_get",
         "parameters": [
           {
-            "description": "The edge collector's version",
+            "description": "The edge mux's version",
             "in": "header",
-            "name": "X-Edge-Collector-Version",
+            "name": "X-Edge-Mux-Version",
             "required": false,
             "schema": {
               "anyOf": [
@@ -14422,8 +14422,8 @@
                   "type": "null"
                 }
               ],
-              "description": "The edge collector's version",
-              "title": "X-Edge-Collector-Version"
+              "description": "The edge mux's version",
+              "title": "X-Edge-Mux-Version"
             }
           }
         ],
@@ -14472,9 +14472,9 @@
         "operationId": "get_fingerprint_endpoint_api_edge_poll_plan_fingerprint_get",
         "parameters": [
           {
-            "description": "The edge collector's version",
+            "description": "The edge mux's version",
             "in": "header",
-            "name": "X-Edge-Collector-Version",
+            "name": "X-Edge-Mux-Version",
             "required": false,
             "schema": {
               "anyOf": [
@@ -14486,8 +14486,8 @@
                   "type": "null"
                 }
               ],
-              "description": "The edge collector's version",
-              "title": "X-Edge-Collector-Version"
+              "description": "The edge mux's version",
+              "title": "X-Edge-Mux-Version"
             }
           },
           {
@@ -14555,9 +14555,9 @@
         "operationId": "upload_readings_endpoint_api_edge_readings_post",
         "parameters": [
           {
-            "description": "The edge collector's version",
+            "description": "The edge mux's version",
             "in": "header",
-            "name": "X-Edge-Collector-Version",
+            "name": "X-Edge-Mux-Version",
             "required": false,
             "schema": {
               "anyOf": [
@@ -14569,8 +14569,8 @@
                   "type": "null"
                 }
               ],
-              "description": "The edge collector's version",
-              "title": "X-Edge-Collector-Version"
+              "description": "The edge mux's version",
+              "title": "X-Edge-Mux-Version"
             }
           }
         ],
@@ -14629,9 +14629,9 @@
         "operationId": "report_status_endpoint_api_edge_status_post",
         "parameters": [
           {
-            "description": "The edge collector's version",
+            "description": "The edge mux's version",
             "in": "header",
-            "name": "X-Edge-Collector-Version",
+            "name": "X-Edge-Mux-Version",
             "required": false,
             "schema": {
               "anyOf": [
@@ -14643,8 +14643,8 @@
                   "type": "null"
                 }
               ],
-              "description": "The edge collector's version",
-              "title": "X-Edge-Collector-Version"
+              "description": "The edge mux's version",
+              "title": "X-Edge-Mux-Version"
             }
           }
         ],

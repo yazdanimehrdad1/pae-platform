@@ -22,14 +22,14 @@ services/<name>/     one self-contained service each (code, lockfile (uv.lock / 
                      read-only tools (tool-use loop, MCP-ready tool layer); also the PV forecast
                      (replaceable weather source, Open-Meteo now), stored in its own Postgres;
                      and PlusDAS users: accounts, login sessions, per-user data
-  edge-collector/    runs on a box at an edge-mode site (not in the cloud): reads the site's Modbus
+  edge-mux/    runs on a box at an edge-mode site (not in the cloud): reads the site's Modbus
                      devices from backend-ot's poll plan, queues readings on disk (SQLite), pushes
                      them to /api/edge/readings; provisioned from deploy/edge/; no API, no port
 contracts/           the ONLY shared surface: generated OpenAPI specs + mock register map
 deploy/compose/      dev stack: includes every service's compose.yaml (`make up`)
 deploy/PLAN.md       staged production plan (one GCP VM + Docker Compose); deploy/cloud/ (stack,
                      config) and deploy/infra/gcp/ (gcloud bootstrap) are added stage by stage;
-                     deploy/edge/ provisions the box at an edge-mode site (edge-collector, systemd)
+                     deploy/edge/ provisions the box at an edge-mode site (edge-mux, systemd)
 scripts/             check_boundaries.py, e2e/ checks, ci/ (CI helpers) (stdlib only, no service imports)
 .github/             root CI: workflows/ci.yml (+ reusable _service-ci.yml, _build-image.yml), dependabot.yml
 .claude/             skills, agents (root); services add their own .claude/skills/
@@ -93,7 +93,7 @@ the root, and `make -C services/<svc> help` in each service.
 - **CI** (`.github/workflows/ci.yml`) runs the same make targets: on a PR, the changed services
   (plus a changed contract's consumers, `scripts/ci/changed_services.py`), the root checks and a
   build + smoke test of changed production images; on `main`, everything, then pushes
-  `us-central1-docker.pkg.dev/pae-platform-prod/pae/pae-<svc>:<git sha>` (Artifact Registry, through Workload Identity Federation) for the four deployed services and edge-collector (for the boxes at sites). The one required check is
+  `us-central1-docker.pkg.dev/pae-platform-prod/pae/pae-<svc>:<git sha>` (Artifact Registry, through Workload Identity Federation) for the four deployed services and edge-mux (for the boxes at sites). The one required check is
   "CI result". A new service or contract consumer goes into `scripts/ci/changed_services.py`.
   Third-party actions are pinned to commit SHAs (Dependabot updates them). `.github/workflows/deploy.yml`
   then deploys each green `main` commit to dev automatically, and to prod only with the owner's approval.
@@ -117,7 +117,7 @@ the root, and `make -C services/<svc> help` in each service.
 | powerflow | 8020 (http), 5436 (postgres), 1502 (modbus; 502 in the container) |
 | mobile-plusdas | 8081 (Expo Metro dev server, `make -C services/mobile-plusdas run`; no container) |
 | intelli-gateway | 8030 (http), 5437 (postgres) |
-| edge-collector | none (no API; it calls out) |
+| edge-mux | none (no API; it calls out) |
 
 ## Contracts
 Rules and the contract list are in `contracts/README.md`. For a change that alters what a service

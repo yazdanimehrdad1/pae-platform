@@ -1,4 +1,4 @@
-"""Integration tests for edge collectors: pairing (/api/edge-collectors) and the box's calls (/api/edge).
+"""Integration tests for edge muxes: pairing (/api/edge-muxes) and the box's calls (/api/edge).
 
 Guards: only an edge-mode site can be paired, once; the token is shown once and only its hash is kept;
 the box needs its token (401) and its site in edge mode (409); the poll plan lists the site's polled
@@ -21,12 +21,12 @@ from schemas.api_models import (
     SiteUpdateRequest,
 )
 from schemas.edge import (
-    EdgeCollectorResponse,
-    EdgeCollectorSettings,
-    EdgeCollectorTokenResponse,
     EdgeDeviceBatch,
     EdgeDeviceStatus,
     EdgeFingerprintResponse,
+    EdgeMuxResponse,
+    EdgeMuxSettings,
+    EdgeMuxTokenResponse,
     EdgePointValue,
     EdgePollPlan,
     EdgeReadingsResult,
@@ -35,12 +35,12 @@ from schemas.edge import (
     EdgeStatusResult,
 )
 
-BOX = EdgeCollectorSettings(name="box-001", aggregator_host="192.168.1.10", aggregator_port=1502)
+BOX = EdgeMuxSettings(name="box-001", aggregator_host="192.168.1.10", aggregator_port=1502)
 READ_AT = datetime(2026, 12, 8, 12, 0, tzinfo=UTC)
 
 
 def auth(token: str) -> dict[str, str]:
-    return {"Authorization": f"Bearer {token}", "X-Edge-Collector-Version": "0.1.0"}
+    return {"Authorization": f"Bearer {token}", "X-Edge-Mux-Version": "0.1.0"}
 
 
 async def edge_site(client: AsyncClient) -> tuple[SiteResponse, DeviceWithPoints, list[DevicePointResponse]]:
@@ -53,10 +53,10 @@ async def edge_site(client: AsyncClient) -> tuple[SiteResponse, DeviceWithPoints
     return site, device, points
 
 
-async def pair(client: AsyncClient, site_id: int) -> EdgeCollectorTokenResponse:
-    response = await client.post(f"/api/edge-collectors/site/{site_id}", json=BOX.model_dump(mode="json"))
+async def pair(client: AsyncClient, site_id: int) -> EdgeMuxTokenResponse:
+    response = await client.post(f"/api/edge-muxes/site/{site_id}", json=BOX.model_dump(mode="json"))
     assert response.status_code == 201, response.text
-    return EdgeCollectorTokenResponse.model_validate(response.json())
+    return EdgeMuxTokenResponse.model_validate(response.json())
 
 
 async def into_the_next_second() -> None:
@@ -89,53 +89,53 @@ class TestPairing:
     async def test_pair_shows_the_token_once_and_stores_only_its_hash(self, client, db):
         site, _, _ = await edge_site(client)
         paired = await pair(client, site.site_id)
-        assert paired.token.startswith(paired.collector.token_prefix)
-        assert (paired.collector.name, paired.collector.aggregator_host, paired.collector.aggregator_port) == (
+        assert paired.token.startswith(paired.mux.token_prefix)
+        assert (paired.mux.name, paired.mux.aggregator_host, paired.mux.aggregator_port) == (
             "box-001", "192.168.1.10", 1502,
         )
-        assert paired.collector.last_seen_at is None
+        assert paired.mux.last_seen_at is None
 
-        stored_hash = await db.fetchval("SELECT token_hash FROM edge_collectors WHERE site_id = $1", site.site_id)
+        stored_hash = await db.fetchval("SELECT token_hash FROM edge_muxes WHERE site_id = $1", site.site_id)
         assert stored_hash != paired.token and len(stored_hash) == 64
-        fetched = (await client.get(f"/api/edge-collectors/site/{site.site_id}")).text
+        fetched = (await client.get(f"/api/edge-muxes/site/{site.site_id}")).text
         assert paired.token not in fetched
 
     async def test_cloud_site_cannot_be_paired(self, client):
         site = await create_site(client)
-        response = await client.post(f"/api/edge-collectors/site/{site.site_id}", json=BOX.model_dump(mode="json"))
+        response = await client.post(f"/api/edge-muxes/site/{site.site_id}", json=BOX.model_dump(mode="json"))
         assert response.status_code == 409
 
     async def test_second_pairing_is_409(self, client):
         site, _, _ = await edge_site(client)
         await pair(client, site.site_id)
-        response = await client.post(f"/api/edge-collectors/site/{site.site_id}", json=BOX.model_dump(mode="json"))
+        response = await client.post(f"/api/edge-muxes/site/{site.site_id}", json=BOX.model_dump(mode="json"))
         assert response.status_code == 409
 
     async def test_unknown_site_and_unpaired_site_are_404(self, client):
-        assert (await client.post("/api/edge-collectors/site/9999", json=BOX.model_dump(mode="json"))).status_code == 404
+        assert (await client.post("/api/edge-muxes/site/9999", json=BOX.model_dump(mode="json"))).status_code == 404
         site, _, _ = await edge_site(client)
         for method in ("get", "delete"):
-            assert (await getattr(client, method)(f"/api/edge-collectors/site/{site.site_id}")).status_code == 404
-        assert (await client.post(f"/api/edge-collectors/site/{site.site_id}/token")).status_code == 404
+            assert (await getattr(client, method)(f"/api/edge-muxes/site/{site.site_id}")).status_code == 404
+        assert (await client.post(f"/api/edge-muxes/site/{site.site_id}/token")).status_code == 404
 
     async def test_blank_name_is_422(self, client):
         site, _, _ = await edge_site(client)
         response = await client.post(
-            f"/api/edge-collectors/site/{site.site_id}", json=BOX.model_dump(mode="json") | {"name": "  "}
+            f"/api/edge-muxes/site/{site.site_id}", json=BOX.model_dump(mode="json") | {"name": "  "}
         )
         assert response.status_code == 422
 
     async def test_list_holds_the_pairing(self, client):
         site, _, _ = await edge_site(client)
         await pair(client, site.site_id)
-        listed = [EdgeCollectorResponse.model_validate(item) for item in (await client.get("/api/edge-collectors")).json()]
-        assert [collector.site_id for collector in listed] == [site.site_id]
+        listed = [EdgeMuxResponse.model_validate(item) for item in (await client.get("/api/edge-muxes")).json()]
+        assert [mux.site_id for mux in listed] == [site.site_id]
 
     async def test_hard_deleting_the_site_deletes_the_pairing(self, client, db):
         site = await create_site(client, acquisition_mode="edge")  # a site with devices can't be hard-deleted
         await pair(client, site.site_id)
         assert (await client.delete(f"/api/sites/{site.site_id}?mode=hard&confirm=true")).status_code == 200
-        assert await db.fetchval("SELECT count(*) FROM edge_collectors") == 0
+        assert await db.fetchval("SELECT count(*) FROM edge_muxes") == 0
 
 
 class TestBoxAuth:
@@ -155,16 +155,16 @@ class TestBoxAuth:
     async def test_replacing_the_token_retires_the_old_one(self, client):
         site, _, _ = await edge_site(client)
         old = await pair(client, site.site_id)
-        response = await client.post(f"/api/edge-collectors/site/{site.site_id}/token")
+        response = await client.post(f"/api/edge-muxes/site/{site.site_id}/token")
         assert response.status_code == 200
-        new = EdgeCollectorTokenResponse.model_validate(response.json())
+        new = EdgeMuxTokenResponse.model_validate(response.json())
         assert (await client.get("/api/edge/poll-plan", headers=auth(old.token))).status_code == 401
         assert (await client.get("/api/edge/poll-plan", headers=auth(new.token))).status_code == 200
 
     async def test_unpairing_retires_the_token(self, client):
         site, _, _ = await edge_site(client)
         paired = await pair(client, site.site_id)
-        assert (await client.delete(f"/api/edge-collectors/site/{site.site_id}")).status_code == 200
+        assert (await client.delete(f"/api/edge-muxes/site/{site.site_id}")).status_code == 200
         assert (await client.get("/api/edge/poll-plan", headers=auth(paired.token))).status_code == 401
 
 
@@ -190,7 +190,7 @@ class TestPollPlan:
         site, _, _ = await edge_site(client)
         paired = await pair(client, site.site_id)
         plan = EdgePollPlan.model_validate((await client.get("/api/edge/poll-plan", headers=auth(paired.token))).json())
-        status = EdgeCollectorResponse.model_validate((await client.get(f"/api/edge-collectors/site/{site.site_id}")).json())
+        status = EdgeMuxResponse.model_validate((await client.get(f"/api/edge-muxes/site/{site.site_id}")).json())
         assert status.last_seen_at is not None
         assert (status.software_version, status.last_fingerprint, status.current_fingerprint) == (
             "0.1.0", plan.fingerprint, plan.fingerprint,
@@ -235,7 +235,7 @@ class TestFingerprintMoves:
         before = await fingerprint(client, paired.token)
         await into_the_next_second()
         changed = BOX.model_copy(update={"aggregator_host": "192.168.1.11"})
-        response = await client.put(f"/api/edge-collectors/site/{site.site_id}", json=changed.model_dump(mode="json"))
+        response = await client.put(f"/api/edge-muxes/site/{site.site_id}", json=changed.model_dump(mode="json"))
         assert response.status_code == 200
         assert await fingerprint(client, paired.token) != before
 
@@ -284,7 +284,7 @@ class TestReadingsUpload:
         )
         older = upload(device.device_id, [(points[0].id, 1.0)], at=READ_AT - timedelta(hours=1))
         await client.post("/api/edge/readings", headers=auth(paired.token), json=older)
-        status = EdgeCollectorResponse.model_validate((await client.get(f"/api/edge-collectors/site/{site.site_id}")).json())
+        status = EdgeMuxResponse.model_validate((await client.get(f"/api/edge-muxes/site/{site.site_id}")).json())
         assert (status.queue_depth, status.last_fingerprint, status.last_reading_at) == (4, "box-plan", READ_AT)
 
     async def test_readings_read_back_through_the_api(self, client):
@@ -321,7 +321,7 @@ def device_status(device_id: int, state: str, error: str | None = None) -> EdgeD
 
 
 class TestStatusReport:
-    async def test_the_collector_shows_each_device_as_reported(self, client):
+    async def test_the_mux_shows_each_device_as_reported(self, client):
         site, device, _ = await edge_site(client)
         paired = await pair(client, site.site_id)
         response = await client.post(
@@ -334,14 +334,14 @@ class TestStatusReport:
         assert result.rejected_device_ids == []
         assert result.fingerprint == await fingerprint(client, paired.token)
 
-        collector = EdgeCollectorResponse.model_validate(
-            (await client.get(f"/api/edge-collectors/site/{site.site_id}")).json()
+        mux = EdgeMuxResponse.model_validate(
+            (await client.get(f"/api/edge-muxes/site/{site.site_id}")).json()
         )
-        assert [(health.device_id, health.device_name, health.state, health.error) for health in collector.devices] == [
+        assert [(health.device_id, health.device_name, health.state, health.error) for health in mux.devices] == [
             (device.device_id, device.name, "failing", "cannot connect to 10.0.0.5:502"),
         ]
-        assert (collector.queue_depth, collector.software_version, collector.last_fingerprint) == (2, "0.1.0", "box-plan")
-        assert collector.last_seen_at is not None
+        assert (mux.queue_depth, mux.software_version, mux.last_fingerprint) == (2, "0.1.0", "box-plan")
+        assert mux.last_seen_at is not None
 
     async def test_each_report_replaces_the_last(self, client):
         site, device, _ = await edge_site(client)
@@ -350,10 +350,10 @@ class TestStatusReport:
             await client.post(
                 "/api/edge/status", headers=auth(paired.token), json=status_report(device_status(device.device_id, state))
             )
-        collector = EdgeCollectorResponse.model_validate(
-            (await client.get(f"/api/edge-collectors/site/{site.site_id}")).json()
+        mux = EdgeMuxResponse.model_validate(
+            (await client.get(f"/api/edge-muxes/site/{site.site_id}")).json()
         )
-        assert [health.state for health in collector.devices] == ["ok"]
+        assert [health.state for health in mux.devices] == ["ok"]
 
     async def test_a_device_not_in_the_plan_is_dropped(self, client):
         site, device, _ = await edge_site(client)
@@ -374,8 +374,8 @@ class TestStatusReport:
         await client.post(
             "/api/edge/status", headers=auth(paired.token), json=status_report(device_status(device.device_id, "ok"))
         )
-        unpaired = EdgeCollectorResponse.model_validate(
-            (await client.delete(f"/api/edge-collectors/site/{site.site_id}")).json()
+        unpaired = EdgeMuxResponse.model_validate(
+            (await client.delete(f"/api/edge-muxes/site/{site.site_id}")).json()
         )
         assert [health.device_id for health in unpaired.devices] == [device.device_id]
         assert await db.fetchval("SELECT count(*) FROM edge_device_status") == 0
@@ -399,15 +399,15 @@ class TestStatusReport:
 
 
 async def db_status_devices(client: AsyncClient, site_id: int) -> list[int]:
-    collector = EdgeCollectorResponse.model_validate((await client.get(f"/api/edge-collectors/site/{site_id}")).json())
-    return [health.device_id for health in collector.devices]
+    mux = EdgeMuxResponse.model_validate((await client.get(f"/api/edge-muxes/site/{site_id}")).json())
+    return [health.device_id for health in mux.devices]
 
 
 class TestPointsOnTheBox:
     async def test_users_see_the_plan_the_box_reads(self, client):
         site, device, points = await edge_site(client)
         paired = await pair(client, site.site_id)
-        response = await client.get(f"/api/edge-collectors/site/{site.site_id}/poll-plan")
+        response = await client.get(f"/api/edge-muxes/site/{site.site_id}/poll-plan")
         assert response.status_code == 200, response.text
         plan = EdgePollPlan.model_validate(response.json())
         assert plan.fingerprint == await fingerprint(client, paired.token)
@@ -416,5 +416,5 @@ class TestPointsOnTheBox:
 
     async def test_unpaired_site_is_404(self, client):
         site, _, _ = await edge_site(client)
-        response = await client.get(f"/api/edge-collectors/site/{site.site_id}/poll-plan")
+        response = await client.get(f"/api/edge-muxes/site/{site.site_id}/poll-plan")
         assert response.status_code == 404

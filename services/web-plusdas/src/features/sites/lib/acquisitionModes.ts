@@ -7,7 +7,7 @@ export type AcquisitionMode = SiteRecord["acquisition_mode"];
 
 export const ACQUISITION_MODE_LABELS: Record<AcquisitionMode, string> = {
   cloud: "Cloud polling",
-  edge: "Edge collector",
+  edge: "Edge mux",
 };
 
 export const ACQUISITION_MODE_HINTS: Record<AcquisitionMode, string> = {

@@ -31,8 +31,8 @@ sites after it, and a cycle longer than the interval skips the next run (`max_in
 - Leave **no dead code** behind (see "Dead code").
 
 Out of scope:
-- The edge collector's reader. It has the same per-read connections and needs the same fix at
-  edge sites, as its own follow-up in `services/edge-collector`.
+- The edge mux's reader. It has the same per-read connections and needs the same fix at
+  edge sites, as its own follow-up in `services/edge-mux`.
 - RTAC configuration.
 - The live stream. It reads server-sent events, not Modbus.
 

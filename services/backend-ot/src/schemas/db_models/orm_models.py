@@ -134,7 +134,7 @@ class Site(Base):
         String(16),
         nullable=False,
         server_default="cloud",
-        comment="Where the site's readings come from: cloud (backend-ot polls the site) or edge (an edge collector on site pushes them; the cloud poller skips the site)"
+        comment="Where the site's readings come from: cloud (backend-ot polls the site) or edge (an edge mux on site pushes them; the cloud poller skips the site)"
     )
 
     created_at: Mapped[datetime] = mapped_column(
@@ -703,10 +703,10 @@ class CloudPollLinkRecord(Base):
         return f"<CloudPollLinkRecord(site_id={self.site_id}, link_type={self.link_type})>"
 
 
-class EdgeCollectorRecord(Base):
-    """The edge collector paired with an edge-mode site (at most one per site)."""
+class EdgeMuxRecord(Base):
+    """The edge mux paired with an edge-mode site (at most one per site)."""
 
-    __tablename__ = "edge_collectors"
+    __tablename__ = "edge_muxes"
 
     site_id: Mapped[int] = mapped_column(Integer, ForeignKey("sites.id", ondelete="CASCADE"), primary_key=True)
     name: Mapped[str] = mapped_column(String(255), nullable=False)
@@ -723,11 +723,11 @@ class EdgeCollectorRecord(Base):
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
 
     def __repr__(self) -> str:
-        return f"<EdgeCollectorRecord(site_id={self.site_id}, name={self.name})>"
+        return f"<EdgeMuxRecord(site_id={self.site_id}, name={self.name})>"
 
 
 class EdgeDeviceStatusRecord(Base):
-    """How the site's edge collector last read one device (replaced whole by each status report)."""
+    """How the site's edge mux last read one device (replaced whole by each status report)."""
 
     __tablename__ = "edge_device_status"
 
@@ -735,7 +735,7 @@ class EdgeDeviceStatusRecord(Base):
         Integer, ForeignKey("devices.device_id", ondelete="CASCADE"), primary_key=True
     )
     site_id: Mapped[int] = mapped_column(
-        Integer, ForeignKey("edge_collectors.site_id", ondelete="CASCADE"), nullable=False, index=True
+        Integer, ForeignKey("edge_muxes.site_id", ondelete="CASCADE"), nullable=False, index=True
     )
     state: Mapped[str] = mapped_column(String(16), nullable=False)
     checked_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)

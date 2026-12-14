@@ -12,7 +12,7 @@ manual runs) selects everything.
 Prints two JSON lists:
 - services: [{"service", "toolchain" (python|node), "integration" (bool)}] for the per-service checks;
 - images: [{"service", "context", "dockerfile"}] for the production images among the selected
-  services: the four deployed services and edge-collector (run on boxes at sites, not on the VM);
+  services: the four deployed services and edge-mux (run on boxes at sites, not on the VM);
   mock-modbus (DEV-ONLY) and mobile-plusdas (not containerized) never have one.
 """
 
@@ -50,7 +50,7 @@ SERVICES = (
     Service("powerflow", "python", integration=True),
     Service("mobile-plusdas", "node", integration=False),
     Service("intelli-gateway", "python", integration=True),
-    Service("edge-collector", "python", integration=False),
+    Service("edge-mux", "python", integration=False),
 )
 
 # The production images: one per deployed service, built from the service's own directory.
@@ -60,19 +60,19 @@ IMAGES = (
     Image("powerflow", "services/powerflow", "services/powerflow/Dockerfile"),
     Image("web-plusdas", "services/web-plusdas", "services/web-plusdas/docker/Dockerfile"),
     # Pushed for the boxes at edge-mode sites (deploy/edge/), never deployed to the cloud VM.
-    Image("edge-collector", "services/edge-collector", "services/edge-collector/Dockerfile"),
+    Image("edge-mux", "services/edge-mux", "services/edge-mux/Dockerfile"),
 )
 
 # contracts/<path> -> the provider and its consumers (contracts/README.md).
 CONTRACT_USERS: dict[str, tuple[str, ...]] = {
-    "openapi/backend-ot.openapi.json": ("backend-ot", "web-plusdas", "mobile-plusdas", "intelli-gateway", "edge-collector"),
+    "openapi/backend-ot.openapi.json": ("backend-ot", "web-plusdas", "mobile-plusdas", "intelli-gateway", "edge-mux"),
     "openapi/powerflow.openapi.json": ("powerflow", "web-plusdas"),
     "openapi/intelli-gateway.openapi.json": ("intelli-gateway", "web-plusdas"),
     "modbus/mock-modbus.devices.json": ("mock-modbus", "backend-ot"),
     "modbus/powerflow.registers.json": ("powerflow", "backend-ot"),
     "powerflow/sites.json": ("powerflow", "backend-ot"),
     "powerflow/points.json": ("powerflow",),
-    "modbus/backend-ot.decode-cases.json": ("backend-ot", "edge-collector"),
+    "modbus/backend-ot.decode-cases.json": ("backend-ot", "edge-mux"),
 }
 
 # A change here can break any service's CI run, so every service is checked.

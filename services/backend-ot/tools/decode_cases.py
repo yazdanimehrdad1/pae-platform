@@ -2,7 +2,7 @@
 
 `make contract` writes them to `contracts/modbus/backend-ot.decode-cases.json`. Each expected value is
 what the cloud poller's own path (helpers.modbus.modbus_data_mapping.map_modbus_data_to_device_points)
-stores for the case, so the file can't disagree with backend-ot. The edge collector must give the same
+stores for the case, so the file can't disagree with backend-ot. The edge mux must give the same
 value for every case. `tests/unit/test_decode_cases_contract.py` fails while the file is stale.
 """
 

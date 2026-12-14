@@ -1,0 +1,24 @@
+# edge-mux - standalone: `make -C services/edge-mux up`.
+# Also included by the monorepo dev stack (deploy/compose/dev.yaml), where it reads mock-modbus and
+# pushes to backend-ot through web-plusdas, as a box at a site would. Service convention: names
+# prefixed with the service dir, no container_name, no external networks. No port: it has no API.
+name: edge-mux
+
+services:
+  edge-mux:
+    image: edge-mux:dev
+    build: .
+    # Optional settings (EDGE_CLOUD_URL, intervals, ...). See .env.example.
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      - EDGE_DATA_DIR=/data
+      - EDGE_TOKEN_FILE=/data/token
+    volumes:
+      # The plan cache, the queue of unsent readings and the token: kept across restarts.
+      - edge-mux-data:/data
+    restart: unless-stopped
+
+volumes:
+  edge-mux-data:

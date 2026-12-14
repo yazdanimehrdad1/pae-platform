@@ -13,7 +13,7 @@ logger = get_logger(__name__)
 
 async def cron_job_poll_modbus_registers_all_sites() -> None:
     """
-    Scheduled job to poll Modbus registers for every cloud-mode site (an edge site's collector pushes its own).
+    Scheduled job to poll Modbus registers for every cloud-mode site (an edge site's mux pushes its own).
 
     All sites in one cycle: one lane per endpoint, lanes in parallel (helpers.modbus.poll_sites).
     """

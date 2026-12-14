@@ -1,7 +1,7 @@
 """Unit tests for the Modbus poll job (scheduler.jobs).
 
 Invariant guarded: the cloud poller reads only sites in cloud mode; an edge site's readings come
-from its edge collector, so the job never polls it. All cloud sites go to one poll cycle (one lane per
+from its edge mux, so the job never polls it. All cloud sites go to one poll cycle (one lane per
 endpoint, across sites). The site list and the poll cycle are fakes.
 """
 

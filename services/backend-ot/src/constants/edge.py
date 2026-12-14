@@ -1,8 +1,8 @@
-"""Fixed values of edge collectors (edge/, schemas/edge/)."""
+"""Fixed values of edge muxes (edge/, schemas/edge/)."""
 
 from datetime import timedelta
 
-# Every pairing token starts with this, so a token is recognisable as an edge collector's.
+# Every pairing token starts with this, so a token is recognisable as an edge mux's.
 EDGE_TOKEN_PREFIX = "pae_edge_"
 
 # A box's clock may run a little ahead; a reading further in the future than this means a wrong

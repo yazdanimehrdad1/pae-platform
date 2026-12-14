@@ -50,5 +50,5 @@ class SiteSldNotFoundError(NotFoundError):
 
 
 class UnauthorizedError(AppError):
-    """Raised when a caller's credentials are missing or wrong (an edge collector's token)."""
+    """Raised when a caller's credentials are missing or wrong (an edge mux's token)."""
     http_status_code = status.HTTP_401_UNAUTHORIZED

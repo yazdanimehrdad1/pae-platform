@@ -77,7 +77,7 @@ SITE_TIMEZONE_DESCRIPTION = (
 
 ACQUISITION_MODE_DESCRIPTION = (
     "Where the site's readings come from: 'cloud' (backend-ot polls the site's Modbus devices) "
-    "or 'edge' (an edge collector on site pushes them; the cloud poller skips the site)"
+    "or 'edge' (an edge mux on site pushes them; the cloud poller skips the site)"
 )
 
 

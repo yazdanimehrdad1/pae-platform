@@ -176,7 +176,7 @@ async def _cloud_poll_aggregator(site_id: int) -> ModbusEndpoint:
     if site is not None and site.acquisition_mode == "edge":
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
-            detail=f"Site {site_id} gets its readings from an edge collector on site; "
+            detail=f"Site {site_id} gets its readings from an edge mux on site; "
             "the cloud does not probe its devices",
         )
     link = await get_cloud_link(site_id)

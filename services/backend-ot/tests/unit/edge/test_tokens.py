@@ -1,5 +1,5 @@
 """
-Edge collector tokens: random, recognisable by prefix, stored only as a SHA-256 hash.
+Edge mux tokens: random, recognisable by prefix, stored only as a SHA-256 hash.
 
 Invariants guarded: the stored hash matches the token and never equals it; two tokens differ; the
 prefix shown in the UI is the start of the token and doesn't reveal it.

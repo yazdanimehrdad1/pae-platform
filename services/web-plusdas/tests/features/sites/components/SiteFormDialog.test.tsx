@@ -128,7 +128,7 @@ describe('SiteFormDialog data acquisition', () => {
 
   it("shows the site's mode on edit and sends the chosen one", async () => {
     const onSubmit = renderForm({ ...SITE, acquisition_mode: 'edge' });
-    expect(modeSelect().textContent).toContain('Edge collector');
+    expect(modeSelect().textContent).toContain('Edge mux');
 
     fireEvent.pointerDown(modeSelect(), { button: 0, ctrlKey: false, pointerType: 'mouse' });
     fireEvent.click(await screen.findByRole('option', { name: 'Cloud polling' }));

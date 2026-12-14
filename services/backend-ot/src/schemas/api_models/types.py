@@ -111,7 +111,7 @@ SUPPORTED_SEVERITIES: frozenset[str] = frozenset(get_args(Severity))
 # Where a site's readings come from, chosen when the site is onboarded. Everything that reads
 # stored readings (historian, alarms, reports, dashboards) ignores it.
 #   cloud - backend-ot's own poller reads the site's Modbus devices over the network
-#   edge  - an edge collector on site reads them and pushes them in; the cloud poller skips the site
+#   edge  - an edge mux on site reads them and pushes them in; the cloud poller skips the site
 AcquisitionMode = Literal["cloud", "edge"]
 
 

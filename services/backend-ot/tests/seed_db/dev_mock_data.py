@@ -252,7 +252,7 @@ def mock_modbus_seed_data() -> SeedData:
 
 
 # ---------------------------------------------------------------------------
-# The edge-mode dev site: the same mock-modbus devices, read by the dev stack's edge-collector
+# The edge-mode dev site: the same mock-modbus devices, read by the dev stack's edge-mux
 # instead of the cloud poller. Its own seed (the seeder matches devices by name within one run).
 # ---------------------------------------------------------------------------
 
@@ -263,7 +263,7 @@ EDGE_SITE = SiteCreateRequest(
     operator="PAE",
     capacity="5MW",
     description=(
-        "Edge dev site: the mock-modbus devices, read by the dev stack's edge-collector "
+        "Edge dev site: the mock-modbus devices, read by the dev stack's edge-mux "
         "(make seed-edge-site pairs it); same registers as Alpha Solar Farm, which the cloud polls"
     ),
     coordinates=Coordinates(lat=32.7157, lng=-117.1611),
