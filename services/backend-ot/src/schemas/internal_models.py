@@ -1,8 +1,13 @@
 """Internal Pydantic models for the polling pipeline (not exposed in the API)."""
 
 from datetime import datetime
+from typing import Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
+
+from schemas.api_models import CloudLinkResponse, DevicePointResponse, DeviceWithPoints
+
+PollKind = Literal["holding", "input", "coils"]
 
 
 class RegisterMap(BaseModel):
@@ -11,18 +16,74 @@ class RegisterMap(BaseModel):
 
 
 class FailedScanRange(BaseModel):
-    """A scan range that failed to read."""
-    poll_kind: str
+    """A block of registers that was not read this cycle (start_index as the points name it)."""
+    poll_kind: PollKind
     start_index: int
     count: int
     status_code: int
     error_message: str
 
 
-class DevicePollResult(BaseModel):
-    """Merged result of polling all scan ranges for a device."""
+class ModbusEndpoint(BaseModel):
+    """One Modbus TCP server: what a lane reads and what the endpoint gate counts sessions on."""
+    model_config = ConfigDict(frozen=True)
+
+    host: str
+    port: int
+
+    @property
+    def label(self) -> str:
+        return f"{self.host}:{self.port}"
+
+
+class RegisterChunk(BaseModel):
+    """One read request: at most MODBUS_MAX_REGISTERS_PER_READ registers of one kind."""
+    poll_kind: PollKind
+    start_index: int = Field(description="First register as the device's points name it")
+    count: int
+    request_address: int = Field(description="The address sent on the wire (start_index - 1 when one_based)")
+
+
+class DeviceRead(BaseModel):
+    """One device's reads in a lane, and the NATIVE points its registers decode into."""
+    site_id: int
+    site_name: str
+    device_id: int
+    device_name: str
+    unit_id: int
+    chunks: list[RegisterChunk]
+    points: list[DevicePointResponse]
+
+
+class EndpointLane(BaseModel):
+    """Every read of one poll cycle at one endpoint, made over one connection, in order."""
+    endpoint: ModbusEndpoint
+    timeout_s: float
+    devices: list[DeviceRead]
+
+
+class SitePollInput(BaseModel):
+    """A cloud-mode site as the poll cycle is planned from it."""
+    site_id: int
+    site_name: str
+    devices: list[DeviceWithPoints]
+    cloud_link: CloudLinkResponse | None = None
+
+
+class DeviceReadResult(BaseModel):
+    """What a lane read for one device: the registers it got and the chunks it did not."""
+    device_id: int
     register_map: RegisterMap = Field(default_factory=RegisterMap)
     failed_ranges: list[FailedScanRange] = Field(default_factory=list)
+    # A read was attempted and failed (it may have used a whole timeout): read it last next cycle.
+    had_read_error: bool = False
+
+
+class LaneResult(BaseModel):
+    """One lane's cycle. connected=False: the endpoint refused the session; nothing was read."""
+    endpoint: ModbusEndpoint
+    connected: bool
+    devices: list[DeviceReadResult]
 
 
 class TimestampedValue(BaseModel):

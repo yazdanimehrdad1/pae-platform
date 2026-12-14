@@ -214,15 +214,6 @@ class SiteUpdateRequest(BaseModel):
     _normalize_timezone = field_validator("timezone")(_canonical_timezone)
 
 
-class PollingConfig(BaseModel):
-    """Polling configuration for Modbus reads."""
-    poll_address: int = Field(..., ge=0, le=65535, description="Start register address")
-    poll_count: int = Field(..., ge=1, description="Number of registers to read")
-    poll_kind: Literal["holding", "input", "coils", "discretes"] = Field(
-        ..., description="Register type to read"
-    )
-
-
 class RegisterRange(BaseModel):
     """A single Modbus read window."""
     start_index: int = Field(..., ge=0, le=65535)

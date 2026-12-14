@@ -42,7 +42,7 @@ from helpers.alarms.profile_sync import sync_all_sites_profile_alarms
 from helpers.profile_points.sync import sync_all_sites_profile_points
 from logger import get_logger, setup_logging
 from scheduler.engine import start_scheduler, stop_scheduler
-from services.modbus.client import shutdown_modbus_executor
+from services.modbus.session import shutdown_modbus_executor
 from utils.exceptions import AppError
 
 # Setup logging

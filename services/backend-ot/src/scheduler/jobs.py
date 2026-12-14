@@ -4,7 +4,7 @@ from datetime import UTC, datetime
 
 from db.sites import get_all_sites
 from helpers.alarms.evaluation import evaluate_all_sites_alarms
-from helpers.modbus.poll_device import poll_modbus_registers_per_site
+from helpers.modbus.poll_sites import poll_cloud_sites
 from helpers.profile_points.compute import compute_all_sites_profile_points
 from logger import get_logger
 
@@ -14,6 +14,8 @@ logger = get_logger(__name__)
 async def cron_job_poll_modbus_registers_all_sites() -> None:
     """
     Scheduled job to poll Modbus registers for every cloud-mode site (an edge site's collector pushes its own).
+
+    All sites in one cycle: one lane per endpoint, lanes in parallel (helpers.modbus.poll_sites).
     """
     logger.info("Starting Modbus polling job for all sites")
     try:
@@ -21,8 +23,7 @@ async def cron_job_poll_modbus_registers_all_sites() -> None:
         all_sites = await get_all_sites()
         cloud_sites = [site for site in all_sites if site.acquisition_mode == "cloud"]
         logger.info(f"Retrieved {len(all_sites)} site(s) from database; polling the {len(cloud_sites)} in cloud mode")
-        for site in cloud_sites:
-            await poll_modbus_registers_per_site(site.site_id)
+        await poll_cloud_sites(cloud_sites)
     except Exception as e:
         # Don't re-raise - let scheduler handle retry on next interval
         logger.error(f"Error in Modbus polling job for all sites: {e}", exc_info=True)

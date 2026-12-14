@@ -30,11 +30,23 @@ class Settings(BaseSettings):
     modbus_host: str = Field(default="localhost", alias="AGGREGATOR_MODBUS_HOST")
     modbus_port: int = Field(default=502, alias="AGGREGATOR_MODBUS_PORT")
     modbus_device_id: int = Field(default=1, alias="AGGREGATOR_SERVER_ID")
-    modbus_timeout_s: float = Field(default=5.0, alias="MODBUS_TIMEOUT_S")
-    modbus_retries: int = Field(default=3, alias="MODBUS_RETRIES")
-    # Threads for blocking Modbus reads (polling and the Modbus health check), kept off the
-    # event loop so a slow or dead device never stalls the API.
-    modbus_poll_workers: int = Field(default=8, ge=1, alias="MODBUS_POLL_WORKERS")
+    # One read's timeout. A failed read is not retried within the cycle: the next cycle is the retry.
+    modbus_timeout_s: float = Field(default=5.0, gt=0, alias="MODBUS_TIMEOUT_S")
+    # Endpoint lanes read in parallel (threads, kept off the event loop so a slow or dead device
+    # never stalls the API). One lane = one host:port, read over one connection.
+    modbus_poll_workers: int = Field(default=4, ge=1, alias="MODBUS_POLL_WORKERS")
+    # Connections this process opens to one host:port at once (poller and probes together).
+    # SEL RTACs refuse parallel sessions, so 1.
+    modbus_sessions_per_endpoint: int = Field(default=1, ge=1, alias="MODBUS_SESSIONS_PER_ENDPOINT")
+    # A lane starts a read only if it can time out this long before the next cycle starts
+    # (time left to store the readings).
+    modbus_lane_deadline_margin_s: float = Field(default=0.5, ge=0, alias="MODBUS_LANE_DEADLINE_MARGIN_S")
+    # An endpoint that fails to connect this many cycles in a row is then tried only once every
+    # MODBUS_DEAD_ENDPOINT_BACKOFF_CYCLES cycles, until it connects again.
+    modbus_dead_endpoint_failures: int = Field(default=3, ge=1, alias="MODBUS_DEAD_ENDPOINT_FAILURES")
+    modbus_dead_endpoint_backoff_cycles: int = Field(
+        default=5, ge=1, alias="MODBUS_DEAD_ENDPOINT_BACKOFF_CYCLES"
+    )
 
     # Server Configuration
     api_host: str = Field(default="0.0.0.0", alias="API_HOST")

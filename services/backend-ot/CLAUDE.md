@@ -119,8 +119,8 @@ integration tests, and seed/mock data alike.
 Every new feature, behavior change, or bug fix ships with unit tests **in the same change**.
 A change is not done until `make test` passes and `make lint` is clean.
 - **Layout mirrors `src/`:** tests for `src/<path>/<module>.py` live in
-  `tests/unit/<path>/test_<module>.py` — e.g. `src/helpers/modbus/poll_device.py` →
-  `tests/unit/helpers/modbus/test_poll_device.py`. Create missing folders as needed.
+  `tests/unit/<path>/test_<module>.py` — e.g. `src/helpers/modbus/poll_cycle.py` →
+  `tests/unit/helpers/modbus/test_poll_cycle.py`. Create missing folders as needed.
 - **Every test folder needs an `__init__.py`.** Without it pytest puts `tests/unit/` on
   `sys.path` and `tests/unit/helpers/` shadows `src/helpers/`.
 - **Shared test data** lives in plain modules under `tests/unit/` (e.g.
@@ -209,7 +209,7 @@ Concretely, write code that already satisfies these:
   skips it, and the `/healthz/site/...` probes answer 409). Nothing that reads stored readings may check the
   mode. The cloud link and edge pairing live in their own tables, never as `sites` columns: a cloud
   site's aggregator address is `cloud_poll_links` (`/api/cloud-links/site/{id}`, applied per poll by
-  `helpers/modbus/cloud_link.py`, and used by the `/healthz/site/...` probes); no row = the global
+  `helpers/modbus/poll_cycle.py`, and used by the `/healthz/site/...` probes); no row = the global
   `AGGREGATOR_MODBUS_HOST/PORT`.
 - Edge collectors (`src/edge/`, models in `src/schemas/edge/`, table `edge_collectors`, one per edge site):
   users pair a box at `/api/edge-collectors/site/{id}` (edge sites only; the token is returned once and
@@ -242,6 +242,11 @@ Concretely, write code that already satisfies these:
   `/readyz` is 503 until it runs (README "Scheduler and Redis"); `SCHEDULER_ENABLED=false`
   disables it. Polling targets are read from the DB (sites → devices → device-points), cloud-mode
   sites only (`sites.acquisition_mode`).
+- **One connection per endpoint.** Each cycle reads one lane per host:port (across sites) over one
+  session, and every Modbus connection (lanes, probes, `/health_modbus_client`) holds a slot of
+  `services/modbus/endpoint_gate.py` first. Never open a Modbus connection outside it: SEL RTACs
+  refuse parallel sessions, and the refused reads show up as gaps in the historian (README
+  "Modbus reads").
 - A global `validate_time_range` middleware (`src/api/middleware/`) runs on every request
   and rejects bad start/end query params.
 - `main.py` auto-reloads only with `API_RELOAD=true` (`make run` sets it); the Dockerfile runs a

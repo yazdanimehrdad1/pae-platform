@@ -812,7 +812,10 @@ export interface paths {
         };
         /**
          * Health Modbus Client
-         * @description Connects to the Modbus server and reads a single register to confirm end-to-end communication.
+         * @description Connects to the global aggregator and reads one register to confirm end-to-end communication.
+         *
+         *     It waits up to MODBUS_TIMEOUT_S for a session slot (the poller may hold the only one), then
+         *     reports busy instead of opening a second session.
          */
         get: operations["health_modbus_client_api_health_modbus_client_get"];
         put?: never;
@@ -857,7 +860,8 @@ export interface paths {
          *
          *     Each device gets two probes, the aggregator host/port and its own host/port. The
          *     top-level result (and the reachable count) is the path the poller uses: the aggregator
-         *     for read_from_aggregator=true, else the device. All devices are checked concurrently.
+         *     for read_from_aggregator=true, else the device. Each distinct endpoint is probed once, all
+         *     concurrently, each through its session gate (busy if the poller holds it past the timeout).
          *     An edge-mode site is 409: its devices are read on site, not from the cloud.
          */
         get: operations["site_devices_health_api_healthz_site__site_id__get"];

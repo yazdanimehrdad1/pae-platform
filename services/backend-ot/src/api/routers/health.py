@@ -2,10 +2,11 @@
 
 import asyncio
 import time
+from collections.abc import Sequence
+from functools import partial
 from typing import Any
 
 from fastapi import APIRouter, HTTPException, Response, status
-from pymodbus.client import ModbusTcpClient
 
 from api.controllers.devices import get_all_devices, get_device_by_id
 from cache.connection import check_redis_health
@@ -22,11 +23,18 @@ from schemas.api_models import (
     ReachabilityProbe,
     SiteDevicesHealthResponse,
 )
-from services.modbus.client import ModbusClient
+from schemas.internal_models import ModbusEndpoint
+from services.modbus.endpoint_gate import endpoint_gate
+from services.modbus.session import can_connect, get_modbus_executor, read_one_register
 
 router = APIRouter()
 
-modbus_client = ModbusClient()
+
+def _busy_detail(endpoint: ModbusEndpoint) -> str:
+    return (
+        f"Busy: {endpoint.label} allows {settings.modbus_sessions_per_endpoint} session(s) and the "
+        "poller is using them; try again"
+    )
 
 
 @router.get("/healthz", response_model=LivenessResponse)
@@ -67,8 +75,19 @@ async def readiness_check(response: Response) -> dict[str, Any]:
 
 @router.get("/health_modbus_client", response_model=HealthResponse)
 async def health_modbus_client():
-    """Connects to the Modbus server and reads a single register to confirm end-to-end communication."""
-    ok, detail = await modbus_client.modbus_server_health_check_async()
+    """Connects to the global aggregator and reads one register to confirm end-to-end communication.
+
+    It waits up to MODBUS_TIMEOUT_S for a session slot (the poller may hold the only one), then
+    reports busy instead of opening a second session."""
+    endpoint = ModbusEndpoint(host=settings.modbus_host, port=settings.modbus_port)
+    async with endpoint_gate.slot(endpoint, wait_s=settings.modbus_timeout_s) as acquired:
+        if acquired:
+            ok, detail = await asyncio.get_running_loop().run_in_executor(
+                get_modbus_executor(),
+                partial(read_one_register, endpoint, settings.modbus_device_id, settings.modbus_timeout_s),
+            )
+        else:
+            ok, detail = False, _busy_detail(endpoint)
     return HealthResponse(
         ok=ok,
         host=settings.modbus_host,
@@ -77,22 +96,21 @@ async def health_modbus_client():
         detail=detail
     )
 
-async def _probe(host: str, port: int, timeout: float) -> ReachabilityProbe:
-    """Open (and close) one Modbus TCP connection to host:port and time it."""
-    def _connect() -> bool:
-        client = ModbusTcpClient(host=host, port=port, timeout=timeout)
-        try:
-            connected: bool = client.connect()  # pymodbus leaves connect() untyped
-            return connected
-        finally:
-            client.close()
+async def _probe(endpoint: ModbusEndpoint, timeout: float) -> ReachabilityProbe:
+    """Open (and close) one Modbus TCP connection to the endpoint and time it.
 
-    t0 = time.monotonic()
-    try:
-        connected = await asyncio.to_thread(_connect)
-    except Exception as exc:
-        return ReachabilityProbe(host=host, port=port, reachable=False, error=str(exc))
-    latency_ms = round((time.monotonic() - t0) * 1000, 2)
+    It holds the endpoint's session slot, waiting up to `timeout` for it (the poller may hold the
+    only one); if none frees up, the endpoint is reported busy, not probed."""
+    host, port = endpoint.host, endpoint.port
+    async with endpoint_gate.slot(endpoint, wait_s=timeout) as acquired:
+        if not acquired:
+            return ReachabilityProbe(host=host, port=port, reachable=False, error=_busy_detail(endpoint))
+        started = time.monotonic()
+        try:
+            connected = await asyncio.to_thread(can_connect, endpoint, timeout)
+        except Exception as exc:
+            return ReachabilityProbe(host=host, port=port, reachable=False, error=str(exc))
+    latency_ms = round((time.monotonic() - started) * 1000, 2)
     return ReachabilityProbe(
         host=host,
         port=port,
@@ -102,15 +120,33 @@ async def _probe(host: str, port: int, timeout: float) -> ReachabilityProbe:
     )
 
 
-async def _check_device_reachability(
-    device: DeviceListItem, aggregator_host: str, aggregator_port: int
+def _probe_timeout(device: DeviceListItem) -> float:
+    return device.timeout or settings.modbus_timeout_s
+
+
+def _device_endpoints(device: DeviceListItem, aggregator: ModbusEndpoint) -> tuple[ModbusEndpoint, ModbusEndpoint]:
+    return aggregator, ModbusEndpoint(host=device.host, port=device.port)
+
+
+async def _probe_endpoints(
+    devices: Sequence[DeviceListItem], aggregator: ModbusEndpoint
+) -> dict[ModbusEndpoint, ReachabilityProbe]:
+    """Probe each distinct endpoint of these devices once, concurrently (each through its gate),
+    with the longest timeout any of its devices asks for."""
+    timeouts: dict[ModbusEndpoint, float] = {}
+    for device in devices:
+        for endpoint in _device_endpoints(device, aggregator):
+            timeouts[endpoint] = max(timeouts.get(endpoint, 0.0), _probe_timeout(device))
+    probes = await asyncio.gather(*[_probe(endpoint, timeout) for endpoint, timeout in timeouts.items()])
+    return dict(zip(timeouts, probes, strict=True))
+
+
+def _device_health(
+    device: DeviceListItem, aggregator: ModbusEndpoint, probes: dict[ModbusEndpoint, ReachabilityProbe]
 ) -> DeviceHealthStatus:
-    timeout = device.timeout or settings.modbus_timeout_s
-    aggregator, direct = await asyncio.gather(
-        _probe(aggregator_host, aggregator_port, timeout),
-        _probe(device.host, device.port, timeout),
-    )
-    used = aggregator if device.read_from_aggregator else direct
+    aggregator_endpoint, direct_endpoint = _device_endpoints(device, aggregator)
+    aggregator_probe, direct = probes[aggregator_endpoint], probes[direct_endpoint]
+    used = aggregator_probe if device.read_from_aggregator else direct
     return DeviceHealthStatus(
         device_id=device.device_id,
         name=device.name,
@@ -121,7 +157,7 @@ async def _check_device_reachability(
         reachable=used.reachable,
         latency_ms=used.latency_ms,
         error=used.error,
-        aggregator=aggregator,
+        aggregator=aggregator_probe,
         device=direct,
     )
 
@@ -131,7 +167,7 @@ _EDGE_SITE_NOT_PROBED: dict[int | str, dict[str, Any]] = {
 }
 
 
-async def _cloud_poll_aggregator(site_id: int) -> tuple[str, int]:
+async def _cloud_poll_aggregator(site_id: int) -> ModbusEndpoint:
     """The aggregator address the cloud poller reads this site at: its cloud link, else the global one.
 
     These probes test the cloud poller's path, so an edge site (its devices are read on site) is 409.
@@ -145,8 +181,8 @@ async def _cloud_poll_aggregator(site_id: int) -> tuple[str, int]:
         )
     link = await get_cloud_link(site_id)
     if link is not None:
-        return link.aggregator_host, link.aggregator_port
-    return settings.modbus_host, settings.modbus_port
+        return ModbusEndpoint(host=link.aggregator_host, port=link.aggregator_port)
+    return ModbusEndpoint(host=settings.modbus_host, port=settings.modbus_port)
 
 
 @router.get(
@@ -158,18 +194,18 @@ async def site_devices_health(site_id: int):
 
     Each device gets two probes, the aggregator host/port and its own host/port. The
     top-level result (and the reachable count) is the path the poller uses: the aggregator
-    for read_from_aggregator=true, else the device. All devices are checked concurrently.
+    for read_from_aggregator=true, else the device. Each distinct endpoint is probed once, all
+    concurrently, each through its session gate (busy if the poller holds it past the timeout).
     An edge-mode site is 409: its devices are read on site, not from the cloud.
     """
-    aggregator_host, aggregator_port = await _cloud_poll_aggregator(site_id)
+    aggregator = await _cloud_poll_aggregator(site_id)
     try:
         devices = await get_all_devices(site_id)
     except Exception:
         devices = []
 
-    results: list[DeviceHealthStatus] = await asyncio.gather(
-        *[_check_device_reachability(d, aggregator_host, aggregator_port) for d in devices]
-    )
+    probes = await _probe_endpoints(devices, aggregator)
+    results = [_device_health(device, aggregator, probes) for device in devices]
 
     reachable_count = sum(1 for r in results if r.reachable)
     return SiteDevicesHealthResponse(
@@ -190,9 +226,9 @@ async def device_health(site_id: int, device_id: int):
     """Check Modbus TCP reachability for a single device, via the aggregator and directly.
 
     An edge-mode site is 409: its devices are read on site, not from the cloud."""
-    aggregator_host, aggregator_port = await _cloud_poll_aggregator(site_id)
+    aggregator = await _cloud_poll_aggregator(site_id)
     try:
         device = await get_device_by_id(site_id, device_id)
     except Exception:
         raise HTTPException(status_code=404, detail=f"Device {device_id} not found in site {site_id}") from None
-    return await _check_device_reachability(device, aggregator_host, aggregator_port)
+    return _device_health(device, aggregator, await _probe_endpoints([device], aggregator))

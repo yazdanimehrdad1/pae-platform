@@ -134,18 +134,5 @@ class DevicePointData(BaseModel):
     word_order: str = "msw_first"
 
 
-class PollResult(BaseModel):
-    """Result of polling a single device."""
-
-    device_name: str
-    success: bool = False
-    db_successful: int = 0
-    db_failed: int = 0
-    error: str | None = None
-
-
-ModbusRegisterValues: TypeAlias = list[int | bool]
-
-
 BitfieldDetailMap: TypeAlias = dict[str, str]
 EnumDetailMap: TypeAlias = dict[str, str]

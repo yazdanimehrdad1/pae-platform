@@ -10,7 +10,7 @@ dependencies = [
     # and no FastAPI release requires Starlette that new.
     "starlette>=0.48.0",
     "uvicorn[standard]>=0.24.0",
-    # 3.10.0 renamed the client unit-id kwarg `slave=` -> `device_id=`, which src/services/modbus/client.py uses.
+    # 3.10.0 renamed the client unit-id kwarg `slave=` -> `device_id=`, which src/services/modbus/session.py uses.
     "pymodbus>=3.10.0",
     "pydantic>=2.0.0",
     "pydantic-settings>=2.0.0",

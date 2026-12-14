@@ -14588,7 +14588,7 @@
     },
     "/api/health_modbus_client": {
       "get": {
-        "description": "Connects to the Modbus server and reads a single register to confirm end-to-end communication.",
+        "description": "Connects to the global aggregator and reads one register to confirm end-to-end communication.\n\nIt waits up to MODBUS_TIMEOUT_S for a session slot (the poller may hold the only one), then\nreports busy instead of opening a second session.",
         "operationId": "health_modbus_client_api_health_modbus_client_get",
         "responses": {
           "200": {
@@ -14632,7 +14632,7 @@
     },
     "/api/healthz/site/{site_id}": {
       "get": {
-        "description": "Check Modbus TCP reachability for every active device in a cloud-mode site.\n\nEach device gets two probes, the aggregator host/port and its own host/port. The\ntop-level result (and the reachable count) is the path the poller uses: the aggregator\nfor read_from_aggregator=true, else the device. All devices are checked concurrently.\nAn edge-mode site is 409: its devices are read on site, not from the cloud.",
+        "description": "Check Modbus TCP reachability for every active device in a cloud-mode site.\n\nEach device gets two probes, the aggregator host/port and its own host/port. The\ntop-level result (and the reachable count) is the path the poller uses: the aggregator\nfor read_from_aggregator=true, else the device. Each distinct endpoint is probed once, all\nconcurrently, each through its session gate (busy if the poller holds it past the timeout).\nAn edge-mode site is 409: its devices are read on site, not from the cloud.",
         "operationId": "site_devices_health_api_healthz_site__site_id__get",
         "parameters": [
           {

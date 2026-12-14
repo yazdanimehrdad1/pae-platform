@@ -3,11 +3,13 @@ Modbus data mapping helpers.
 """
 
 import struct
+from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Literal
 
 from logger import get_logger
+from schemas.api_models import DevicePointResponse
 from schemas.db_models.orm_models import DevicePoint, DevicePointsReading
 from schemas.internal_models import RegisterMap
 
@@ -209,7 +211,7 @@ def _decode_modbus_point_value(
 
 def map_modbus_data_to_device_points(
     timestamp_dt: datetime,
-    device_points_list: list[DevicePoint],
+    device_points_list: Sequence[DevicePoint | DevicePointResponse],
     register_map: RegisterMap,
     site_name: str = "",
     device_name: str = "",
