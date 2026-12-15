@@ -9,7 +9,9 @@
 # - Non-secret settings come from config/<env>.env; secrets come from the per-service env files
 #   that deploy.sh writes from Secret Manager into /opt/pae/env/ (root only, 0600).
 # - Data lives on the data disk (/mnt/pae-data/volumes/<volume>), which the daily snapshots cover.
-# - Only web-plusdas is published (port 80); the firewall admits it from Google's IAP range only.
+# - Only web-plusdas is published (port 80). The firewall admits it from Google's IAP range, from
+#   Google's load balancer once the environment has a PUBLIC_DOMAIN (HTTPS ends at the load
+#   balancer; prod for real clients), and from the internet only with PUBLIC_HTTP=true (dev demos).
 #   powerflow's Modbus server (502) stays on the internal network.
 name: pae
 
@@ -130,6 +132,9 @@ services:
       - BOOTSTRAP_ADMIN_EMAIL=${BOOTSTRAP_ADMIN_EMAIL}
       # The demo login's address (dev only: prod has no demo password, so no demo account).
       - DEMO_USER_EMAIL=${DEMO_USER_EMAIL:-}
+      # true when the environment is served over HTTPS (deploy.sh sets it from PUBLIC_DOMAIN):
+      # the browser then sends the login cookie over HTTPS only.
+      - SESSION_COOKIE_SECURE=${SESSION_COOKIE_SECURE:-false}
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/api/readyz')"]
       interval: 10s

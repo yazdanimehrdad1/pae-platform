@@ -39,6 +39,12 @@ if [ "$project" != "$vm_project" ]; then
 	exit 1
 fi
 mountpoint -q "$DATA_MOUNT" || { echo "${DATA_MOUNT} is not mounted: run make host-setup env=${env_name}" >&2; exit 1; }
+# The public domain: set once the environment is served over HTTPS by the load balancer
+# (deploy/infra/gcp/bootstrap.sh). Then the login cookie is marked Secure.
+# shellcheck disable=SC1090
+public_domain="$(. "${bundle}/config/${env_name}.env" && echo "${PUBLIC_DOMAIN:-}")"
+cookie_secure=false
+[ -n "$public_domain" ] && cookie_secure=true
 
 # ---- 2. keep the bundle --------------------------------------------------------------------
 if [ "$bundle" != "$release_dir" ]; then
@@ -47,7 +53,7 @@ if [ "$bundle" != "$release_dir" ]; then
 	cp -r "${bundle}/compose.yaml" "${bundle}/config" "${bundle}/scripts" "$release_dir/"
 fi
 cd "$release_dir"
-printf 'REGISTRY=%s\nRELEASE=%s\n' "$REGISTRY" "$release" >release.env
+printf 'REGISTRY=%s\nRELEASE=%s\nSESSION_COOKIE_SECURE=%s\n' "$REGISTRY" "$release" "$cookie_secure" >release.env
 compose=(docker compose --project-directory "$release_dir" -f compose.yaml
 	--env-file "config/${env_name}.env" --env-file release.env)
 

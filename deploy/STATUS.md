@@ -57,7 +57,7 @@ All of these matter mainly for prod; none blocks dev.
 
 | Stage | What | Why |
 |---|---|---|
-| **4 Public access** | A domain with HTTPS and login, instead of the private IAP tunnel | Needed before clients or the mobile app use it (no service has real auth yet) |
+| **4 Public access** | prod's domain. The HTTPS load balancer is ready in `bootstrap.sh` and switched on by `PUBLIC_DOMAIN` in `config/prod.env` (`deploy/infra/gcp/README.md`). Auth hardening runs in phases on top | Needed before clients or the mobile app use it |
 | **6 Site links** | Per site: a cloud link (VPN or IP allow-list) or an edge box; the code is in place (per-site cloud links, edge pairing and `deploy/edge/`), the first real site is not | prod has nothing to poll until then; the steps are PLAN.md's "Site onboarding runbook" |
 | **8 Cost controls** | `make pause` / `resume` / `destroy` per environment | Today: `gcloud compute instances stop pae-dev --project pae-development --zone us-central1-a` |
 | **9 Operations** | Alerts (disk above 80%, VM down, container restarting, `/api/readyz` failing), dashboards, a short runbook | Problems show up before someone notices; suggested next, on dev first |
