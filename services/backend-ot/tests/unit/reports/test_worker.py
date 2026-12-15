@@ -2,7 +2,7 @@
 Unit tests for reports.worker (the report_worker job), with the run repository and data source
 in memory.
 
-Guards that the worker first fails runs interrupted mid-generation (older than STALE_RUN_AFTER),
+Guards that the worker first fails runs interrupted mid-generation (older than REPORT_RUN_STALE_AFTER),
 then generates at most `max_runs` queued runs in claim order and stops when the queue is empty;
 that a generated run is stored as its snapshot; and that a run whose site is gone, or whose
 generation raises (the database erroring), is stored as failed without stopping the next run.
@@ -13,7 +13,8 @@ from datetime import UTC, datetime
 
 import pytest
 
-from reports.worker import STALE_RUN_AFTER, execute_run, process_queued_runs
+from constants.reports import REPORT_RUN_STALE_AFTER
+from reports.worker import execute_run, process_queued_runs
 from schemas.reports import ReportDefinition, RollingWindow, TextBlock
 from schemas.reports.api import ReportRunResponse
 from schemas.reports.internal import ReportSiteContext
@@ -69,7 +70,7 @@ class TestProcessQueuedRuns:
         runs = FakeRunRepository(stale_count=2).install(monkeypatch)
 
         assert await process_queued_runs(FakeReportDataSource(site=site_context()), clock=clock) == 0
-        assert runs.stale_cutoffs == [NOW - STALE_RUN_AFTER]
+        assert runs.stale_cutoffs == [NOW - REPORT_RUN_STALE_AFTER]
 
     async def test_a_failing_run_does_not_stop_the_next(self, monkeypatch: pytest.MonkeyPatch):
         runs = FakeRunRepository([queued_run(1), queued_run(2)]).install(monkeypatch)

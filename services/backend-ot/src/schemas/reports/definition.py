@@ -7,33 +7,31 @@ discriminated union on `kind`; each kind has one resolver in src/reports/blocks/
 into a block result (schemas.reports.snapshot).
 """
 
-import re
 from datetime import datetime
 from typing import Annotated, Literal, Self
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
+from constants.reports import (
+    REPORT_BLOCK_ID_PATTERN,
+    REPORT_DEFAULT_CHART_POINTS,
+    REPORT_DEFAULT_TABLE_STATS,
+    REPORT_DEFINITION_SCHEMA_VERSION,
+    REPORT_MAX_ALARM_ROWS,
+    REPORT_MAX_BLOCKS,
+    REPORT_MAX_CHART_POINTS,
+    REPORT_MAX_CHART_SERIES,
+    REPORT_MAX_KPI_ITEMS,
+    REPORT_MAX_TABLE_POINTS,
+    REPORT_MIN_CHART_POINTS,
+)
 from helpers.common.date_time import TimeRange
 from schemas.api_models.alarms import AlarmSeverity
-
-DEFINITION_SCHEMA_VERSION: Literal[1] = 1
-
-MAX_BLOCKS = 30
-MAX_CHART_SERIES = 8
-MAX_KPI_ITEMS = 12
-MAX_TABLE_POINTS = 20
-MIN_CHART_POINTS = 100  # helpers.sampling.policy.MIN_PLOT_POINTS (not imported: it would import the ORM)
-MAX_CHART_POINTS = 2000
-DEFAULT_CHART_POINTS = 500
-MAX_ALARM_ROWS = 1000
-
-BLOCK_ID_PATTERN = re.compile(r"^[a-z][a-z0-9_]{0,39}$")
 
 PointStat = Literal["min", "max", "avg", "first", "last", "count"]
 """Statistics of a point's non-null readings in the window: avg is the plain mean of the samples
 (not time-weighted), first/last are the oldest/newest values, count the number of samples."""
 
-DEFAULT_TABLE_STATS: list[PointStat] = ["min", "max", "avg", "last"]
 
 
 class _Strict(BaseModel):
@@ -88,7 +86,7 @@ class _Block(_Strict):
     @field_validator("id")
     @classmethod
     def _check_id(cls, block_id: str) -> str:
-        if not BLOCK_ID_PATTERN.match(block_id):
+        if not REPORT_BLOCK_ID_PATTERN.match(block_id):
             raise ValueError("id must start with a letter and use only a-z, 0-9 and _ (at most 40 characters)")
         return block_id
 
@@ -128,7 +126,7 @@ class KpiBlock(_Block):
     """A row of headline numbers."""
 
     kind: Literal["kpi"]
-    items: list[KpiItem] = Field(..., min_length=1, max_length=MAX_KPI_ITEMS)
+    items: list[KpiItem] = Field(..., min_length=1, max_length=REPORT_MAX_KPI_ITEMS)
 
 
 class PointSeries(_Strict):
@@ -151,10 +149,10 @@ class ChartBlock(_Block):
     """A time chart of points and series site functions over the window."""
 
     kind: Literal["chart"]
-    series: list[ChartSeriesSource] = Field(..., min_length=1, max_length=MAX_CHART_SERIES)
+    series: list[ChartSeriesSource] = Field(..., min_length=1, max_length=REPORT_MAX_CHART_SERIES)
     style: Literal["line", "step", "bar"] = "line"
     max_points: int = Field(
-        DEFAULT_CHART_POINTS, ge=MIN_CHART_POINTS, le=MAX_CHART_POINTS,
+        REPORT_DEFAULT_CHART_POINTS, ge=REPORT_MIN_CHART_POINTS, le=REPORT_MAX_CHART_POINTS,
         description="Points per series kept in the stored report (sampled like the historian's charts)",
     )
 
@@ -163,8 +161,8 @@ class PointStatsTableBlock(_Block):
     """A table of statistics per point, for the whole window or per hour/day (site time)."""
 
     kind: Literal["point_stats_table"]
-    point_ids: list[int] = Field(..., min_length=1, max_length=MAX_TABLE_POINTS)
-    stats: list[PointStat] = Field(default_factory=lambda: list(DEFAULT_TABLE_STATS), min_length=1)
+    point_ids: list[int] = Field(..., min_length=1, max_length=REPORT_MAX_TABLE_POINTS)
+    stats: list[PointStat] = Field(default_factory=lambda: list(REPORT_DEFAULT_TABLE_STATS), min_length=1)
     bucket: Literal["none", "hour", "day"] = "none"
 
     @field_validator("stats")
@@ -183,7 +181,7 @@ class AlarmEventsTableBlock(_Block):
     alarm_ids: list[int] = Field(
         default_factory=list, max_length=100, description="Only these of the site's alarms (alarm definition ids); empty for all"
     )
-    limit: int = Field(200, ge=1, le=MAX_ALARM_ROWS)
+    limit: int = Field(200, ge=1, le=REPORT_MAX_ALARM_ROWS)
 
 
 ReportBlock = Annotated[
@@ -197,9 +195,9 @@ BlockKind = Literal["text", "kpi", "chart", "point_stats_table", "alarm_events_t
 class ReportDefinition(_Strict):
     """A report: the window it covers and its blocks, in order."""
 
-    schema_version: Literal[1] = DEFINITION_SCHEMA_VERSION
+    schema_version: Literal[1] = REPORT_DEFINITION_SCHEMA_VERSION
     window: ReportWindow
-    blocks: list[ReportBlock] = Field(..., min_length=1, max_length=MAX_BLOCKS)
+    blocks: list[ReportBlock] = Field(..., min_length=1, max_length=REPORT_MAX_BLOCKS)
 
     @model_validator(mode="after")
     def _unique_block_ids(self) -> Self:

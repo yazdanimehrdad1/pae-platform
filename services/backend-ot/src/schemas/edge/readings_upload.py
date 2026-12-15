@@ -1,10 +1,10 @@
-"""What an edge collector pushes: decoded readings by point id, with their source timestamps."""
+"""What an edge mux pushes: decoded readings by point id, with their source timestamps."""
 
 from datetime import datetime
 
 from pydantic import AwareDatetime, BaseModel, Field
 
-MAX_BATCHES_PER_UPLOAD = 500
+from constants.edge import EDGE_READINGS_MAX_BATCHES_PER_UPLOAD
 
 
 class EdgePointValue(BaseModel):
@@ -27,7 +27,7 @@ class EdgeReadingsUpload(BaseModel):
 
     fingerprint: str = Field(..., min_length=1, max_length=64, description="The plan fingerprint these were read with")
     queue_depth: int | None = Field(None, ge=0, description="Batches still waiting in the box's queue after this upload")
-    batches: list[EdgeDeviceBatch] = Field(..., min_length=1, max_length=MAX_BATCHES_PER_UPLOAD)
+    batches: list[EdgeDeviceBatch] = Field(..., min_length=1, max_length=EDGE_READINGS_MAX_BATCHES_PER_UPLOAD)
 
 
 class EdgeReadingsResult(BaseModel):

@@ -11,6 +11,7 @@ from pydantic import ValidationError
 
 import scheduler.engine as engine
 from config import Settings
+from constants.scheduler import SCHEDULER_START_RETRY_MAX_DELAY_SECONDS
 
 
 class RecordedJob:
@@ -159,7 +160,7 @@ class TestStartWithRedisDown:
         assert engine._start_retry_task is not None
         await engine._start_retry_task
 
-        assert max(recorded_sleeps) == engine.MAX_START_RETRY_DELAY_S
+        assert max(recorded_sleeps) == SCHEDULER_START_RETRY_MAX_DELAY_SECONDS
         assert scheduler_state == ["started"]
 
     async def test_stopping_cancels_the_retry(

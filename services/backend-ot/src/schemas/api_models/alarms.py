@@ -23,24 +23,23 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-from schemas.api_models.types import Severity
-from schemas.api_models.virtual_points import (
-    BIT_OPERATORS,
-    MAX_GROUP_DEPTH,
-    VirtualCondition,
-    VirtualConditionGroup,
+from constants.alarms import (
+    ALARM_MAX_ENABLED_PER_SITE,
+    ALARM_NAME_MAX_LENGTH,
+    ALARM_NAME_PATTERN,
+    ALARM_RECENT_CLEARED_WINDOW_HOURS,
 )
+from constants.virtual_points import (
+    VIRTUAL_POINT_BIT_OPERATORS,
+    VIRTUAL_POINT_MAX_CONDITION_GROUP_DEPTH,
+)
+from schemas.api_models.types import Severity
+from schemas.api_models.virtual_points import VirtualCondition, VirtualConditionGroup
 
 # The same scale as a point's severity: HIGH, MEDIUM, LOW.
 AlarmSeverity = Severity
 AlarmSource = Literal["USER", "PROFILE"]
 AlarmKind = Literal["threshold", "comms_stale", "condition", "profile"]
-
-# How many alarms a site can have enabled. An enabled alarm is evaluated and shown in Active alarms;
-# a disabled one is neither.
-MAX_ENABLED_ALARMS = 20
-ALARM_NAME_PATTERN = r"^[A-Za-z_][A-Za-z0-9_]*$"
-ALARM_NAME_MAX_LENGTH = 150
 
 
 class ThresholdAlarm(BaseModel):
@@ -61,7 +60,7 @@ class ThresholdAlarm(BaseModel):
 
     @model_validator(mode="after")
     def _no_deadband_on_bit_tests(self) -> ThresholdAlarm:
-        if self.condition.operator in BIT_OPERATORS and self.deadband != 0:
+        if self.condition.operator in VIRTUAL_POINT_BIT_OPERATORS and self.deadband != 0:
             raise ValueError(f"operator '{self.condition.operator}' takes no deadband")
         return self
 
@@ -87,8 +86,8 @@ class ConditionAlarm(BaseModel):
 
     @model_validator(mode="after")
     def _check_depth(self) -> ConditionAlarm:
-        if self.when.depth() > MAX_GROUP_DEPTH:
-            raise ValueError(f"groups nest at most {MAX_GROUP_DEPTH} levels deep")
+        if self.when.depth() > VIRTUAL_POINT_MAX_CONDITION_GROUP_DEPTH:
+            raise ValueError(f"groups nest at most {VIRTUAL_POINT_MAX_CONDITION_GROUP_DEPTH} levels deep")
         return self
 
 
@@ -112,7 +111,7 @@ class AlarmDefinitionCreateRequest(BaseModel):
     name: AlarmName
     severity: AlarmSeverity
     message: str = Field("", max_length=500, description="Shown in the alarm list and event log")
-    enabled: bool = Field(True, description=f"Evaluated and shown in Active alarms (at most {MAX_ENABLED_ALARMS} enabled per site)")
+    enabled: bool = Field(True, description=f"Evaluated and shown in Active alarms (at most {ALARM_MAX_ENABLED_PER_SITE} enabled per site)")
     notify_mobile: bool = False
     notify_email: bool = False
     rule: AlarmRule
@@ -161,9 +160,6 @@ class AlarmDefinitionResponse(BaseModel):
 
 # --- Events and the page snapshot -----------------------------------------------------------
 
-# Cleared alarms stay in the snapshot (and its log) this long, like the UI's "cleared in last 6 h".
-RECENT_WINDOW_HOURS = 6
-
 
 class AlarmEventResponse(BaseModel):
     """One raise of an alarm and its clear (cleared_at None while active)."""
@@ -201,10 +197,10 @@ class AlarmSnapshotResponse(BaseModel):
     now: datetime = Field(..., description="Server time; durations are measured against it")
     definitions: list[AlarmDefinitionResponse]
     events: list[AlarmEventResponse] = Field(
-        ..., description=f"Active events plus those cleared within the last {RECENT_WINDOW_HOURS} h, newest raise first"
+        ..., description=f"Active events plus those cleared within the last {ALARM_RECENT_CLEARED_WINDOW_HOURS} h, newest raise first"
     )
     log: list[AlarmLogEntry] = Field(
-        ..., description=f"Raises and clears within the last {RECENT_WINDOW_HOURS} h, newest first"
+        ..., description=f"Raises and clears within the last {ALARM_RECENT_CLEARED_WINDOW_HOURS} h, newest first"
     )
 
 

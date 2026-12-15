@@ -289,7 +289,7 @@ def build_point(register: PowerflowRegister, base: int) -> DevicePointCreateRequ
         size=register_size(register.data_type),
         scale_factor=scale_factor,
         unit=unit,
-        byte_order="big-endian",
+        byte_order="big",
         word_order="msw_first",
         enum_detail=register.enum_detail,
         bitfield_detail=register.bitfield_detail,

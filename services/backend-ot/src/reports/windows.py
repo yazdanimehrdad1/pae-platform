@@ -3,11 +3,9 @@
 from datetime import UTC, date, datetime, timedelta
 from zoneinfo import ZoneInfo
 
+from constants.reports import REPORT_MAX_WINDOW, REPORT_MAX_WINDOW_DAYS
 from helpers.common.date_time import time_range_delta
 from schemas.reports import CalendarWindow, FixedWindow, ReportWindow, RollingWindow
-from schemas.reports.api import MAX_WINDOW_DAYS
-
-MAX_WINDOW = timedelta(days=MAX_WINDOW_DAYS)
 
 
 def resolve_window(window: ReportWindow, now: datetime, site_timezone: ZoneInfo) -> tuple[datetime, datetime]:
@@ -25,8 +23,8 @@ def resolve_window(window: ReportWindow, now: datetime, site_timezone: ZoneInfo)
 
 def window_length_error(start: datetime, end: datetime) -> str | None:
     """Why a resolved window can't be reported on, or None if it can."""
-    if end - start > MAX_WINDOW:
-        return f"The report window is longer than {MAX_WINDOW_DAYS} days"
+    if end - start > REPORT_MAX_WINDOW:
+        return f"The report window is longer than {REPORT_MAX_WINDOW_DAYS} days"
     return None
 
 

@@ -41,6 +41,7 @@ from seed_db.powerflow_seed import (
     validate_device_registers,
 )
 
+from constants.sites import POWER_UNIT_TO_KW_FACTOR
 from helpers.device_points.address_overlap import NativePointRange, validate_no_register_overlap
 from helpers.device_points.device_standardized_points import generate_standardized_points
 from schemas.api_models import SiteSld
@@ -54,7 +55,6 @@ from schemas.tests_models import (
     SeedData,
     SeedPointLink,
 )
-from site_profiles.common.shared_helper_functions import POWER_UNIT_TO_KW
 from site_profiles.profile_registry import SITE_PROFILES_BY_KEY
 
 SITE = "2bess_1pv"
@@ -63,9 +63,9 @@ SITE = "2bess_1pv"
 def converts_power_unit(source_unit: str | None, unit: str | None, scale_factor: float) -> bool:
     """Whether the scale turns a power source's unit into the link's (W -> kW: 0.001). The API lets the
     user pick any scale, so only the seed holds itself to this; other quantities always pass."""
-    if source_unit not in POWER_UNIT_TO_KW or unit not in POWER_UNIT_TO_KW:
+    if source_unit not in POWER_UNIT_TO_KW_FACTOR or unit not in POWER_UNIT_TO_KW_FACTOR:
         return True
-    return math.isclose(scale_factor, POWER_UNIT_TO_KW[source_unit] / POWER_UNIT_TO_KW[unit])
+    return math.isclose(scale_factor, POWER_UNIT_TO_KW_FACTOR[source_unit] / POWER_UNIT_TO_KW_FACTOR[unit])
 
 
 @pytest.fixture(scope="module")

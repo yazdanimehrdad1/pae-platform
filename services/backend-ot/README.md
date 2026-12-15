@@ -46,10 +46,22 @@ live-stream sessions only; the rest of the API doesn't need it.
 - A leader that loses Redis stops leading; the heartbeat takes the lock again once Redis is
   back.
 
-**Modbus reads** never run on the event loop: the blocking pymodbus calls go to a dedicated
-thread pool (`MODBUS_POLL_WORKERS`, default 8), so a slow or dead device can't stall the API,
-and a site's devices are read in parallel. A device's own `timeout` applies to direct reads;
-aggregator reads use `MODBUS_TIMEOUT_S`.
+**Modbus reads** are planned per poll cycle as one **lane per endpoint** (host:port), across
+all cloud-mode sites, and each lane is read over **one connection** (SEL RTACs refuse parallel
+sessions). Lanes run in parallel on a dedicated thread pool (`MODBUS_POLL_WORKERS` lanes at
+once, default 4), never on the event loop, so a slow or dead device can't stall the API.
+- An aggregator device is read at its site's cloud link, else `AGGREGATOR_MODBUS_HOST/PORT`,
+  with `MODBUS_TIMEOUT_S`; a direct device at its own address with its own `timeout`.
+- A refused connection fails the lane for the cycle; a failed read fails only its block, and
+  the lane goes on. Nothing is retried within a cycle: the next cycle is the retry.
+- A read starts only if it can time out before the next cycle
+  (`POLL_INTERVAL_SECONDS` − `MODBUS_LANE_DEADLINE_MARGIN_S`); a device whose read failed is
+  read last in its lane next cycle.
+- An endpoint that fails to connect `MODBUS_DEAD_ENDPOINT_FAILURES` cycles in a row is tried
+  every `MODBUS_DEAD_ENDPOINT_BACKOFF_CYCLES` cycles until it connects.
+- Every connection (lanes, `/health_modbus_client`, `/healthz/site/...` probes) holds a slot of
+  `MODBUS_SESSIONS_PER_ENDPOINT` (default 1) for its host:port; a probe that can't get one in
+  time reports the endpoint busy.
 
 ## Installation
 

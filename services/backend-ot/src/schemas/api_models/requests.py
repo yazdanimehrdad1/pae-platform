@@ -1,12 +1,23 @@
 """API request models."""
 
 import ipaddress
-import re
 from typing import Literal, Optional
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+from pydantic import (
+    AwareDatetime,
+    BaseModel,
+    ConfigDict,
+    Field,
+    field_validator,
+    model_validator,
+)
 
-from helpers.common.date_time import resolve_timezone
+from constants.devices import DEVICE_HOST_LABEL_PATTERN
+from constants.historian import (
+    HISTORIAN_EXPORT_MAX_POINTS_PER_TREND,
+    HISTORIAN_EXPORT_MAX_TRENDS_PER_EXPORT,
+)
+from helpers.common.date_time import TimeRange, resolve_timezone
 from schemas.api_models.single_line_diagram import SiteSld
 from schemas.api_models.types import (
     AcquisitionMode,
@@ -24,10 +35,6 @@ def _normalize_device_type(device_type: object) -> object:
     return device_type.upper() if isinstance(device_type, str) else device_type
 
 
-# One hostname label: letters, digits, '-' and '_' (Docker names), not starting or ending with '-'.
-_HOSTNAME_LABEL = re.compile(r"^(?!-)[A-Za-z0-9_-]{1,63}(?<!-)$")
-
-
 def _validate_device_host(host: str | None) -> str | None:
     """A device host must be an IP address (v4 or v6) or a hostname (RFC 1123 labels).
 
@@ -43,7 +50,7 @@ def _validate_device_host(host: str | None) -> str | None:
     except ValueError:
         pass
     labels = host.rstrip(".").split(".")
-    if len(host) <= 253 and all(_HOSTNAME_LABEL.match(label) for label in labels):
+    if len(host) <= 253 and all(DEVICE_HOST_LABEL_PATTERN.match(label) for label in labels):
         return host
     raise ValueError("host must be an IP address or a hostname (e.g. 10.0.0.5 or rtac-1.site.local)")
 
@@ -70,7 +77,7 @@ SITE_TIMEZONE_DESCRIPTION = (
 
 ACQUISITION_MODE_DESCRIPTION = (
     "Where the site's readings come from: 'cloud' (backend-ot polls the site's Modbus devices) "
-    "or 'edge' (an edge collector on site pushes them; the cloud poller skips the site)"
+    "or 'edge' (an edge mux on site pushes them; the cloud poller skips the site)"
 )
 
 
@@ -214,15 +221,6 @@ class SiteUpdateRequest(BaseModel):
     _normalize_timezone = field_validator("timezone")(_canonical_timezone)
 
 
-class PollingConfig(BaseModel):
-    """Polling configuration for Modbus reads."""
-    poll_address: int = Field(..., ge=0, le=65535, description="Start register address")
-    poll_count: int = Field(..., ge=1, description="Number of registers to read")
-    poll_kind: Literal["holding", "input", "coils", "discretes"] = Field(
-        ..., description="Register type to read"
-    )
-
-
 class RegisterRange(BaseModel):
     """A single Modbus read window."""
     start_index: int = Field(..., ge=0, le=65535)
@@ -248,7 +246,7 @@ class DevicePointCreateRequest(BaseModel):
     )
     scale_factor: float | None = None
     unit: str | None = None
-    byte_order: str = "big-endian"
+    byte_order: str = "big"
     word_order: str = "msw_first"
     bitfield_detail: dict[str, str] | None = None
     enum_detail: dict[str, str] | None = None
@@ -420,3 +418,54 @@ class PvArrayConfigUpsertRequest(BaseModel):
     temp_coefficient_pct_per_c: float = Field(
         -0.35, ge=-2, le=0, description="Module power temperature coefficient, percent per degC (negative)"
     )
+
+
+class HistorianExportTrend(BaseModel):
+    """One trend of a Historian export: one CSV file, one column per point."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    name: str = Field(..., min_length=1, max_length=100, description="The trend's name; it names its CSV file")
+    point_ids: list[int] = Field(
+        ...,
+        min_length=1,
+        max_length=HISTORIAN_EXPORT_MAX_POINTS_PER_TREND,
+        description="Points of the site, one column each, in this order (a repeated id counts once)",
+    )
+
+
+class HistorianExportRequest(BaseModel):
+    """What to export from the Historian: the window, and the trends (each one CSV file)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    trends: list[HistorianExportTrend] = Field(
+        ...,
+        min_length=1,
+        max_length=HISTORIAN_EXPORT_MAX_TRENDS_PER_EXPORT,
+        description="One CSV per trend; several come in one zip file",
+    )
+    time_range: TimeRange | None = Field(
+        None, description="Relative window ending now. Give it, or both start_time and end_time"
+    )
+    start_time: AwareDatetime | None = Field(None, description="Window start, with a UTC offset")
+    end_time: AwareDatetime | None = Field(None, description="Window end, with a UTC offset")
+    tz: str | None = Field(
+        None, description="IANA time zone the timestamps are written in; default: the site's"
+    )
+
+    @field_validator("tz")
+    @classmethod
+    def _known_zone(cls, tz: str | None) -> str | None:
+        return resolve_timezone(tz).key if tz else None
+
+    @model_validator(mode="after")
+    def _one_window(self) -> "HistorianExportRequest":
+        has_bounds = self.start_time is not None or self.end_time is not None
+        if self.time_range is not None and has_bounds:
+            raise ValueError("give time_range or start_time/end_time, not both")
+        if self.time_range is None and (self.start_time is None or self.end_time is None):
+            raise ValueError("give time_range, or both start_time and end_time")
+        if self.start_time is not None and self.end_time is not None and self.start_time >= self.end_time:
+            raise ValueError("start_time must be before end_time")
+        return self

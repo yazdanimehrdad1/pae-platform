@@ -36,7 +36,7 @@ const formSchema = z.object({
   timezone: z.string().trim().min(1, "Required").refine(isTimeZone, "Choose a time zone from the list"),
   // The site's code in backend-ot (its functions, alarms, virtual points); NO_PROFILE for none.
   profile: z.string(),
-  // Where the site's readings come from: the cloud poller or an edge collector on site.
+  // Where the site's readings come from: the cloud poller or an edge mux on site.
   acquisition_mode: z.enum(["cloud", "edge"]),
 }).superRefine((values, ctx) => {
   if (values.lat.trim() === "" && values.lng.trim() === "") {

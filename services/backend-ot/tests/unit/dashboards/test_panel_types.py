@@ -9,22 +9,22 @@ model (so the UI offers only what a save accepts); flags and choices are not num
 
 from typing import get_args
 
+from constants.dashboards import (
+    DASHBOARD_MAX_HISTOGRAM_BINS,
+    DASHBOARD_MAX_HISTOGRAM_TARGETS,
+    DASHBOARD_MAX_PANEL_TARGETS,
+    DASHBOARD_MAX_STALE_AFTER_SECONDS,
+    DASHBOARD_MAX_STAT_TARGETS,
+    DASHBOARD_MAX_TABLE_TARGETS,
+    DASHBOARD_MAX_THRESHOLDS,
+    DASHBOARD_MIN_HISTOGRAM_BINS,
+    DASHBOARD_MIN_STALE_AFTER_SECONDS,
+    DASHBOARD_MIN_TABLE_ROWS,
+)
+from constants.historian import HISTORIAN_MAX_READINGS_PER_POINT
 from dashboards.panel_types import panel_type_specs
-from helpers.common.read_limits import MAX_READINGS_PER_POINT
 from schemas.dashboards import PanelType
 from schemas.dashboards.api import PanelNumberSpec, PanelTargetsSpec
-from schemas.dashboards.definition import (
-    MAX_HISTOGRAM_BINS,
-    MAX_HISTOGRAM_TARGETS,
-    MAX_PANEL_TARGETS,
-    MAX_STALE_AFTER_SECONDS,
-    MAX_STAT_TARGETS,
-    MAX_TABLE_TARGETS,
-    MAX_THRESHOLDS,
-    MIN_HISTOGRAM_BINS,
-    MIN_STALE_AFTER_SECONDS,
-    MIN_TABLE_ROWS,
-)
 
 SPECS = {spec.type: spec for spec in panel_type_specs()}
 
@@ -37,25 +37,25 @@ class TestTypes:
 class TestTargets:
     def test_rules_and_limits_are_the_models(self):
         assert {panel_type: spec.targets for panel_type, spec in SPECS.items()} == {
-            "timeseries": PanelTargetsSpec(accepts="series", min_items=1, max_items=MAX_PANEL_TARGETS),
-            "stat": PanelTargetsSpec(accepts="series", min_items=1, max_items=MAX_STAT_TARGETS),
+            "timeseries": PanelTargetsSpec(accepts="series", min_items=1, max_items=DASHBOARD_MAX_PANEL_TARGETS),
+            "stat": PanelTargetsSpec(accepts="series", min_items=1, max_items=DASHBOARD_MAX_STAT_TARGETS),
             "gauge": PanelTargetsSpec(accepts="series", min_items=1, max_items=1),
-            "latest_table": PanelTargetsSpec(accepts="point", min_items=1, max_items=MAX_TABLE_TARGETS),
+            "latest_table": PanelTargetsSpec(accepts="point", min_items=1, max_items=DASHBOARD_MAX_TABLE_TARGETS),
             "alarms": None,
             "text": None,
             "heatmap": PanelTargetsSpec(accepts="measured_point", min_items=1, max_items=1),
-            "bar_gauge": PanelTargetsSpec(accepts="series", min_items=1, max_items=MAX_PANEL_TARGETS),
-            "state_timeline": PanelTargetsSpec(accepts="status_point", min_items=1, max_items=MAX_PANEL_TARGETS),
-            "table": PanelTargetsSpec(accepts="point", min_items=1, max_items=MAX_PANEL_TARGETS),
-            "histogram": PanelTargetsSpec(accepts="measured_point", min_items=1, max_items=MAX_HISTOGRAM_TARGETS),
+            "bar_gauge": PanelTargetsSpec(accepts="series", min_items=1, max_items=DASHBOARD_MAX_PANEL_TARGETS),
+            "state_timeline": PanelTargetsSpec(accepts="status_point", min_items=1, max_items=DASHBOARD_MAX_PANEL_TARGETS),
+            "table": PanelTargetsSpec(accepts="point", min_items=1, max_items=DASHBOARD_MAX_PANEL_TARGETS),
+            "histogram": PanelTargetsSpec(accepts="measured_point", min_items=1, max_items=DASHBOARD_MAX_HISTOGRAM_TARGETS),
             "data_freshness": None,
         }
 
 
 class TestOtherLists:
     def test_thresholds_and_devices_have_their_limits(self):
-        assert SPECS["stat"].max_items == {"thresholds": MAX_THRESHOLDS}
-        assert SPECS["bar_gauge"].max_items == {"thresholds": MAX_THRESHOLDS}
+        assert SPECS["stat"].max_items == {"thresholds": DASHBOARD_MAX_THRESHOLDS}
+        assert SPECS["bar_gauge"].max_items == {"thresholds": DASHBOARD_MAX_THRESHOLDS}
         assert SPECS["alarms"].max_items == {"device_ids": 100}
         assert SPECS["text"].max_items == {}
 
@@ -63,14 +63,14 @@ class TestOtherLists:
 class TestNumbers:
     def test_bounds_and_defaults(self):
         assert SPECS["histogram"].numbers["bins"] == PanelNumberSpec(
-            integer=True, minimum=MIN_HISTOGRAM_BINS, maximum=MAX_HISTOGRAM_BINS, default=20
+            integer=True, minimum=DASHBOARD_MIN_HISTOGRAM_BINS, maximum=DASHBOARD_MAX_HISTOGRAM_BINS, default=20
         )
         assert SPECS["data_freshness"].numbers["stale_after_seconds"] == PanelNumberSpec(
-            integer=True, minimum=MIN_STALE_AFTER_SECONDS, maximum=MAX_STALE_AFTER_SECONDS, default=60
+            integer=True, minimum=DASHBOARD_MIN_STALE_AFTER_SECONDS, maximum=DASHBOARD_MAX_STALE_AFTER_SECONDS, default=60
         )
         assert SPECS["stat"].numbers["decimals"] == PanelNumberSpec(integer=True, minimum=0, maximum=6)
         assert SPECS["table"].numbers["max_rows"] == PanelNumberSpec(
-            integer=True, minimum=MIN_TABLE_ROWS, maximum=MAX_READINGS_PER_POINT, default=MAX_READINGS_PER_POINT
+            integer=True, minimum=DASHBOARD_MIN_TABLE_ROWS, maximum=HISTORIAN_MAX_READINGS_PER_POINT, default=HISTORIAN_MAX_READINGS_PER_POINT
         )
 
     def test_optional_unbounded_numbers_have_no_bounds(self):

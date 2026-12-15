@@ -19,5 +19,5 @@ include:
   - path: ../../services/powerflow/compose.yaml
   - path: ../../services/intelli-gateway/compose.yaml
   - path:
-      - ../../services/edge-collector/compose.yaml
-      - edge-collector.dev.override.yaml
+      - ../../services/edge-mux/compose.yaml
+      - edge-mux.dev.override.yaml

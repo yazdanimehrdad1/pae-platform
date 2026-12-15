@@ -633,15 +633,15 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/edge-collectors": {
+    "/api/edge-muxes": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        /** List the paired edge collectors */
-        get: operations["list_edge_collectors_endpoint_api_edge_collectors_get"];
+        /** List the paired edge muxes */
+        get: operations["list_edge_muxes_endpoint_api_edge_muxes_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -650,36 +650,36 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/edge-collectors/site/{site_id}": {
+    "/api/edge-muxes/site/{site_id}": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        /** Get a site's edge collector */
-        get: operations["get_edge_collector_endpoint_api_edge_collectors_site__site_id__get"];
+        /** Get a site's edge mux */
+        get: operations["get_edge_mux_endpoint_api_edge_muxes_site__site_id__get"];
         /**
-         * Change a site's edge collector settings
+         * Change a site's edge mux settings
          * @description The box picks up a new aggregator address with its next plan check.
          */
-        put: operations["update_edge_collector_endpoint_api_edge_collectors_site__site_id__put"];
+        put: operations["update_edge_mux_endpoint_api_edge_muxes_site__site_id__put"];
         /**
-         * Pair an edge collector with a site
+         * Pair an edge mux with a site
          * @description The site must be in edge mode. The answer holds the box's token, shown only this once.
          */
-        post: operations["pair_edge_collector_endpoint_api_edge_collectors_site__site_id__post"];
+        post: operations["pair_edge_mux_endpoint_api_edge_muxes_site__site_id__post"];
         /**
-         * Unpair a site's edge collector
+         * Unpair a site's edge mux
          * @description The box's token stops working. Returns the removed pairing.
          */
-        delete: operations["unpair_edge_collector_endpoint_api_edge_collectors_site__site_id__delete"];
+        delete: operations["unpair_edge_mux_endpoint_api_edge_muxes_site__site_id__delete"];
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/edge-collectors/site/{site_id}/poll-plan": {
+    "/api/edge-muxes/site/{site_id}/poll-plan": {
         parameters: {
             query?: never;
             header?: never;
@@ -687,11 +687,11 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * The points a site's edge collector reads
+         * The points a site's edge mux reads
          * @description The poll plan the box is meant to hold now: its devices and NATIVE points. While the box reports
          *     the current fingerprint, this is exactly what it reads.
          */
-        get: operations["get_edge_collector_poll_plan_endpoint_api_edge_collectors_site__site_id__poll_plan_get"];
+        get: operations["get_edge_mux_poll_plan_endpoint_api_edge_muxes_site__site_id__poll_plan_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -700,7 +700,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/edge-collectors/site/{site_id}/token": {
+    "/api/edge-muxes/site/{site_id}/token": {
         parameters: {
             query?: never;
             header?: never;
@@ -710,10 +710,10 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Replace a site's edge collector token
+         * Replace a site's edge mux token
          * @description The old token stops working at once; the new one is shown only this once.
          */
-        post: operations["replace_edge_collector_token_endpoint_api_edge_collectors_site__site_id__token_post"];
+        post: operations["replace_edge_mux_token_endpoint_api_edge_muxes_site__site_id__token_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -812,7 +812,10 @@ export interface paths {
         };
         /**
          * Health Modbus Client
-         * @description Connects to the Modbus server and reads a single register to confirm end-to-end communication.
+         * @description Connects to the global aggregator and reads one register to confirm end-to-end communication.
+         *
+         *     It waits up to MODBUS_TIMEOUT_S for a session slot (the poller may hold the only one), then
+         *     reports busy instead of opening a second session.
          */
         get: operations["health_modbus_client_api_health_modbus_client_get"];
         put?: never;
@@ -857,7 +860,8 @@ export interface paths {
          *
          *     Each device gets two probes, the aggregator host/port and its own host/port. The
          *     top-level result (and the reachable count) is the path the poller uses: the aggregator
-         *     for read_from_aggregator=true, else the device. All devices are checked concurrently.
+         *     for read_from_aggregator=true, else the device. Each distinct endpoint is probed once, all
+         *     concurrently, each through its session gate (busy if the poller holds it past the timeout).
          *     An edge-mode site is 409: its devices are read on site, not from the cloud.
          */
         get: operations["site_devices_health_api_healthz_site__site_id__get"];
@@ -885,6 +889,29 @@ export interface paths {
         get: operations["device_health_api_healthz_site__site_id__device__device_id__get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/historian-exports/site/{site_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Every reading of the given trends' points over a window, as CSV (zipped when several)
+         * @description Each trend becomes one CSV: a timestamp column (in `tz`, default the site's time zone, with
+         *     the UTC offset), then one column per point, one row per time any of its points has a reading.
+         *     A missing or failed reading is an empty cell. Every stored reading is exported, not plot
+         *     values; a computed point's values are computed as the timeseries endpoint does.
+         */
+        post: operations["export_historian_route_api_historian_exports_site__site_id__post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2834,7 +2861,7 @@ export interface components {
             } | null;
             /**
              * Byte Order
-             * @default big-endian
+             * @default big
              */
             byte_order: string;
             /**
@@ -2904,8 +2931,8 @@ export interface components {
             } | null;
             /**
              * Byte Order
-             * @description Byte order for interpretation
-             * @default big-endian
+             * @description Byte order within each register: big or little
+             * @default big
              */
             byte_order: string;
             /**
@@ -3280,104 +3307,6 @@ export interface components {
             vendor?: string | null;
         };
         /**
-         * EdgeCollectorResponse
-         * @description A site's paired box: its settings and what it last reported. The token is never returned.
-         */
-        EdgeCollectorResponse: {
-            /** Aggregator Host */
-            aggregator_host: string | null;
-            /** Aggregator Port */
-            aggregator_port: number;
-            /**
-             * Created At
-             * Format: date-time
-             */
-            created_at: string;
-            /**
-             * Current Fingerprint
-             * @description The site's plan fingerprint now
-             */
-            current_fingerprint: string;
-            /**
-             * Devices
-             * @description How the box last read each device of its plan, by device name
-             */
-            devices?: components["schemas"]["EdgeDeviceHealth"][];
-            /**
-             * Last Fingerprint
-             * @description The plan fingerprint it last reported working with
-             */
-            last_fingerprint?: string | null;
-            /**
-             * Last Reading At
-             * @description Source time of the newest reading it delivered
-             */
-            last_reading_at?: string | null;
-            /**
-             * Last Seen At
-             * @description When the box last called the cloud
-             */
-            last_seen_at?: string | null;
-            /** Name */
-            name: string;
-            /**
-             * Queue Depth
-             * @description Batches waiting in its queue, as last reported
-             */
-            queue_depth?: number | null;
-            /** Site Id */
-            site_id: number;
-            /**
-             * Software Version
-             * @description The edge collector version it last reported
-             */
-            software_version?: string | null;
-            /**
-             * Token Prefix
-             * @description The token's first characters, to recognise it
-             */
-            token_prefix: string;
-            /**
-             * Updated At
-             * Format: date-time
-             */
-            updated_at: string;
-        };
-        /**
-         * EdgeCollectorSettings
-         * @description Pair a box with a site, or change the pairing's settings.
-         */
-        EdgeCollectorSettings: {
-            /**
-             * Aggregator Host
-             * @description The site aggregator on the site network, for devices that read from the aggregator; null = those devices are read at their own host
-             */
-            aggregator_host?: string | null;
-            /**
-             * Aggregator Port
-             * @description Modbus TCP port of the site aggregator
-             * @default 502
-             */
-            aggregator_port: number;
-            /**
-             * Name
-             * @description A label for the box, e.g. its serial number
-             */
-            name: string;
-        };
-        /**
-         * EdgeCollectorTokenResponse
-         * @description The box's token, shown once: on pairing and on rotation. Only its hash is stored.
-         */
-        EdgeCollectorTokenResponse: {
-            collector: components["schemas"]["EdgeCollectorResponse"];
-            /**
-             * Token
-             * @description Put this on the box (EDGE_TOKEN); it cannot be shown again
-             */
-            token: string;
-        };
-        /**
          * EdgeDeviceBatch
          * @description The readings of one device at one moment, as read on site.
          */
@@ -3463,6 +3392,104 @@ export interface components {
              * @description '<count>@<latest>': count = the plan's NATIVE points; latest = the newest updated_at among those points, their devices and the box's pairing, in UTC (e.g. '415@2026-12-08T14:03:22Z'). Computed by backend-ot only: a box keeps it as given and compares it as a string.
              */
             fingerprint: string;
+        };
+        /**
+         * EdgeMuxResponse
+         * @description A site's paired box: its settings and what it last reported. The token is never returned.
+         */
+        EdgeMuxResponse: {
+            /** Aggregator Host */
+            aggregator_host: string | null;
+            /** Aggregator Port */
+            aggregator_port: number;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Current Fingerprint
+             * @description The site's plan fingerprint now
+             */
+            current_fingerprint: string;
+            /**
+             * Devices
+             * @description How the box last read each device of its plan, by device name
+             */
+            devices?: components["schemas"]["EdgeDeviceHealth"][];
+            /**
+             * Last Fingerprint
+             * @description The plan fingerprint it last reported working with
+             */
+            last_fingerprint?: string | null;
+            /**
+             * Last Reading At
+             * @description Source time of the newest reading it delivered
+             */
+            last_reading_at?: string | null;
+            /**
+             * Last Seen At
+             * @description When the box last called the cloud
+             */
+            last_seen_at?: string | null;
+            /** Name */
+            name: string;
+            /**
+             * Queue Depth
+             * @description Batches waiting in its queue, as last reported
+             */
+            queue_depth?: number | null;
+            /** Site Id */
+            site_id: number;
+            /**
+             * Software Version
+             * @description The edge mux version it last reported
+             */
+            software_version?: string | null;
+            /**
+             * Token Prefix
+             * @description The token's first characters, to recognise it
+             */
+            token_prefix: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+        };
+        /**
+         * EdgeMuxSettings
+         * @description Pair a box with a site, or change the pairing's settings.
+         */
+        EdgeMuxSettings: {
+            /**
+             * Aggregator Host
+             * @description The site aggregator on the site network, for devices that read from the aggregator; null = those devices are read at their own host
+             */
+            aggregator_host?: string | null;
+            /**
+             * Aggregator Port
+             * @description Modbus TCP port of the site aggregator
+             * @default 502
+             */
+            aggregator_port: number;
+            /**
+             * Name
+             * @description A label for the box, e.g. its serial number
+             */
+            name: string;
+        };
+        /**
+         * EdgeMuxTokenResponse
+         * @description The box's token, shown once: on pairing and on rotation. Only its hash is stored.
+         */
+        EdgeMuxTokenResponse: {
+            mux: components["schemas"]["EdgeMuxResponse"];
+            /**
+             * Token
+             * @description Put this on the box (EDGE_TOKEN); it cannot be shown again
+             */
+            token: string;
         };
         /**
          * EdgePointValue
@@ -3775,7 +3802,7 @@ export interface components {
         };
         /**
          * GridPosition
-         * @description Where a panel sits: column x (0..GRID_COLUMNS-1), row y, width w columns, height h rows.
+         * @description Where a panel sits: column x (from 0), row y, width w columns, height h rows; x + w fits the grid.
          */
         GridPosition: {
             /** H */
@@ -4005,6 +4032,53 @@ export interface components {
              * Format: date-time
              */
             start_time: string;
+        };
+        /**
+         * HistorianExportRequest
+         * @description What to export from the Historian: the window, and the trends (each one CSV file).
+         */
+        HistorianExportRequest: {
+            /**
+             * End Time
+             * @description Window end, with a UTC offset
+             */
+            end_time?: string | null;
+            /**
+             * Start Time
+             * @description Window start, with a UTC offset
+             */
+            start_time?: string | null;
+            /**
+             * Time Range
+             * @description Relative window ending now. Give it, or both start_time and end_time
+             */
+            time_range?: ("1H" | "6H" | "12H" | "1D" | "2D" | "3D" | "1W" | "1M" | "3M") | null;
+            /**
+             * Trends
+             * @description One CSV per trend; several come in one zip file
+             */
+            trends: components["schemas"]["HistorianExportTrend"][];
+            /**
+             * Tz
+             * @description IANA time zone the timestamps are written in; default: the site's
+             */
+            tz?: string | null;
+        };
+        /**
+         * HistorianExportTrend
+         * @description One trend of a Historian export: one CSV file, one column per point.
+         */
+        HistorianExportTrend: {
+            /**
+             * Name
+             * @description The trend's name; it names its CSV file
+             */
+            name: string;
+            /**
+             * Point Ids
+             * @description Points of the site, one column each, in this order (a repeated id counts once)
+             */
+            point_ids: number[];
         };
         /**
          * HourlyCadence
@@ -5538,7 +5612,7 @@ export interface components {
         SiteCreateRequest: {
             /**
              * Acquisition Mode
-             * @description Where the site's readings come from: 'cloud' (backend-ot polls the site's Modbus devices) or 'edge' (an edge collector on site pushes them; the cloud poller skips the site)
+             * @description Where the site's readings come from: 'cloud' (backend-ot polls the site's Modbus devices) or 'edge' (an edge mux on site pushes them; the cloud poller skips the site)
              * @default cloud
              * @enum {string}
              */
@@ -5940,7 +6014,7 @@ export interface components {
         SiteResponse: {
             /**
              * Acquisition Mode
-             * @description Where the site's readings come from: 'cloud' (backend-ot polls the site) or 'edge' (an edge collector on site pushes them)
+             * @description Where the site's readings come from: 'cloud' (backend-ot polls the site) or 'edge' (an edge mux on site pushes them)
              * @default cloud
              * @enum {string}
              */
@@ -6087,7 +6161,7 @@ export interface components {
         SiteUpdateRequest: {
             /**
              * Acquisition Mode
-             * @description Where the site's readings come from: 'cloud' (backend-ot polls the site's Modbus devices) or 'edge' (an edge collector on site pushes them; the cloud poller skips the site). Omit (or null) to keep the current one
+             * @description Where the site's readings come from: 'cloud' (backend-ot polls the site's Modbus devices) or 'edge' (an edge mux on site pushes them; the cloud poller skips the site). Omit (or null) to keep the current one
              */
             acquisition_mode?: ("cloud" | "edge") | null;
             /**
@@ -8367,7 +8441,7 @@ export interface operations {
             };
         };
     };
-    list_edge_collectors_endpoint_api_edge_collectors_get: {
+    list_edge_muxes_endpoint_api_edge_muxes_get: {
         parameters: {
             query?: never;
             header?: never;
@@ -8382,12 +8456,12 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["EdgeCollectorResponse"][];
+                    "application/json": components["schemas"]["EdgeMuxResponse"][];
                 };
             };
         };
     };
-    get_edge_collector_endpoint_api_edge_collectors_site__site_id__get: {
+    get_edge_mux_endpoint_api_edge_muxes_site__site_id__get: {
         parameters: {
             query?: never;
             header?: never;
@@ -8404,10 +8478,10 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["EdgeCollectorResponse"];
+                    "application/json": components["schemas"]["EdgeMuxResponse"];
                 };
             };
-            /** @description No such site, or the site has no edge collector */
+            /** @description No such site, or the site has no edge mux */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -8425,7 +8499,7 @@ export interface operations {
             };
         };
     };
-    update_edge_collector_endpoint_api_edge_collectors_site__site_id__put: {
+    update_edge_mux_endpoint_api_edge_muxes_site__site_id__put: {
         parameters: {
             query?: never;
             header?: never;
@@ -8436,7 +8510,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["EdgeCollectorSettings"];
+                "application/json": components["schemas"]["EdgeMuxSettings"];
             };
         };
         responses: {
@@ -8446,10 +8520,10 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["EdgeCollectorResponse"];
+                    "application/json": components["schemas"]["EdgeMuxResponse"];
                 };
             };
-            /** @description No such site, or the site has no edge collector */
+            /** @description No such site, or the site has no edge mux */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -8467,7 +8541,7 @@ export interface operations {
             };
         };
     };
-    pair_edge_collector_endpoint_api_edge_collectors_site__site_id__post: {
+    pair_edge_mux_endpoint_api_edge_muxes_site__site_id__post: {
         parameters: {
             query?: never;
             header?: never;
@@ -8478,7 +8552,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["EdgeCollectorSettings"];
+                "application/json": components["schemas"]["EdgeMuxSettings"];
             };
         };
         responses: {
@@ -8488,7 +8562,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["EdgeCollectorTokenResponse"];
+                    "application/json": components["schemas"]["EdgeMuxTokenResponse"];
                 };
             };
             /** @description No such site */
@@ -8498,7 +8572,7 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description The site is not in edge mode, or already has an edge collector */
+            /** @description The site is not in edge mode, or already has an edge mux */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -8516,7 +8590,7 @@ export interface operations {
             };
         };
     };
-    unpair_edge_collector_endpoint_api_edge_collectors_site__site_id__delete: {
+    unpair_edge_mux_endpoint_api_edge_muxes_site__site_id__delete: {
         parameters: {
             query?: never;
             header?: never;
@@ -8533,10 +8607,10 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["EdgeCollectorResponse"];
+                    "application/json": components["schemas"]["EdgeMuxResponse"];
                 };
             };
-            /** @description No such site, or the site has no edge collector */
+            /** @description No such site, or the site has no edge mux */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -8554,7 +8628,7 @@ export interface operations {
             };
         };
     };
-    get_edge_collector_poll_plan_endpoint_api_edge_collectors_site__site_id__poll_plan_get: {
+    get_edge_mux_poll_plan_endpoint_api_edge_muxes_site__site_id__poll_plan_get: {
         parameters: {
             query?: never;
             header?: never;
@@ -8574,7 +8648,7 @@ export interface operations {
                     "application/json": components["schemas"]["EdgePollPlan"];
                 };
             };
-            /** @description No such site, or the site has no edge collector */
+            /** @description No such site, or the site has no edge mux */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -8592,7 +8666,7 @@ export interface operations {
             };
         };
     };
-    replace_edge_collector_token_endpoint_api_edge_collectors_site__site_id__token_post: {
+    replace_edge_mux_token_endpoint_api_edge_muxes_site__site_id__token_post: {
         parameters: {
             query?: never;
             header?: never;
@@ -8609,10 +8683,10 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["EdgeCollectorTokenResponse"];
+                    "application/json": components["schemas"]["EdgeMuxTokenResponse"];
                 };
             };
-            /** @description No such site, or the site has no edge collector */
+            /** @description No such site, or the site has no edge mux */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -8634,8 +8708,8 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                /** @description The edge collector's version */
-                "X-Edge-Collector-Version"?: string | null;
+                /** @description The edge mux's version */
+                "X-Edge-Mux-Version"?: string | null;
             };
             path?: never;
             cookie?: never;
@@ -8680,8 +8754,8 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                /** @description The edge collector's version */
-                "X-Edge-Collector-Version"?: string | null;
+                /** @description The edge mux's version */
+                "X-Edge-Mux-Version"?: string | null;
                 /** @description The fingerprint of the plan the box holds */
                 "X-Edge-Plan-Fingerprint"?: string | null;
             };
@@ -8728,8 +8802,8 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                /** @description The edge collector's version */
-                "X-Edge-Collector-Version"?: string | null;
+                /** @description The edge mux's version */
+                "X-Edge-Mux-Version"?: string | null;
             };
             path?: never;
             cookie?: never;
@@ -8778,8 +8852,8 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                /** @description The edge collector's version */
-                "X-Edge-Collector-Version"?: string | null;
+                /** @description The edge mux's version */
+                "X-Edge-Mux-Version"?: string | null;
             };
             path?: never;
             cookie?: never;
@@ -8925,6 +8999,56 @@ export interface operations {
             };
             /** @description The site is in edge mode: its devices are read on site, not from the cloud */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    export_historian_route_api_historian_exports_site__site_id__post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                site_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["HistorianExportRequest"];
+            };
+        };
+        responses: {
+            /** @description One trend: its CSV file. Several: a zip file with one CSV per trend */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/zip": string;
+                    "text/csv": string;
+                };
+            };
+            /** @description The export has more than 500,000 readings */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No such site, or a point not on it */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

@@ -1,8 +1,8 @@
 import type {
   BackendPointReadings, DevicePointReadingsRequest, HeatmapReadings, HeatmapRequest, HistogramReadings, HistogramRequest,
-  LatestPointReadings,
+  HistorianExportRequest, LatestPointReadings,
 } from './types/historian';
-import { client } from './client';
+import { client, type DownloadedFile } from './client';
 
 export const historianApi = {
   getDevicePointReadings: (req: DevicePointReadingsRequest): Promise<BackendPointReadings> => {
@@ -45,4 +45,9 @@ export const historianApi = {
     if (req.max != null) params.set('max', String(req.max));
     return client.get(`/device-point-readings/histogram/site/${req.siteId}?${params}`);
   },
+
+  /** Every stored reading of the trends' points over the window: one trend's CSV, or a zip of one CSV
+   * per trend. 404: a point not on the site; 400: too many readings (a shorter window or fewer points). */
+  exportTrends: (siteId: string, req: HistorianExportRequest): Promise<DownloadedFile> =>
+    client.postForFile(`/historian-exports/site/${siteId}`, req),
 };

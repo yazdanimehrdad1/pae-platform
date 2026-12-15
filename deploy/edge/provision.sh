@@ -1,14 +1,14 @@
 #!/bin/sh
 # Provision a box for an edge-mode site (run once, as root, on the box, in the office before shipping).
 #
-#   sudo sh provision.sh --image <registry/pae-edge-collector:sha> --cloud-url <https://plusdas host>
+#   sudo sh provision.sh --image <registry/pae-edge-mux:sha> --cloud-url <https://plusdas host>
 #
-# Installs Docker (if missing) and the edge-collector systemd service, writes
-# /etc/edge-collector/config.env, and creates an empty token file. Then pair the box in PlusDAS
-# (Manage Sites > Edge collector) and write the token, shown once there, onto the box:
+# Installs Docker (if missing) and the edge-mux systemd service, writes
+# /etc/edge-mux/config.env, and creates an empty token file. Then pair the box in PlusDAS
+# (Manage Sites > Edge mux) and write the token, shown once there, onto the box:
 #
-#   sudo sh -c 'umask 077 && cat > /etc/edge-collector/token'   (paste the token, then Ctrl-D)
-#   sudo systemctl restart edge-collector
+#   sudo sh -c 'umask 077 && cat > /etc/edge-mux/token'   (paste the token, then Ctrl-D)
+#   sudo systemctl restart edge-mux
 #
 # Safe to run again: it updates the image and the cloud address, and keeps the token and the data.
 # Image pull permission and remote access to boxes are not decided yet (deploy/PLAN.md, Stage 6c):
@@ -47,29 +47,29 @@ fi
 systemctl enable --now docker
 
 echo "==> config"
-install -d -m 755 /etc/edge-collector
+install -d -m 755 /etc/edge-mux
 # The container runs as uid 999 (the image's app user): it owns its state directory.
-install -d -m 700 -o 999 -g 999 /var/lib/edge-collector
+install -d -m 700 -o 999 -g 999 /var/lib/edge-mux
 umask 077
-cat >/etc/edge-collector/config.env <<EOF
+cat >/etc/edge-mux/config.env <<EOF
 EDGE_IMAGE=$image
 EDGE_CLOUD_URL=$cloud_url
 EOF
-if [ ! -f /etc/edge-collector/token ]; then
-	: >/etc/edge-collector/token
+if [ ! -f /etc/edge-mux/token ]; then
+	: >/etc/edge-mux/token
 fi
-chown 999:999 /etc/edge-collector/token
-chmod 600 /etc/edge-collector/token
+chown 999:999 /etc/edge-mux/token
+chmod 600 /etc/edge-mux/token
 umask 022
 
 echo "==> image $image"
 docker pull "$image" || echo "provision.sh: could not pull $image yet; the service retries at start" >&2
 
 echo "==> service"
-install -m 644 "$here/edge-collector.service" /etc/systemd/system/edge-collector.service
+install -m 644 "$here/edge-mux.service" /etc/systemd/system/edge-mux.service
 systemctl daemon-reload
-systemctl enable edge-collector
-systemctl restart edge-collector
+systemctl enable edge-mux
+systemctl restart edge-mux
 
-echo "done. The box waits for its token: pair it in PlusDAS, write /etc/edge-collector/token, restart."
-echo "Check: systemctl status edge-collector; journalctl -u edge-collector -f"
+echo "done. The box waits for its token: pair it in PlusDAS, write /etc/edge-mux/token, restart."
+echo "Check: systemctl status edge-mux; journalctl -u edge-mux -f"

@@ -60,3 +60,23 @@ describe('historianApi aggregates', () => {
     );
   });
 });
+
+describe('historianApi.exportTrends', () => {
+  it('posts the request and answers the file with the name its Content-Disposition gives', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(
+      new Response('timestamp (UTC),A / B\n', {
+        status: 200,
+        headers: { 'Content-Type': 'text/csv', 'Content-Disposition': 'attachment; filename="Site_A-T-2026-12-13.csv"' },
+      }),
+    );
+    vi.stubGlobal('fetch', fetchMock);
+    const request = { trends: [{ name: 'T', point_ids: [1] }], time_range: '1D' as const, tz: 'UTC' };
+
+    const file = await historianApi.exportTrends('1001', request);
+
+    expect(String(fetchMock.mock.calls[0][0])).toBe('/api/historian-exports/site/1001');
+    expect(fetchMock.mock.calls[0][1]).toMatchObject({ method: 'POST', body: JSON.stringify(request) });
+    expect(file.fileName).toBe('Site_A-T-2026-12-13.csv');
+    expect(await file.blob.text()).toBe('timestamp (UTC),A / B\n');
+  });
+});

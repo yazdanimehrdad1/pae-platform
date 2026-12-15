@@ -15,16 +15,16 @@ just stops computing it.
 from pydantic import BaseModel
 from sqlalchemy import select
 
+from constants.devices import PROFILE_POINT_STORED_DATA_TYPE
 from db.connection import get_async_session_factory
 from logger import get_logger
-from schemas.api_models import DataType, register_size
+from schemas.api_models import register_size
 from schemas.db_models.orm_models import Device, DevicePoint, Site
 from site_profiles.declarations.virtual_point import SiteVirtualPoint
 from site_profiles.profile_registry import SITE_PROFILES_BY_KEY
 
 logger = get_logger(__name__)
 
-PROFILE_POINT_DATA_TYPE: DataType = "float32"
 
 
 class ExistingPoint(BaseModel):
@@ -81,8 +81,8 @@ def _make_profile_owned(point: DevicePoint, declared: SiteVirtualPoint) -> None:
     point.category = "VIRTUAL"
     point.profile_point_key = declared.key
     point.virtual_definition = None
-    point.data_type = PROFILE_POINT_DATA_TYPE
-    point.size = register_size(PROFILE_POINT_DATA_TYPE)
+    point.data_type = PROFILE_POINT_STORED_DATA_TYPE
+    point.size = register_size(PROFILE_POINT_STORED_DATA_TYPE)
     point.enum_detail = None
     point.bitfield_detail = None
     point.deleted_at = None

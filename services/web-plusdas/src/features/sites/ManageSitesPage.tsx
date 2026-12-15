@@ -19,7 +19,7 @@ import { getErrorMessage } from "@/api/client";
 import type { SiteCreateRequest, SiteRecord } from "@/api/types/sites";
 import { Plus, Pencil, Trash2, RotateCcw, AlertTriangle, Network, Router } from "lucide-react";
 import { CloudLinkDialog } from "./components/CloudLinkDialog";
-import { EdgeCollectorDialog } from "./components/EdgeCollectorDialog";
+import { EdgeMuxDialog } from "./components/EdgeMuxDialog";
 import { SiteFormDialog } from "./components/SiteFormDialog";
 import { ACQUISITION_MODE_LABELS } from "./lib/acquisitionModes";
 
@@ -157,7 +157,7 @@ export default function ManageSitesPage() {
               </Button>
             )}
             {site.acquisition_mode === "edge" && (
-              <Button variant="ghost" size="icon" className="h-8 w-8" aria-label="Edge collector" title="Edge collector" onClick={() => setEdgeSite(site)}>
+              <Button variant="ghost" size="icon" className="h-8 w-8" aria-label="Edge mux" title="Edge mux" onClick={() => setEdgeSite(site)}>
                 <Router className="w-4 h-4" />
               </Button>
             )}
@@ -274,7 +274,7 @@ export default function ManageSitesPage() {
         canChooseLoadSource={isAdmin} />
 
       {linkSite && <CloudLinkDialog site={linkSite} onOpenChange={open => { if (!open) setLinkSite(null); }} />}
-      {edgeSite && <EdgeCollectorDialog site={edgeSite} onOpenChange={open => { if (!open) setEdgeSite(null); }} />}
+      {edgeSite && <EdgeMuxDialog site={edgeSite} onOpenChange={open => { if (!open) setEdgeSite(null); }} />}
 
       <AlertDialog open={deletingSite !== null} onOpenChange={closeDeleteDialog}>
         <AlertDialogContent>

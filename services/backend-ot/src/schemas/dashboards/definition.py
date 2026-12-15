@@ -4,39 +4,37 @@ What a site dashboard shows: its default time range, refresh and panels (a dashb
 The UI builds and arranges it; backend-ot only stores it and checks that everything it names is on
 the site. Panels are a discriminated union on `type`; each panel lists its data as targets (a point
 or one bit of it, a site function's series, or an intelli-gateway forecast series) and is placed on
-a GRID_COLUMNS-wide grid. Targets name devices and points by id: dashboards are per site for now
+a DASHBOARD_GRID_COLUMNS-wide grid. Targets name devices and points by id: dashboards are per site for now
 (templates across sites would add a device reference later).
 """
 
-import re
 from typing import Annotated, ClassVar, Literal, Self
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
+from constants.dashboards import (
+    DASHBOARD_COLOR_PATTERN,
+    DASHBOARD_GRID_COLUMNS,
+    DASHBOARD_MAX_GRID_ROWS,
+    DASHBOARD_MAX_HISTOGRAM_BINS,
+    DASHBOARD_MAX_HISTOGRAM_TARGETS,
+    DASHBOARD_MAX_PANEL_HEIGHT,
+    DASHBOARD_MAX_PANEL_TARGETS,
+    DASHBOARD_MAX_PANELS,
+    DASHBOARD_MAX_STALE_AFTER_SECONDS,
+    DASHBOARD_MAX_STAT_TARGETS,
+    DASHBOARD_MAX_TABLE_TARGETS,
+    DASHBOARD_MAX_THRESHOLDS,
+    DASHBOARD_MIN_HISTOGRAM_BINS,
+    DASHBOARD_MIN_STALE_AFTER_SECONDS,
+    DASHBOARD_MIN_TABLE_ROWS,
+    DASHBOARD_PANEL_ID_PATTERN,
+    DASHBOARD_SCHEMA_VERSION,
+    DASHBOARD_VARIABLE_NAME_PATTERN,
+)
+from constants.historian import HISTORIAN_MAX_READINGS_PER_POINT
 from helpers.common.date_time import TimeRange
-from helpers.common.read_limits import MAX_READINGS_PER_POINT
 from schemas.api_models.alarms import AlarmSeverity
-
-DASHBOARD_SCHEMA_VERSION: Literal[1] = 1
-
-GRID_COLUMNS = 24
-MAX_GRID_ROWS = 500
-MAX_PANEL_HEIGHT = 40
-MAX_PANELS = 50
-MAX_PANEL_TARGETS = 12
-MAX_STAT_TARGETS = 6
-MAX_TABLE_TARGETS = 30
-MAX_HISTOGRAM_TARGETS = 4
-MIN_TABLE_ROWS = 10
-MAX_THRESHOLDS = 5
-MIN_HISTOGRAM_BINS = 5
-MAX_HISTOGRAM_BINS = 100
-MIN_STALE_AFTER_SECONDS = 10
-MAX_STALE_AFTER_SECONDS = 86400
-
-PANEL_ID_PATTERN = re.compile(r"^[a-z0-9][a-z0-9_-]{0,39}$")
-VARIABLE_PATTERN = re.compile(r"^[a-z][a-z0-9_]{0,63}$")
-COLOR_PATTERN = re.compile(r"^#[0-9a-fA-F]{6}$")
 
 RefreshSeconds = Literal[0, 10, 30, 60, 300, 900]
 """How often the dashboard reloads its data; 0 is never (only on request)."""
@@ -55,7 +53,7 @@ class _Strict(BaseModel):
 
 
 def _valid_color(color: str | None) -> str | None:
-    if color is not None and not COLOR_PATTERN.match(color):
+    if color is not None and not DASHBOARD_COLOR_PATTERN.match(color):
         raise ValueError("color must be #rrggbb")
     return color
 
@@ -100,7 +98,7 @@ class PvForecastTarget(_Target):
     @field_validator("variable")
     @classmethod
     def _check_variable(cls, variable: str) -> str:
-        if not VARIABLE_PATTERN.match(variable):
+        if not DASHBOARD_VARIABLE_NAME_PATTERN.match(variable):
             raise ValueError("variable must be lower-case letters, digits and _")
         return variable
 
@@ -114,7 +112,7 @@ class LoadForecastTarget(_Target):
     @field_validator("variable")
     @classmethod
     def _check_variable(cls, variable: str) -> str:
-        if not VARIABLE_PATTERN.match(variable):
+        if not DASHBOARD_VARIABLE_NAME_PATTERN.match(variable):
             raise ValueError("variable must be lower-case letters, digits and _")
         return variable
 
@@ -129,17 +127,17 @@ TargetKind = Literal["point", "site_function", "pv_forecast", "load_forecast"]
 
 
 class GridPosition(_Strict):
-    """Where a panel sits: column x (0..GRID_COLUMNS-1), row y, width w columns, height h rows."""
+    """Where a panel sits: column x (from 0), row y, width w columns, height h rows; x + w fits the grid."""
 
-    x: int = Field(..., ge=0, lt=GRID_COLUMNS)
-    y: int = Field(..., ge=0, le=MAX_GRID_ROWS)
-    w: int = Field(..., ge=1, le=GRID_COLUMNS)
-    h: int = Field(..., ge=1, le=MAX_PANEL_HEIGHT)
+    x: int = Field(..., ge=0, lt=DASHBOARD_GRID_COLUMNS)
+    y: int = Field(..., ge=0, le=DASHBOARD_MAX_GRID_ROWS)
+    w: int = Field(..., ge=1, le=DASHBOARD_GRID_COLUMNS)
+    h: int = Field(..., ge=1, le=DASHBOARD_MAX_PANEL_HEIGHT)
 
     @model_validator(mode="after")
     def _fits(self) -> Self:
-        if self.x + self.w > GRID_COLUMNS:
-            raise ValueError(f"x + w must be at most {GRID_COLUMNS}")
+        if self.x + self.w > DASHBOARD_GRID_COLUMNS:
+            raise ValueError(f"x + w must be at most {DASHBOARD_GRID_COLUMNS}")
         return self
 
 
@@ -173,7 +171,7 @@ class _Panel(_Strict):
     @field_validator("id")
     @classmethod
     def _check_id(cls, panel_id: str) -> str:
-        if not PANEL_ID_PATTERN.match(panel_id):
+        if not DASHBOARD_PANEL_ID_PATTERN.match(panel_id):
             raise ValueError("id must use only a-z, 0-9, _ and - (at most 40 characters)")
         return panel_id
 
@@ -184,7 +182,7 @@ class TimeseriesPanel(_Panel):
     target_rule: ClassVar[TargetRule | None] = "series"
 
     type: Literal["timeseries"]
-    targets: list[DashboardTarget] = Field(..., min_length=1, max_length=MAX_PANEL_TARGETS)
+    targets: list[DashboardTarget] = Field(..., min_length=1, max_length=DASHBOARD_MAX_PANEL_TARGETS)
     style: Literal["line", "step"] = "line"
     y_min: float | None = Field(None, description="Fixed bottom of the value axis; null: automatic")
     y_max: float | None = Field(None, description="Fixed top of the value axis; null: automatic")
@@ -203,11 +201,11 @@ class StatPanel(_Panel):
     target_rule: ClassVar[TargetRule | None] = "series"
 
     type: Literal["stat"]
-    targets: list[DashboardTarget] = Field(..., min_length=1, max_length=MAX_STAT_TARGETS)
+    targets: list[DashboardTarget] = Field(..., min_length=1, max_length=DASHBOARD_MAX_STAT_TARGETS)
     reduce: Reduce = "last"
     decimals: int | None = Field(None, ge=0, le=6, description="null: automatic")
     unit: str | None = Field(None, max_length=20, description="Shown after the number; null: the point's unit")
-    thresholds: list[Threshold] = Field(default_factory=list, max_length=MAX_THRESHOLDS)
+    thresholds: list[Threshold] = Field(default_factory=list, max_length=DASHBOARD_MAX_THRESHOLDS)
     show_sparkline: bool = True
 
     @field_validator("thresholds")
@@ -228,7 +226,7 @@ class GaugePanel(_Panel):
     max: float = 100
     decimals: int | None = Field(None, ge=0, le=6)
     unit: str | None = Field(None, max_length=20)
-    thresholds: list[Threshold] = Field(default_factory=list, max_length=MAX_THRESHOLDS)
+    thresholds: list[Threshold] = Field(default_factory=list, max_length=DASHBOARD_MAX_THRESHOLDS)
 
     @field_validator("thresholds")
     @classmethod
@@ -248,7 +246,7 @@ class LatestTablePanel(_Panel):
     target_rule: ClassVar[TargetRule | None] = "point"
 
     type: Literal["latest_table"]
-    targets: list[PointTarget] = Field(..., min_length=1, max_length=MAX_TABLE_TARGETS)
+    targets: list[PointTarget] = Field(..., min_length=1, max_length=DASHBOARD_MAX_TABLE_TARGETS)
     show_device: bool = True
     show_time: bool = True
 
@@ -299,14 +297,14 @@ class BarGaugePanel(_Panel):
     target_rule: ClassVar[TargetRule | None] = "series"
 
     type: Literal["bar_gauge"]
-    targets: list[DashboardTarget] = Field(..., min_length=1, max_length=MAX_PANEL_TARGETS)
+    targets: list[DashboardTarget] = Field(..., min_length=1, max_length=DASHBOARD_MAX_PANEL_TARGETS)
     reduce: Reduce = "last"
     min: float = 0
     max: float = 100
     orientation: Literal["horizontal", "vertical"] = "horizontal"
     decimals: int | None = Field(None, ge=0, le=6)
     unit: str | None = Field(None, max_length=20)
-    thresholds: list[Threshold] = Field(default_factory=list, max_length=MAX_THRESHOLDS)
+    thresholds: list[Threshold] = Field(default_factory=list, max_length=DASHBOARD_MAX_THRESHOLDS)
 
     @field_validator("thresholds")
     @classmethod
@@ -327,7 +325,7 @@ class StateTimelinePanel(_Panel):
     target_rule: ClassVar[TargetRule | None] = "status_point"
 
     type: Literal["state_timeline"]
-    targets: list[PointTarget] = Field(..., min_length=1, max_length=MAX_PANEL_TARGETS)
+    targets: list[PointTarget] = Field(..., min_length=1, max_length=DASHBOARD_MAX_PANEL_TARGETS)
     show_legend: bool = True
 
 
@@ -338,12 +336,12 @@ class TablePanel(_Panel):
     target_rule: ClassVar[TargetRule | None] = "point"
 
     type: Literal["table"]
-    targets: list[PointTarget] = Field(..., min_length=1, max_length=MAX_PANEL_TARGETS)
+    targets: list[PointTarget] = Field(..., min_length=1, max_length=DASHBOARD_MAX_PANEL_TARGETS)
     newest_first: bool = True
     max_rows: int = Field(
-        MAX_READINGS_PER_POINT,
-        ge=MIN_TABLE_ROWS,
-        le=MAX_READINGS_PER_POINT,
+        HISTORIAN_MAX_READINGS_PER_POINT,
+        ge=DASHBOARD_MIN_TABLE_ROWS,
+        le=HISTORIAN_MAX_READINGS_PER_POINT,
         description="Most readings per point, the newest",
     )
 
@@ -355,8 +353,8 @@ class HistogramPanel(_Panel):
     target_rule: ClassVar[TargetRule | None] = "measured_point"
 
     type: Literal["histogram"]
-    targets: list[PointTarget] = Field(..., min_length=1, max_length=MAX_HISTOGRAM_TARGETS)
-    bins: int = Field(20, ge=MIN_HISTOGRAM_BINS, le=MAX_HISTOGRAM_BINS)
+    targets: list[PointTarget] = Field(..., min_length=1, max_length=DASHBOARD_MAX_HISTOGRAM_TARGETS)
+    bins: int = Field(20, ge=DASHBOARD_MIN_HISTOGRAM_BINS, le=DASHBOARD_MAX_HISTOGRAM_BINS)
     min: float | None = Field(None, description="Lower edge of the first bucket; null: the lowest reading")
     max: float | None = Field(None, description="Upper edge of the last bucket; null: the highest reading")
     decimals: int | None = Field(None, ge=0, le=6)
@@ -374,7 +372,7 @@ class DataFreshnessPanel(_Panel):
 
     type: Literal["data_freshness"]
     device_ids: list[int] = Field(default_factory=list, max_length=100, description="Only these devices; empty for all")
-    stale_after_seconds: int = Field(60, ge=MIN_STALE_AFTER_SECONDS, le=MAX_STALE_AFTER_SECONDS)
+    stale_after_seconds: int = Field(60, ge=DASHBOARD_MIN_STALE_AFTER_SECONDS, le=DASHBOARD_MAX_STALE_AFTER_SECONDS)
 
 
 DashboardPanel = Annotated[
@@ -424,7 +422,7 @@ class DashboardDefinition(_Strict):
 
     schema_version: Literal[1] = DASHBOARD_SCHEMA_VERSION
     time: DashboardTime = Field(default_factory=DashboardTime)
-    panels: list[DashboardPanel] = Field(default_factory=list, max_length=MAX_PANELS)
+    panels: list[DashboardPanel] = Field(default_factory=list, max_length=DASHBOARD_MAX_PANELS)
 
     @model_validator(mode="after")
     def _unique_panel_ids(self) -> Self:

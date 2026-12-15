@@ -22,10 +22,11 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
+from constants.virtual_points import VIRTUAL_POINT_BIT_OPERATORS
 from helpers.virtual_points.definition import condition_point_ids
 from helpers.virtual_points.evaluate import condition_holds, group_holds
 from schemas.api_models.alarms import CommsStaleAlarm, ConditionAlarm, ThresholdAlarm
-from schemas.api_models.virtual_points import BIT_OPERATORS, VirtualCondition
+from schemas.api_models.virtual_points import VirtualCondition
 
 
 class AlarmObservation(BaseModel):
@@ -86,7 +87,7 @@ def threshold_cleared(condition: VirtualCondition, values: Mapping[int, float], 
     """The clear test with hysteresis: the value is back past the limit by `deadband` (the limit is
     the value or the other point). At deadband 0 that is exactly "the comparison no longer holds":
     `> L` clears at <= L, `>= L` below L, `< L` at >= L, `<= L` above L. Others clear when false."""
-    if condition.operator in BIT_OPERATORS or condition.operator in ("==", "!="):
+    if condition.operator in VIRTUAL_POINT_BIT_OPERATORS or condition.operator in ("==", "!="):
         return not condition_holds(condition, values)
     value = values[condition.point_id]
     limit = values[condition.compare_point_id] if condition.compare_point_id is not None else condition.value

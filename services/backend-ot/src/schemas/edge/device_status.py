@@ -1,11 +1,11 @@
-"""What an edge collector reports about reading each device, and how the UI sees it."""
+"""What an edge mux reports about reading each device, and how the UI sees it."""
 
 from datetime import datetime
 from typing import Literal
 
 from pydantic import AwareDatetime, BaseModel, Field
 
-MAX_DEVICES_PER_REPORT = 1000
+from constants.edge import EDGE_STATUS_MAX_DEVICES_PER_REPORT
 
 EdgeDeviceReadState = Literal["ok", "partial", "failing"]
 
@@ -29,7 +29,7 @@ class EdgeStatusReport(BaseModel):
 
     fingerprint: str = Field(..., min_length=1, max_length=64, description="The plan fingerprint the box holds")
     queue_depth: int = Field(..., ge=0, description="Batches waiting in the box's queue")
-    devices: list[EdgeDeviceStatus] = Field(..., max_length=MAX_DEVICES_PER_REPORT)
+    devices: list[EdgeDeviceStatus] = Field(..., max_length=EDGE_STATUS_MAX_DEVICES_PER_REPORT)
 
 
 class EdgeStatusResult(BaseModel):

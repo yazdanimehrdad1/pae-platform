@@ -1,4 +1,4 @@
-"""Check an edge collector's status report against the current poll plan.
+"""Check an edge mux's status report against the current poll plan.
 
 The box reports each device of the plan it holds. A device the current plan no longer lists (deleted,
 polling turned off) is dropped, so the UI shows only devices the box is still meant to read.

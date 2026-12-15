@@ -19,7 +19,8 @@ from sqlalchemy import func as sql_func
 from sqlalchemy.orm import QueryableAttribute
 from sqlalchemy.sql.elements import Label
 
-from helpers.sampling.plot_values import DISCRETE_DATA_TYPES, SAMPLES_PER_SLICE
+from constants.historian import HISTORIAN_PLOT_SAMPLES_PER_SLICE
+from helpers.sampling.plot_values import DISCRETE_DATA_TYPES
 from schemas.db_models.orm_models import DevicePoint, DevicePointsReading
 
 
@@ -32,7 +33,7 @@ def plot_values_statement(
     max_gap: timedelta,
 ) -> Select[tuple[object, ...]]:
     """The plot values (and gap markers) of every point matching `conditions` in the window."""
-    slices = max(1, max_points // SAMPLES_PER_SLICE)
+    slices = max(1, max_points // HISTORIAN_PLOT_SAMPLES_PER_SLICE)
     slice_seconds = (end - start).total_seconds() / slices
     reading_time = DevicePointsReading.timestamp
     point_id = DevicePointsReading.device_point_id

@@ -13,7 +13,7 @@ class NewToken(BaseModel):
     token_prefix: str
 
 
-class EdgeCollector(BaseModel):
+class EdgeMux(BaseModel):
     """A stored pairing, without its token hash."""
 
     site_id: int

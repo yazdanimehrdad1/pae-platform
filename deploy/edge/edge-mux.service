@@ -1,0 +1,31 @@
+# systemd unit for the edge mux on a box at an edge-mode site. Installed by provision.sh to
+# /etc/systemd/system/edge-mux.service. It keeps one container running and restarts it after
+# a crash or a reboot. Settings: /etc/edge-mux/config.env (EDGE_IMAGE, EDGE_CLOUD_URL).
+# Token: /etc/edge-mux/token (mode 600), mounted read-only. State (plan cache, queue):
+# /var/lib/edge-mux, which survives restarts and image updates.
+[Unit]
+Description=PlusDAS edge mux
+After=docker.service network-online.target
+Requires=docker.service
+Wants=network-online.target
+
+[Service]
+EnvironmentFile=/etc/edge-mux/config.env
+# Host networking: the box reaches the site's OT network (Modbus) and the internet (HTTPS) through
+# its own interfaces, and the container opens no port.
+ExecStartPre=-/usr/bin/docker rm -f edge-mux
+ExecStart=/usr/bin/docker run --rm --name edge-mux \
+    --network host \
+    --env-file /etc/edge-mux/config.env \
+    -e EDGE_DATA_DIR=/data \
+    -e EDGE_TOKEN_FILE=/run/edge-mux/token \
+    -v /var/lib/edge-mux:/data \
+    -v /etc/edge-mux/token:/run/edge-mux/token:ro \
+    --log-driver journald \
+    ${EDGE_IMAGE}
+ExecStop=/usr/bin/docker stop --time 30 edge-mux
+Restart=always
+RestartSec=10
+
+[Install]
+WantedBy=multi-user.target

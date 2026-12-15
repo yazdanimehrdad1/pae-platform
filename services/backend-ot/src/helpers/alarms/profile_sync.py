@@ -4,7 +4,7 @@ Runs at app start (every site), and when a site is created or its profile change
 declared SiteAlarm the site gets one alarm_definitions row (source PROFILE, found by key): created
 if missing, its name/severity/message refreshed from code, restored if it was retired. A row whose
 key the profile no longer declares is retired (soft-deleted); its history stays. A new (or restored)
-row is enabled only while the site has room under MAX_ENABLED_ALARMS, else it stays disabled.
+row is enabled only while the site has room under ALARM_MAX_ENABLED_PER_SITE, else it stays disabled.
 User settings on a row (enabled, notifications) are otherwise never touched.
 """
 
@@ -13,10 +13,10 @@ from datetime import UTC, datetime
 from pydantic import BaseModel
 from sqlalchemy import select
 
+from constants.alarms import ALARM_MAX_ENABLED_PER_SITE
 from db.connection import get_async_session_factory
 from helpers.alarms.definitions import enabled_alarm_count
 from logger import get_logger
-from schemas.api_models.alarms import MAX_ENABLED_ALARMS
 from schemas.db_models.orm_models import AlarmDefinition, Site
 from site_profiles.declarations.alarm import SiteAlarm
 from site_profiles.profile_registry import SITE_PROFILES_BY_KEY
@@ -92,10 +92,10 @@ async def sync_site_profile_alarms(site_id: int) -> ProfileAlarmSyncPlan:
 
         def take_enabled_slot(key: str) -> bool:
             nonlocal enabled_count
-            if enabled_count >= MAX_ENABLED_ALARMS:
+            if enabled_count >= ALARM_MAX_ENABLED_PER_SITE:
                 logger.warning(
                     "site %s: profile alarm '%s' left disabled, the site already has %s enabled alarms",
-                    site_id, key, MAX_ENABLED_ALARMS,
+                    site_id, key, ALARM_MAX_ENABLED_PER_SITE,
                 )
                 return False
             enabled_count += 1

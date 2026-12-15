@@ -89,7 +89,7 @@ server {
         proxy_set_header Host $host;
     }
 
-    # Edge collectors (boxes on site) call backend-ot's /api/edge/* with their own token, which
+    # Edge muxes (boxes on site) call backend-ot's /api/edge/* with their own token, which
     # backend-ot checks: no user login here. Uploads carry a backlog of readings, hence the larger body.
     location /api/edge/ {
         client_max_body_size 8m;

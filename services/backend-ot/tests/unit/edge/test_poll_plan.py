@@ -1,5 +1,5 @@
 """
-Building an edge collector's poll plan from the site's devices.
+Building an edge mux's poll plan from the site's devices.
 
 Invariants guarded: the plan holds only what the cloud poller would read (poll-enabled devices with
 scan ranges, their NATIVE points not deleted); devices that read from the aggregator are read at the

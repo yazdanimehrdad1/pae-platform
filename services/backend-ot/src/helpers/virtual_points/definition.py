@@ -6,8 +6,8 @@ path (checking inputs, deriving enum_detail), the read path (loading inputs) and
 
 from typing import assert_never
 
+from constants.virtual_points import VIRTUAL_POINT_BIT_OPERATORS
 from schemas.api_models.virtual_points import (
-    BIT_OPERATORS,
     VirtualCalculationDefinition,
     VirtualCondition,
     VirtualConditionDefinition,
@@ -61,5 +61,5 @@ def condition_point_ids(item: VirtualCondition | VirtualConditionGroup) -> set[i
 def bit_test_point_ids(item: VirtualCondition | VirtualConditionGroup) -> set[int]:
     """Points a bit_set / bit_clear test reads, in one comparison or group (they must be bitfields)."""
     if isinstance(item, VirtualCondition):
-        return {item.point_id} if item.operator in BIT_OPERATORS else set()
+        return {item.point_id} if item.operator in VIRTUAL_POINT_BIT_OPERATORS else set()
     return {point_id for child in item.items for point_id in bit_test_point_ids(child)}

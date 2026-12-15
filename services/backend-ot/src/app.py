@@ -21,8 +21,9 @@ from api.routers import (
     device_points_readings,
     devices,
     edge,
-    edge_collectors,
+    edge_muxes,
     health,
+    historian_exports,
     live_stream_raw_registers,
     live_stream_register_snapshot,
     reports,
@@ -42,7 +43,7 @@ from helpers.alarms.profile_sync import sync_all_sites_profile_alarms
 from helpers.profile_points.sync import sync_all_sites_profile_points
 from logger import get_logger, setup_logging
 from scheduler.engine import start_scheduler, stop_scheduler
-from services.modbus.client import shutdown_modbus_executor
+from services.modbus.session import shutdown_modbus_executor
 from utils.exceptions import AppError
 
 # Setup logging
@@ -105,7 +106,7 @@ def create_app() -> FastAPI:
     app = FastAPI(
         title="PAE Backend OT",
         description="Modbus TCP service for polling and storing time-series data",
-        version="5.0.0",
+        version="6.0.0",
         lifespan=lifespan,
     )
 
@@ -121,6 +122,7 @@ def create_app() -> FastAPI:
     app.include_router(device_points.router, prefix="/api", tags=["device-points"])
     app.include_router(device_points_csv.router, prefix="/api", tags=["device-points"])
     app.include_router(device_points_readings.router, prefix="/api", tags=["device-point-readings"])
+    app.include_router(historian_exports.router, prefix="/api", tags=["historian-exports"])
     app.include_router(alarms.router, prefix="/api", tags=["alarms"])
     app.include_router(live_stream_raw_registers.router, prefix="/api", tags=["modbus-live-stream-raw-registers"])
     app.include_router(live_stream_register_snapshot.router, prefix="/api", tags=["modbus-live-stream-register-snapshot"])
@@ -129,7 +131,7 @@ def create_app() -> FastAPI:
     app.include_router(reports.router, prefix="/api", tags=["reports"])
     app.include_router(site_dashboards.router, prefix="/api", tags=["site-dashboards"])
     app.include_router(cloud_links.router, prefix="/api", tags=["cloud-links"])
-    app.include_router(edge_collectors.router, prefix="/api", tags=["edge-collectors"])
+    app.include_router(edge_muxes.router, prefix="/api", tags=["edge-muxes"])
     app.include_router(edge.router, prefix="/api", tags=["edge"])
 
     logger.info("FastAPI application created")

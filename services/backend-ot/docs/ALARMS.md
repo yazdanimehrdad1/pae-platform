@@ -315,7 +315,7 @@ Solar's `high_severity_alarm_point_active`, which raises while any HIGH point is
 
 | File | Responsibility |
 |---|---|
-| `src/schemas/api_models/alarms.py` | rule shapes, request/response models, limits (`MAX_ENABLED_ALARMS = 20`, `RECENT_WINDOW_HOURS = 6`) |
+| `src/schemas/api_models/alarms.py` | rule shapes, request/response models, limits from `src/constants/alarms.py` (`ALARM_MAX_ENABLED_PER_SITE = 20`, `ALARM_RECENT_CLEARED_WINDOW_HOURS = 6`) |
 | `src/schemas/db_models/orm_models.py` | the three tables |
 | `src/helpers/alarms/definitions.py` | create / update / delete / list definitions, with their checks |
 | `src/helpers/alarms/profile_sync.py` | keep PROFILE rows in step with code |

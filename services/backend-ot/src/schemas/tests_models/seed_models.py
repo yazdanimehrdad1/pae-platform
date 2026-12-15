@@ -10,6 +10,7 @@ from collections.abc import Callable
 from pydantic import BaseModel, ConfigDict, Field
 
 from schemas.api_models.alarms import AlarmDefinitionCreateRequest
+from schemas.api_models.cloud_links import CloudLinkUpsertRequest
 from schemas.api_models.requests import (
     DeviceCreateRequest,
     DevicePointCreateRequest,
@@ -118,3 +119,5 @@ class SeedData(BaseModel):
     dashboards: Callable[[PointIdResolver, DeviceIdResolver], list[SeedDashboard]] = _no_dashboards
     # PV array configs, keyed by device name (PV or INVERTER devices only).
     pv_arrays: dict[str, PvArrayConfigUpsertRequest] = Field(default_factory=dict)
+    # Cloud links (how the cloud poller reaches a cloud-mode site's aggregator), keyed by site name.
+    cloud_links: dict[str, CloudLinkUpsertRequest] = Field(default_factory=dict)

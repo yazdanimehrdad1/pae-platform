@@ -13,6 +13,8 @@ from typing import Literal, Self
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
+from constants.sites import SLD_ID_PATTERN
+
 SldNodeType = Literal[
     "grid",
     "poi",
@@ -29,7 +31,6 @@ SldNodeType = Literal[
     "plant_controller",
 ]
 
-_ID_PATTERN = r"^[a-z0-9]+([_-][a-z0-9]+)*$"
 
 # A value an element's info box shows, read from one point of its linked device.
 SldRole = Literal["vab", "vbc", "vca", "ia", "ib", "ic", "in", "soc", "power", "mode", "irradiance"]
@@ -60,7 +61,7 @@ class SldNode(BaseModel):
     model_config = ConfigDict(frozen=True, extra="forbid")
 
     id: str = Field(
-        ..., pattern=_ID_PATTERN, description="Unique within the diagram (nodes and buses)"
+        ..., pattern=SLD_ID_PATTERN, description="Unique within the diagram (nodes and buses)"
     )
     type: SldNodeType = Field(..., description="What the element is; picks its icon")
     name: str = Field(..., min_length=1, description="Label shown on the element")
@@ -98,7 +99,7 @@ class SldBus(BaseModel):
     model_config = ConfigDict(frozen=True, extra="forbid")
 
     id: str = Field(
-        ..., pattern=_ID_PATTERN, description="Unique within the diagram (nodes and buses)"
+        ..., pattern=SLD_ID_PATTERN, description="Unique within the diagram (nodes and buses)"
     )
     name: str = Field(..., min_length=1, description="Label shown on the bus")
     voltage: str | None = Field(None, description="Nominal voltage label, e.g. '34.5 kV'")

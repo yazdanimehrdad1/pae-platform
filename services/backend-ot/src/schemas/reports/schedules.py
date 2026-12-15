@@ -6,17 +6,16 @@ included). Kept apart from api.py because the ORM's column types import the cade
 api.py imports schemas.site_profiles, which imports the ORM.
 """
 
-import re
 from typing import Annotated, Literal, Self
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
+from constants.reports import (
+    REPORT_SCHEDULE_MAX_KEEP_DAYS,
+    REPORT_SCHEDULE_MAX_KEEP_LAST,
+    REPORT_SCHEDULE_TIME_PATTERN,
+)
 from schemas.reports.definition import ReportWindow
-
-TIME_PATTERN = re.compile(r"^([01]\d|2[0-3]):[0-5]\d$")
-
-MAX_KEEP_LAST = 1000
-MAX_KEEP_DAYS = 3650
 
 
 class _Cadence(BaseModel):
@@ -29,7 +28,7 @@ class _AtTime(_Cadence):
     @field_validator("time")
     @classmethod
     def _check_time(cls, time: str) -> str:
-        if not TIME_PATTERN.match(time):
+        if not REPORT_SCHEDULE_TIME_PATTERN.match(time):
             raise ValueError("time must be HH:MM, 00:00 to 23:59")
         return time
 
@@ -76,8 +75,8 @@ class ReportScheduleCreateRequest(BaseModel):
     cadence: ReportCadence
     window_override: ReportWindow | None = Field(None, description="Replaces the template's window for these reports; null keeps it")
     enabled: bool = True
-    keep_last: int | None = Field(None, ge=1, le=MAX_KEEP_LAST, description="Keep at most this many of its reports (newest); null keeps all")
-    keep_days: int | None = Field(None, ge=1, le=MAX_KEEP_DAYS, description="Delete its reports older than this many days; null keeps them")
+    keep_last: int | None = Field(None, ge=1, le=REPORT_SCHEDULE_MAX_KEEP_LAST, description="Keep at most this many of its reports (newest); null keeps all")
+    keep_days: int | None = Field(None, ge=1, le=REPORT_SCHEDULE_MAX_KEEP_DAYS, description="Delete its reports older than this many days; null keeps them")
 
 
 class ReportScheduleUpdateRequest(BaseModel):
@@ -89,8 +88,8 @@ class ReportScheduleUpdateRequest(BaseModel):
     cadence: ReportCadence | None = None
     window_override: ReportWindow | None = None
     enabled: bool | None = None
-    keep_last: int | None = Field(None, ge=1, le=MAX_KEEP_LAST)
-    keep_days: int | None = Field(None, ge=1, le=MAX_KEEP_DAYS)
+    keep_last: int | None = Field(None, ge=1, le=REPORT_SCHEDULE_MAX_KEEP_LAST)
+    keep_days: int | None = Field(None, ge=1, le=REPORT_SCHEDULE_MAX_KEEP_DAYS)
 
     @model_validator(mode="after")
     def _enabled_not_null(self) -> Self:

@@ -1,7 +1,8 @@
 """Unit tests for the Modbus poll job (scheduler.jobs).
 
 Invariant guarded: the cloud poller reads only sites in cloud mode; an edge site's readings come
-from its edge collector, so the job never polls it. The site list and the per-site poll are fakes.
+from its edge mux, so the job never polls it. All cloud sites go to one poll cycle (one lane per
+endpoint, across sites). The site list and the poll cycle are fakes.
 """
 
 import pytest
@@ -21,11 +22,11 @@ def install(monkeypatch: pytest.MonkeyPatch, sites: list[SiteResponse]) -> list[
     async def fake_sites() -> list[SiteResponse]:
         return sites
 
-    async def fake_poll(site_id: int) -> None:
-        polled.append(site_id)
+    async def fake_poll(cycle_sites: list[SiteResponse]) -> None:
+        polled.extend(site.site_id for site in cycle_sites)
 
     monkeypatch.setattr(jobs, "get_all_sites", fake_sites)
-    monkeypatch.setattr(jobs, "poll_modbus_registers_per_site", fake_poll)
+    monkeypatch.setattr(jobs, "poll_cloud_sites", fake_poll)
     return polled
 
 

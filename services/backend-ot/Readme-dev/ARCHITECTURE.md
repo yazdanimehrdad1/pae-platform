@@ -14,7 +14,7 @@ src/
   app.py          FastAPI factory: lifespan (redis → db → scheduler), middleware, routers
   main.py         uvicorn entrypoint (reload=True is hardcoded)
   config.py       pydantic-settings Settings; the only place env is read
-  constants.py    fixed protocol constants (not env-driven)
+  constants/      every fixed value, one module per category (not env-driven)
   logger.py       stdlib console logging to stdout
   api/
     routers/      HTTP surface, all mounted under /api by app.py
@@ -42,8 +42,11 @@ thin; `utils/exceptions.AppError` subclasses carry the HTTP status they map to.
 **Polling:** `scheduler/engine.py` registers the `modbus_poll` job at
 `POLL_INTERVAL_SECONDS`. Redis leader election means exactly one replica polls. The job
 reads its targets from the DB (sites → devices → device points), and
-`helpers/modbus/poll_device.py` turns each device's `scan_ranges` into Modbus reads,
-chunked at `MODBUS_MAX_REGISTERS_PER_READ` (125). Results land in `device_points_readings`.
+`helpers/modbus/poll_cycle.py` turns each device's `scan_ranges` into Modbus reads,
+chunked at `MODBUS_MAX_REGISTERS_PER_READ` (125), grouped into one lane per endpoint
+(host:port, across sites). `helpers/modbus/poll_sites.py` reads each lane over one connection
+(`services/modbus/session.py`), lanes in parallel, and stores the results in
+`device_points_readings`.
 
 `scan_ranges` is derived, not authored: `helpers/device_points/scan_range_computation.py`
 clusters a device's NATIVE points into contiguous ranges per `poll_kind`

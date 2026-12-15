@@ -9,13 +9,14 @@ from zoneinfo import ZoneInfo
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
+from constants.historian import HISTORIAN_PLOT_MAX_POINTS, HISTORIAN_PLOT_MIN_POINTS
 from helpers.common.date_time import (
     TimeRange,
     normalize_to_utc,
     resolve_time_range,
     resolve_timezone,
 )
-from helpers.sampling.policy import MAX_PLOT_POINTS, MAX_POINTS_DESCRIPTION, MIN_PLOT_POINTS
+from helpers.sampling.policy import MAX_POINTS_DESCRIPTION
 from schemas.api_models import DevicePointResponse, DeviceWithPoints, PointTimeseries, SiteResponse
 from schemas.api_models.types import DeviceType
 
@@ -102,7 +103,7 @@ class ChartParams(BaseModel):
     """The chart parameter a series endpoint also accepts (helpers.sampling): with it, the
     returned series are sampled for a chart; the function itself still sees every reading."""
 
-    max_points: int | None = Field(None, ge=MIN_PLOT_POINTS, le=MAX_PLOT_POINTS, description=MAX_POINTS_DESCRIPTION)
+    max_points: int | None = Field(None, ge=HISTORIAN_PLOT_MIN_POINTS, le=HISTORIAN_PLOT_MAX_POINTS, description=MAX_POINTS_DESCRIPTION)
 
 
 # --- Per-request context -----------------------------------------------------------------

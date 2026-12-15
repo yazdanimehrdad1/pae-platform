@@ -3,7 +3,7 @@
 USER alarms are fully editable, and deleting one removes it and its history permanently. PROFILE
 alarms (from site_profiles code) accept only enabled and notifications, and can't be deleted. An
 enabled alarm is evaluated and shown in Active alarms. Every write locks the site row first, so the
-name check and the "at most MAX_ENABLED_ALARMS enabled per site" check can't race.
+name check and the "at most ALARM_MAX_ENABLED_PER_SITE enabled per site" check can't race.
 """
 
 from datetime import UTC, datetime
@@ -11,11 +11,11 @@ from datetime import UTC, datetime
 from sqlalchemy import delete, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from constants.alarms import ALARM_MAX_ENABLED_PER_SITE
 from db.connection import get_async_session_factory
 from helpers.device_points.point_inputs import check_input_points
 from helpers.virtual_points.definition import bit_test_point_ids, condition_point_ids
 from schemas.api_models.alarms import (
-    MAX_ENABLED_ALARMS,
     PROFILE_EDITABLE_FIELDS,
     AlarmDefinitionCreateRequest,
     AlarmDefinitionResponse,
@@ -76,7 +76,7 @@ async def create_user_alarm(site_id: int, request: AlarmDefinitionCreateRequest)
     - the name is free on the site, ignoring case, across user and profile alarms (ConflictError, 409);
     - the points or device the rule reads are active on this site, and bit tests read bitfields
       (ValidationError, 400);
-    - if it starts enabled, the site has room under MAX_ENABLED_ALARMS (ConflictError, 409).
+    - if it starts enabled, the site has room under ALARM_MAX_ENABLED_PER_SITE (ConflictError, 409).
     """
     session_factory = get_async_session_factory()
     async with session_factory() as session:
@@ -102,7 +102,7 @@ async def update_alarm(site_id: int, alarm_id: int, request: AlarmDefinitionUpda
     - A changed rule is checked like on create (400). It also clears the alarm's active event and
       deletes its evaluation state, so the new rule's delay starts from scratch. Sending the same
       rule again changes nothing.
-    - Enabling needs room under MAX_ENABLED_ALARMS (409). Disabling clears the active event.
+    - Enabling needs room under ALARM_MAX_ENABLED_PER_SITE (409). Disabling clears the active event.
     - Name, severity, message and notifications leave an active event as it is.
 
     Raises NotFoundError (404) for an unknown site or alarm.
@@ -172,7 +172,7 @@ async def _lock_site(session: AsyncSession, site_id: int, *, lock: bool = True) 
     (SELECT ... FOR UPDATE) until the transaction ends.
 
     Every write takes this lock first, so two concurrent writes on one site run one after the other.
-    That keeps "the name is free" and "there is room under MAX_ENABLED_ALARMS" true until the
+    That keeps "the name is free" and "there is room under ALARM_MAX_ENABLED_PER_SITE" true until the
     commit. Reads pass `lock=False` to check existence only.
     """
     query = select(Site.id).where(Site.id == site_id, Site.deleted_at.is_(None))
@@ -218,7 +218,7 @@ async def _check_name_free(session: AsyncSession, site_id: int, name: str, alarm
 async def enabled_alarm_count(session: AsyncSession, site_id: int) -> int:
     """
     How many of the site's live alarms (user and profile) are enabled, i.e. evaluated and shown in
-    Active alarms. Used for the MAX_ENABLED_ALARMS limit here and by the profile alarm sync.
+    Active alarms. Used for the ALARM_MAX_ENABLED_PER_SITE limit here and by the profile alarm sync.
     """
     return (await session.execute(
         select(func.count()).select_from(AlarmDefinition).where(
@@ -229,14 +229,14 @@ async def enabled_alarm_count(session: AsyncSession, site_id: int) -> int:
 
 async def _check_enabled_room(session: AsyncSession, site_id: int) -> None:
     """
-    ConflictError (409) if the site already has MAX_ENABLED_ALARMS enabled alarms. Call it before
+    ConflictError (409) if the site already has ALARM_MAX_ENABLED_PER_SITE enabled alarms. Call it before
     creating an enabled alarm or enabling a disabled one. The error payload carries `max_enabled`
     for the UI.
     """
-    if await enabled_alarm_count(session, site_id) >= MAX_ENABLED_ALARMS:
+    if await enabled_alarm_count(session, site_id) >= ALARM_MAX_ENABLED_PER_SITE:
         raise ConflictError(
-            f"Site {site_id} already has {MAX_ENABLED_ALARMS} enabled alarms; disable one first",
-            payload={"max_enabled": MAX_ENABLED_ALARMS},
+            f"Site {site_id} already has {ALARM_MAX_ENABLED_PER_SITE} enabled alarms; disable one first",
+            payload={"max_enabled": ALARM_MAX_ENABLED_PER_SITE},
         )
 
 

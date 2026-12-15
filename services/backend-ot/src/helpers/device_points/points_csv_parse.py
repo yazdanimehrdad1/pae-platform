@@ -5,22 +5,24 @@ import csv
 import io
 from typing import cast
 
+from constants.points_csv import (
+    POINTS_CSV_BYTE_ORDERS,
+    POINTS_CSV_MAX_NAME_LENGTH,
+    POINTS_CSV_MAX_REGISTER_ADDRESS,
+    POINTS_CSV_MAX_ROWS,
+    POINTS_CSV_MAX_UNIT_LENGTH,
+    POINTS_CSV_RECORD_VALUES,
+    POINTS_CSV_WORD_ORDERS,
+)
 from helpers.device_points.points_csv import (
-    BYTE_ORDERS,
     COLUMNS,
     CSV_COLUMNS,
     FIELD_BY_HEADER,
     HEADERS,
-    MAX_ADDRESS,
-    MAX_NAME_LENGTH,
-    MAX_ROWS,
-    MAX_UNIT_LENGTH,
     POINT_CLASSES,
     POLL_KINDS,
-    RECORD_VALUES,
     REQUIRED_FIELDS,
     SEVERITIES,
-    WORD_ORDERS,
     header_key,
     label_kind,
     parse_labels,
@@ -54,16 +56,16 @@ def _parse_row(line: int, raw: dict[str, str], problems: list[CsvProblem]) -> Cs
     name = raw.get("name", "").strip()
     if not name:
         problem("name", "Name is required")
-    elif len(name) > MAX_NAME_LENGTH:
-        problem("name", f"Name is longer than {MAX_NAME_LENGTH} characters")
+    elif len(name) > POINTS_CSV_MAX_NAME_LENGTH:
+        problem("name", f"Name is longer than {POINTS_CSV_MAX_NAME_LENGTH} characters")
 
     record_text = raw.get("record", "").strip().lower()
     record_enabled = True
     if record_text:
-        if record_text not in RECORD_VALUES:
+        if record_text not in POINTS_CSV_RECORD_VALUES:
             problem("record", f"Record '{raw.get('record', '').strip()}' isn't Yes or No")
         else:
-            record_enabled = RECORD_VALUES[record_text]
+            record_enabled = POINTS_CSV_RECORD_VALUES[record_text]
 
     poll_kind, error = _choice(raw.get("poll_kind", ""), POLL_KINDS, "poll_kind")
     if error:
@@ -75,8 +77,11 @@ def _parse_row(line: int, raw: dict[str, str], problems: list[CsvProblem]) -> Cs
     address_text = raw.get("address", "").strip()
     if not address_text:
         problem("address", "Address is required")
-    elif not address_text.isdigit() or int(address_text) > MAX_ADDRESS:
-        problem("address", f"Address '{address_text}' isn't a whole number from 0 to {MAX_ADDRESS}")
+    elif not address_text.isdigit() or int(address_text) > POINTS_CSV_MAX_REGISTER_ADDRESS:
+        problem(
+            "address",
+            f"Address '{address_text}' isn't a whole number from 0 to {POINTS_CSV_MAX_REGISTER_ADDRESS}",
+        )
     else:
         address = int(address_text)
 
@@ -95,18 +100,18 @@ def _parse_row(line: int, raw: dict[str, str], problems: list[CsvProblem]) -> Cs
         expected = register_size(cast(DataType, data_type_text))
         if size_text and (not size_text.isdigit() or int(size_text) != expected):
             problem("size", f"Size of a {data_type_text} is {expected} (or leave it blank)")
-        if address is not None and address + expected - 1 > MAX_ADDRESS:
+        if address is not None and address + expected - 1 > POINTS_CSV_MAX_REGISTER_ADDRESS:
             problem(
                 "address",
-                f"a {data_type_text} at {address} would run past register {MAX_ADDRESS}",
+                f"a {data_type_text} at {address} would run past register {POINTS_CSV_MAX_REGISTER_ADDRESS}",
             )
         # A coil is one bit: the poller reads coils as on/off.
         if poll_kind == "coils" and data_type_text != "bool":
             problem("data_type", f"a coil is a bool, not {data_type_text}")
 
     unit = raw.get("unit", "").strip() or None
-    if unit is not None and len(unit) > MAX_UNIT_LENGTH:
-        problem("unit", f"Unit is longer than {MAX_UNIT_LENGTH} characters")
+    if unit is not None and len(unit) > POINTS_CSV_MAX_UNIT_LENGTH:
+        problem("unit", f"Unit is longer than {POINTS_CSV_MAX_UNIT_LENGTH} characters")
 
     scale_factor = 1.0
     scale_text = raw.get("scale_factor", "").strip()
@@ -121,10 +126,10 @@ def _parse_row(line: int, raw: dict[str, str], problems: list[CsvProblem]) -> Cs
             elif scale_factor == 0:
                 problem("scale_factor", "Scale can't be 0")
 
-    byte_order, error = _choice(raw.get("byte_order", ""), BYTE_ORDERS, "byte_order")
+    byte_order, error = _choice(raw.get("byte_order", ""), POINTS_CSV_BYTE_ORDERS, "byte_order")
     if error:
         problem("byte_order", error)
-    word_order, error = _choice(raw.get("word_order", ""), WORD_ORDERS, "word_order")
+    word_order, error = _choice(raw.get("word_order", ""), POINTS_CSV_WORD_ORDERS, "word_order")
     if error:
         problem("word_order", error)
     point_class, error = _choice(raw.get("class", ""), POINT_CLASSES, "class", upper=True)
@@ -213,8 +218,10 @@ def parse_points_csv(text: str) -> tuple[list[CsvPoint], list[CsvProblem]]:
             if not any(cell.strip() for cell in cells):
                 continue
             rows += 1
-            if rows > MAX_ROWS:
-                problems.append(CsvProblem(reader.line_num, None, f"more than {MAX_ROWS} rows"))
+            if rows > POINTS_CSV_MAX_ROWS:
+                problems.append(
+                    CsvProblem(reader.line_num, None, f"more than {POINTS_CSV_MAX_ROWS} rows")
+                )
                 break
             if len(cells) > len(columns):
                 problems.append(

@@ -14,6 +14,7 @@ from apscheduler.triggers.interval import IntervalTrigger
 
 from cache.connection import check_redis_health
 from config import settings
+from constants.scheduler import SCHEDULER_START_RETRY_MAX_DELAY_SECONDS
 from logger import get_logger
 from reports.jobs import register_report_jobs
 from scheduler.jobs import (
@@ -25,8 +26,6 @@ from scheduler.locks import lock_manager
 
 logger = get_logger(__name__)
 
-# Longest wait between two attempts to start the scheduler while Redis is unreachable.
-MAX_START_RETRY_DELAY_S = 60.0
 
 # Global scheduler instance
 _scheduler: AsyncIOScheduler | None = None
@@ -72,7 +71,7 @@ async def _start_when_redis_is_reachable() -> None:
             await _start()
             _start_retry_task = None
             return
-        retry_delay_s = min(retry_delay_s * 2, MAX_START_RETRY_DELAY_S)
+        retry_delay_s = min(retry_delay_s * 2, SCHEDULER_START_RETRY_MAX_DELAY_SECONDS)
         logger.warning(f"Redis still unavailable, retrying the scheduler start in {retry_delay_s:.0f}s")
 
 

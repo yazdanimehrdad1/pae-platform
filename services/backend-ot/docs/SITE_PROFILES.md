@@ -406,7 +406,7 @@ site with its profile.
 - **Alarms**: each declared `SiteAlarm` becomes an `alarm_definitions` row (source `PROFILE`,
   found by `key`). Its name, severity and message come from code and are read-only in the UI;
   users can only enable it and set its notifications. A new row is enabled only while the site is
-  under `MAX_ENABLED_ALARMS`. The evaluation job runs `evaluate` every
+  under `ALARM_MAX_ENABLED_PER_SITE`. The evaluation job runs `evaluate` every
   `ALARM_EVALUATION_INTERVAL_SECONDS` and raises or clears the alarm from `AlarmCheck.active`.
   See `docs/ALARMS.md`.
 - **Health checks**: `GET /api/sites/{site_id}/sld/values` runs the profile's check for every SLD

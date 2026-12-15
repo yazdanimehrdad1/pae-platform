@@ -96,7 +96,7 @@ class SiteResponse(BaseModel):
     )
     acquisition_mode: AcquisitionMode = Field(
         "cloud",
-        description="Where the site's readings come from: 'cloud' (backend-ot polls the site) or 'edge' (an edge collector on site pushes them)",
+        description="Where the site's readings come from: 'cloud' (backend-ot polls the site) or 'edge' (an edge mux on site pushes them)",
     )
     created_at: datetime = Field(..., description="Timestamp when site was created")
     updated_at: datetime = Field(..., description="Timestamp when site was last updated")
@@ -150,7 +150,7 @@ class DevicePointResponse(BaseModel):
     unit: str | None = Field(None, description="Unit")
     enum_detail: dict[str, str] | None = Field(None, description="Enum detail mapping")
     bitfield_detail: dict[str, str] | None = Field(None, description="Bitfield detail mapping")
-    byte_order: str = Field("big-endian", description="Byte order for interpretation")
+    byte_order: str = Field("big", description="Byte order within each register: big or little")
     word_order: str = Field("msw_first", description="Word order for multi-register types")
     poll_kind: str | None = Field(None, description="Register type: holding, input, or coils")
     category: str = Field("NATIVE", description="Point category: NATIVE, STANDARDIZED, or VIRTUAL")

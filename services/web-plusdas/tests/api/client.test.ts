@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { ApiError, client, getErrorMessage, isClientError, isUnauthorized, onUnauthorized } from '@/api/client';
+import { ApiError, attachmentFileName, client, getErrorMessage, isClientError, isUnauthorized, onUnauthorized } from '@/api/client';
 
 function stubFetch(status: number, body: unknown) {
   const fetchMock = vi.fn().mockResolvedValue(
@@ -122,5 +122,13 @@ describe('client and an ended session', () => {
     expect(listener).not.toHaveBeenCalled();
     expect(isUnauthorized(error)).toBe(false);
     unsubscribe();
+  });
+});
+
+describe('attachmentFileName', () => {
+  it("reads an attachment's file name, or null without one", () => {
+    expect(attachmentFileName('attachment; filename="Site_A-historian-2026-12-13.zip"')).toBe('Site_A-historian-2026-12-13.zip');
+    expect(attachmentFileName('inline')).toBeNull();
+    expect(attachmentFileName(null)).toBeNull();
   });
 });

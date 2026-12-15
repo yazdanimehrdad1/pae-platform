@@ -115,12 +115,21 @@ integration tests, and seed/mock data alike.
   field (`valid.model_dump(mode="json") | {"name": ""}`) so the corruption is explicit.
 - Validate raw input with `Model.model_validate(raw)`, not `Model(**raw)`.
 
+## Constants live in `src/constants/`, nowhere else
+Every fixed value (limit, size, duration, pattern, fixed text, job id) is defined in
+`src/constants/<category>.py` (modbus, historian, dashboards, reports, edge, ...; the list is in its
+`__init__.py`) and imported from there: never a module-level constant in a controller, router,
+helper or schema. Values set per environment go in `config.py` instead; a site's own values stay in
+its site profile package. Name each one `<FEATURE>_<WHAT>` (`HISTORIAN_EXPORT_MAX_READINGS_PER_EXPORT`,
+not `MAX_READINGS`) with a one-line comment on what it is for. The constants modules import only the
+standard library (annotation-only types under `TYPE_CHECKING`), so schemas can import them freely.
+
 ## Unit tests are required for every feature and bug fix
 Every new feature, behavior change, or bug fix ships with unit tests **in the same change**.
 A change is not done until `make test` passes and `make lint` is clean.
 - **Layout mirrors `src/`:** tests for `src/<path>/<module>.py` live in
-  `tests/unit/<path>/test_<module>.py` — e.g. `src/helpers/modbus/poll_device.py` →
-  `tests/unit/helpers/modbus/test_poll_device.py`. Create missing folders as needed.
+  `tests/unit/<path>/test_<module>.py` — e.g. `src/helpers/modbus/poll_cycle.py` →
+  `tests/unit/helpers/modbus/test_poll_cycle.py`. Create missing folders as needed.
 - **Every test folder needs an `__init__.py`.** Without it pytest puts `tests/unit/` on
   `sys.path` and `tests/unit/helpers/` shadows `src/helpers/`.
 - **Shared test data** lives in plain modules under `tests/unit/` (e.g.
@@ -205,27 +214,27 @@ Concretely, write code that already satisfies these:
   permissions come later, as one dependency on that router (every write goes through it).
 - Data acquisition (`src/acquisition/`, models in `src/schemas/acquisition/`): `store_readings(ReadingBatch)` is
   the ONE way readings enter `device_points_readings`. Each site picks `acquisition_mode` at onboarding:
-  `cloud` (the `modbus_poll` job reads it) or `edge` (an edge collector on site will push batches; the poller
+  `cloud` (the `modbus_poll` job reads it) or `edge` (an edge mux on site will push batches; the poller
   skips it, and the `/healthz/site/...` probes answer 409). Nothing that reads stored readings may check the
   mode. The cloud link and edge pairing live in their own tables, never as `sites` columns: a cloud
   site's aggregator address is `cloud_poll_links` (`/api/cloud-links/site/{id}`, applied per poll by
-  `helpers/modbus/cloud_link.py`, and used by the `/healthz/site/...` probes); no row = the global
+  `helpers/modbus/poll_cycle.py`, and used by the `/healthz/site/...` probes); no row = the global
   `AGGREGATOR_MODBUS_HOST/PORT`.
-- Edge collectors (`src/edge/`, models in `src/schemas/edge/`, table `edge_collectors`, one per edge site):
-  users pair a box at `/api/edge-collectors/site/{id}` (edge sites only; the token is returned once and
+- Edge muxes (`src/edge/`, models in `src/schemas/edge/`, table `edge_muxes`, one per edge site):
+  users pair a box at `/api/edge-muxes/site/{id}` (edge sites only; the token is returned once and
   stored as a SHA-256). The box calls `/api/edge/*` with `Authorization: Bearer <token>` (nginx skips the
   user login there): `GET poll-plan` (poll-enabled devices with scan ranges and their NATIVE points, at
   the pairing's aggregator address when the device reads from the aggregator), `GET poll-plan/fingerprint`,
   `POST readings` (kept only for recorded points the plan still lists, then `store_readings`), `POST status`
   (each device's read state, replacing the last report in `edge_device_status`; devices the plan no longer
-  lists are dropped). Users see that health on `GET /api/edge-collectors/site/{id}` (`devices`) and the
+  lists are dropped). Users see that health on `GET /api/edge-muxes/site/{id}` (`devices`) and the
   points the box reads on `GET .../site/{id}/poll-plan`. The
   fingerprint is `<count>@<newest updated_at, UTC, to the second>` over those points, their devices and the
   pairing (`edge/fingerprint.py`); triggers (migration 029) set `updated_at` on every UPDATE of `devices`
   and `device_points`, so raw SQL and the seeder move it too. What the box reports never moves it.
 - Decode cases: `make contract` also writes `contracts/modbus/backend-ot.decode-cases.json`
   (`tools/decode_cases.py`; expected values come from `map_modbus_data_to_device_points`). Changing the
-  decoder changes the file: the edge collector must then match it.
+  decoder changes the file: the edge mux must then match it.
 - Redis: APScheduler leader election and live-stream sessions only (not a message bus, not a
   cache). The `/api/cache/*`, `/db_health` and `/redis_health` endpoints were removed
   (2026-12): they exposed internals with no login; don't bring them back.
@@ -242,6 +251,11 @@ Concretely, write code that already satisfies these:
   `/readyz` is 503 until it runs (README "Scheduler and Redis"); `SCHEDULER_ENABLED=false`
   disables it. Polling targets are read from the DB (sites → devices → device-points), cloud-mode
   sites only (`sites.acquisition_mode`).
+- **One connection per endpoint.** Each cycle reads one lane per host:port (across sites) over one
+  session, and every Modbus connection (lanes, probes, `/health_modbus_client`) holds a slot of
+  `services/modbus/endpoint_gate.py` first. Never open a Modbus connection outside it: SEL RTACs
+  refuse parallel sessions, and the refused reads show up as gaps in the historian (README
+  "Modbus reads").
 - A global `validate_time_range` middleware (`src/api/middleware/`) runs on every request
   and rejects bad start/end query params.
 - `main.py` auto-reloads only with `API_RELOAD=true` (`make run` sets it); the Dockerfile runs a

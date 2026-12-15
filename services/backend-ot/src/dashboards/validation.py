@@ -11,6 +11,7 @@ when the caller passes it; without it, or after a permanent delete, only its id 
 
 from dataclasses import dataclass
 
+from constants.devices import DEVICE_POINT_BIT_DATA_TYPE_PREFIXES
 from helpers.reads.aggregate_readings import aggregate_problem
 from helpers.sampling.plot_values import is_discrete
 from schemas.api_models import DevicePointResponse, DeviceWithPoints
@@ -37,9 +38,6 @@ from schemas.dashboards import (
     TimeseriesPanel,
 )
 from schemas.reports.internal import ReportSiteContext
-
-# Point data types whose value is a set of bits (one bit can be a target).
-BIT_DATA_TYPE_PREFIXES = ("bitfield", "status_word")
 
 
 def definition_problems(
@@ -153,7 +151,7 @@ def _point_problems(target: PointTarget, site: _Site) -> list[str]:
     if found is None:
         return [site.missing_point(target.point_id)]
     point, _device = found
-    if target.bit is not None and not point.data_type.startswith(BIT_DATA_TYPE_PREFIXES):
+    if target.bit is not None and not point.data_type.startswith(DEVICE_POINT_BIT_DATA_TYPE_PREFIXES):
         return [f'point "{point.name}" ({point.data_type}) has no bits: remove bit']
     return []
 
@@ -178,7 +176,7 @@ def _status_point_problems(target: PointTarget, site: _Site) -> list[str]:
     if problems or found is None:
         return problems
     point, _device = found
-    if point.data_type.startswith(BIT_DATA_TYPE_PREFIXES) and target.bit is None:
+    if point.data_type.startswith(DEVICE_POINT_BIT_DATA_TYPE_PREFIXES) and target.bit is None:
         return [f'point "{point.name}" ({point.data_type}) is a set of bits: pick one bit']
     if not is_discrete(point.data_type):
         return [f'point "{point.name}" ({point.data_type}) is a measured value, not a status: pick a status point']

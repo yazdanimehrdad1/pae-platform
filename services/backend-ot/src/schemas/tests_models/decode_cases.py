@@ -1,7 +1,7 @@
 """The published decode test cases (contracts/modbus/backend-ot.decode-cases.json).
 
 Raw registers in, the value backend-ot stores out. Every copy of the decode logic (backend-ot's cloud
-poller, the edge collector) must give the same value for every case.
+poller, the edge mux) must give the same value for every case.
 """
 
 from pydantic import BaseModel, ConfigDict, Field

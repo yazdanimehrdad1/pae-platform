@@ -1,4 +1,4 @@
-"""Build an edge collector's poll plan from the site's devices and points (pure, no I/O)."""
+"""Build an edge mux's poll plan from the site's devices and points (pure, no I/O)."""
 
 from schemas.api_models import DevicePointResponse, DeviceWithPoints
 from schemas.edge import EdgePollDevice, EdgePollPlan, EdgePollPoint

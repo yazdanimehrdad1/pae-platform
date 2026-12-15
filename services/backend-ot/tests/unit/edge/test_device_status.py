@@ -1,5 +1,5 @@
 """
-Sorting an edge collector's status report against the current poll plan.
+Sorting an edge mux's status report against the current poll plan.
 
 Invariants guarded: only devices the plan lists are kept, once each (the last report of a device
 wins); every other device is reported back as dropped, once, in order.

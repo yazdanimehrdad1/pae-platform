@@ -1,8 +1,9 @@
 """Generating queued reports: claim a queued run, generate its snapshot, store it (or the error)."""
 
 from collections.abc import Callable
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime
 
+from constants.reports import REPORT_RUN_STALE_AFTER
 from logger import get_logger
 from reports import repository
 from reports.data_source import ReportDataSource
@@ -10,7 +11,6 @@ from reports.generate import generate_snapshot
 
 logger = get_logger(__name__)
 
-STALE_RUN_AFTER = timedelta(minutes=15)
 
 
 def _utc_now() -> datetime:
@@ -22,7 +22,7 @@ async def process_queued_runs(
 ) -> int:
     """Generate up to `max_runs` queued reports, oldest first; returns how many it finished. Runs
     left 'running' by a worker that stopped are failed first, so they don't stay running forever."""
-    stale = await repository.fail_stale_runs(clock() - STALE_RUN_AFTER, clock())
+    stale = await repository.fail_stale_runs(clock() - REPORT_RUN_STALE_AFTER, clock())
     if stale:
         logger.warning(f"Failed {stale} report run(s) interrupted while generating")
     finished = 0

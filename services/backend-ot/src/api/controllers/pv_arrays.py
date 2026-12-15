@@ -8,10 +8,9 @@ device of the site in the path.
 import db.devices as devices_db
 import db.pv_arrays as pv_arrays_db
 import db.sites as sites_db
+from constants.devices import PV_ARRAY_DEVICE_TYPES
 from schemas.api_models import PvArrayConfigResponse, PvArrayConfigUpsertRequest
 from utils.exceptions import NotFoundError, ValidationError
-
-PV_ARRAY_DEVICE_TYPES = frozenset({"PV", "INVERTER"})
 
 
 async def get_site_pv_arrays(site_id: int) -> list[PvArrayConfigResponse]:

@@ -324,7 +324,7 @@ deploy/
 | **3 Infra** | **Done 2026-10-25** (`make infra-up env=prod`, `make ssh env=prod` verified). `deploy/infra/gcp/bootstrap.sh`: APIs, removal of the auto-created `default` network (its rules opened SSH/RDP to the internet), VPC + firewall (IAP range only), Cloud NAT, service accounts, Artifact Registry (+ cleanup policy), backup bucket (us-east1), Secret Manager secrets, WIF for this repository, VM e2-standard-2 (20 GB boot, 50 GB data disk, no external IP), daily snapshot schedule (7 kept). CI image push switched to Artifact Registry. **dev** (`pae-development`, VM `pae-dev`, e2-medium, 30 GB data disk) from the same script with `env=dev`; it pulls the same images from prod's registry |
 | **4 Access** | IAP tunnel for the owner first (`make ui env=prod|dev`); later a public domain with HTTPS and login, then real app auth (needed before the mobile app). Decide the HTTPS front then |
 | **5 Stack** | **Done on dev 2026-10-25** (prod: same files, deployed at go-live). `deploy/cloud/compose.yaml`, `config/dev.env` + `prod.env`, `scripts/host-setup.sh` (data disk, Docker, registry login, Ops Agent, weekly backup timer), `scripts/deploy.sh` (Secret Manager → env files, pre-deploy backup, pull, migrate, up --wait, checks through the UI origin, auto-rollback), `scripts/backup.sh` (pg_dump → GCS). `make host-setup / deploy / status / logs / stats / backup env=...`, `make cloud-seed-site env=dev SITE=...`. Verified: dev deploy green, UI through IAP, container logs in Cloud Logging, `2bess_1pv` seeded, the e2e check AGREE on all 9 devices |
-| **6 Site links** | Playbooks: (a) WireGuard or Tailscale to the site router, (b) direct static IP + allow-list (the NAT egress IP `pae-nat-egress-ip`; per-site aggregator address in backend-ot `cloud_poll_links`, set from Manage Sites), (c) sites in `edge` acquisition mode: our box on site runs the edge collector and pushes readings (`deploy/edge/`, Stage 6c). Per site: the "Site onboarding runbook" below |
+| **6 Site links** | Playbooks: (a) WireGuard or Tailscale to the site router, (b) direct static IP + allow-list (the NAT egress IP `pae-nat-egress-ip`; per-site aggregator address in backend-ot `cloud_poll_links`, set from Manage Sites), (c) sites in `edge` acquisition mode: our box on site runs the edge mux and pushes readings (`deploy/edge/`, Stage 6c). Per site: the "Site onboarding runbook" below |
 | **7 CD** | **Done 2026-10-26**: first automatic deploy of `ce69a5a` to dev green (two fixes on the way: `CLOUDSDK_CORE_ACCOUNT` for OS Login under WIF, uploads into each SSH user's home). `.github/workflows/deploy.yml` + reusable `_deploy-env.yml`: after CI succeeds on a push to `main`, **dev** gets that SHA automatically (`make deploy env=dev RELEASE=<sha>` on the runner: WIF, then IAP SSH as `pae-ci` with OS Login, then `deploy.sh`). **prod** waits for approval in the GitHub Environment `production`; it follows dev only while the repository variable `PROD_AUTO_PROMOTE` is `true` (set at go-live), otherwise only by hand (Actions → Deploy → Run workflow). Rollback = Run workflow with an older SHA. `bootstrap.sh` grants `pae-ci` IAP tunnel, OS Admin Login, compute viewer and service-account-user on the VM account, per project |
 | **8 Cost controls** | `pause` / `resume` / `destroy` (per environment); rehearse pause → resume → restore |
 | **9 Operations** | Ops Agent dashboards and the alerts above, runbook (deploy, rollback, restore, rotate a secret, add a site) |
@@ -337,10 +337,10 @@ Each site picks how its data arrives at onboarding (hybrid acquisition). Everyth
 | Mode | Who reads the devices | WAN outage | The site needs |
 |---|---|---|---|
 | **Cloud polling** (`cloud`, the default) | backend-ot on the VM, every 10 s | a gap in the data (the client accepts it) | a VPN to the site router, or a public address that allow-lists the NAT egress IP `pae-nat-egress-ip` |
-| **Edge collector** (`edge`) | our box on site (`services/edge-collector`, `deploy/edge/`) | buffered on the box, backfilled when the link returns | our box: one port to the OT network, one to the internet (outbound HTTPS only) |
+| **Edge mux** (`edge`) | our box on site (`services/edge-mux`, `deploy/edge/`) | buffered on the box, backfilled when the link returns | our box: one port to the OT network, one to the internet (outbound HTTPS only) |
 
 1. **Create the site** (Manage Sites → Add Site) and choose **Data acquisition**: Cloud polling or
-   Edge collector. It is the only mode-specific field on the site.
+   Edge mux. It is the only mode-specific field on the site.
 2. **Add its devices and points** the same way in both modes: on the site's devices page, or with
    the points CSV import. A device's host and port are its address **on the site network**.
    Devices that read through the site aggregator (RTAC) have "read from aggregator" on.
@@ -351,14 +351,14 @@ Each site picks how its data arrives at onboarding (hybrid acquisition). Everyth
        `pae-nat-egress-ip`, and only once the client has accepted that Modbus crosses the
        internet unencrypted (the checkbox; playbook (b)).
      - With no cloud link, the site uses the global `AGGREGATOR_MODBUS_HOST` (`cloud/config/<env>.env`).
-   - **Edge collector: pair a box** (router icon). Provision the box first (`deploy/edge/README.md`,
+   - **Edge mux: pair a box** (router icon). Provision the box first (`deploy/edge/README.md`,
      steps 1 to 3). Then name it here and enter the aggregator's address on the site network.
-     Copy the token, which is shown only once, onto the box (`/etc/edge-collector/token`), and
+     Copy the token, which is shown only once, onto the box (`/etc/edge-mux/token`), and
      restart it. Lost a token? Use "Replace token"; the old one stops working at once.
 4. **Confirm readings arrive:**
    - Cloud: `GET /api/healthz/site/{site_id}` reaches every device (it uses the cloud link), and
      new readings appear in the Historian within a poll interval.
-   - Edge: the Edge collector dialog shows **Online**, a recent last contact, the point list
+   - Edge: the Edge mux dialog shows **Online**, a recent last contact, the point list
      **Current** and a recent newest reading, and under "Devices on the box" every device
      **Reading** (otherwise the box's error for it, e.g. it cannot connect: check the aggregator
      address and the OT network port). Readings appear in the Historian. (The

@@ -10,6 +10,7 @@ from fastapi import APIRouter, HTTPException, Query, Request, Response, status
 
 from api.controllers.devices import get_device_by_id
 from api.error_handling import AppErrorRoute
+from constants.points_csv import POINTS_CSV_MAX_UPLOAD_BYTES
 from helpers.device_points.points_csv import template_csv
 from helpers.device_points.points_csv_import import export_points_csv, import_points_csv
 from schemas.api_models import PointsCsvImportResult
@@ -24,7 +25,6 @@ router = APIRouter(
 CSV_RESPONSE: dict[int | str, dict[str, Any]] = {
     200: {"content": {"text/csv": {"schema": {"type": "string"}}}, "description": "The CSV file"}
 }
-MAX_CSV_BYTES = 1_000_000
 
 
 def _csv_file(content: str, filename: str) -> Response:
@@ -100,7 +100,7 @@ async def import_points_csv_route(
     points not in the file go to the deleted points), and one with problems gets 400 and changes
     nothing. The format: GET /device-points/csv-template."""
     body = await request.body()
-    if len(body) > MAX_CSV_BYTES:
+    if len(body) > POINTS_CSV_MAX_UPLOAD_BYTES:
         raise HTTPException(
             status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
             detail={"error": "PayloadTooLarge", "message": "The CSV is larger than 1 MB"},
