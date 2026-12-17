@@ -10,9 +10,10 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Active alarms across all sites, by severity
+         * Active alarms across the sites the caller can access, by severity
          * @description How many alarm events are active (raised, not cleared) right now: HIGH, MEDIUM and LOW totals
-         *     over every site, plus the sites that have any. Cheap enough to poll for an app-wide indicator.
+         *     over the sites the caller can access, plus those that have any. Cheap enough to poll for an
+         *     app-wide indicator.
          */
         get: operations["get_active_summary_api_alarms_active_summary_get"];
         put?: never;
@@ -111,6 +112,28 @@ export interface paths {
          *     raise/clear log of those 6 h. `now` is server time, so durations don't depend on a browser clock.
          */
         get: operations["get_snapshot_api_alarms_site__site_id__snapshot_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/audit-events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The audit log, newest first
+         * @description Every change request that passed authentication. super_admin sees all of them; an admin
+         *     only the events of the sites it can access (403 for another site's `site_id`); engineers
+         *     and the service account none (403). Events are kept AUDIT_EVENTS_RETENTION_DAYS (30) days.
+         */
+        get: operations["list_audit_events_endpoint_api_audit_events_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -640,7 +663,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List the paired edge muxes */
+        /**
+         * List the paired edge muxes
+         * @description The boxes of the sites the caller can access.
+         */
         get: operations["list_edge_muxes_endpoint_api_edge_muxes_get"];
         put?: never;
         post?: never;
@@ -927,7 +953,7 @@ export interface paths {
         };
         /**
          * List Live Stream Sessions
-         * @description List sessions with their configs and status.
+         * @description List the sessions of the sites the caller can access, with their configs and status.
          *
          *     - Omit `status` → all sessions with data in Redis (active + stopped within TTL)
          *     - `?status=active` → only currently polling sessions
@@ -938,7 +964,8 @@ export interface paths {
         post?: never;
         /**
          * Delete All Live Stream Sessions
-         * @description Cancel all active sessions and delete all Redis data for every session.
+         * @description Cancel and delete every session the caller can see (all of them for a caller that sees
+         *     every site).
          */
         delete: operations["delete_all_live_stream_sessions_api_modbus_live_stream_raw_registers_sessions_delete"];
         options?: never;
@@ -961,6 +988,8 @@ export interface paths {
          *
          *     Connects to the target device, polls the specified register range at the given
          *     interval, and emits SSE events until duration expires or the client disconnects.
+         *     `host`:`port` must be a device registered on `site_id` (or the aggregator its devices read
+         *     through): 403 otherwise, and for a site the caller can't access; 404 for an unknown site.
          *
          *     Events:
          *     - connected: first event, contains session_id for use with the stop/delete endpoints
@@ -987,7 +1016,8 @@ export interface paths {
         post?: never;
         /**
          * Delete Live Stream Raw Registers
-         * @description Stop polling and delete all Redis data for this session immediately.
+         * @description Stop polling and delete all Redis data for this session immediately (a no-op for an
+         *     unknown or expired session).
          */
         delete: operations["delete_live_stream_raw_registers_api_modbus_live_stream_raw_registers_stream__session_id__delete"];
         options?: never;
@@ -1002,13 +1032,13 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        get?: never;
+        put?: never;
         /**
          * Resume Live Stream Raw Registers
          * @description Resume a stopped session under the same session_id. History continues accumulating.
          */
-        get: operations["resume_live_stream_raw_registers_api_modbus_live_stream_raw_registers_stream__session_id__resume_get"];
-        put?: never;
-        post?: never;
+        post: operations["resume_live_stream_raw_registers_api_modbus_live_stream_raw_registers_stream__session_id__resume_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1022,13 +1052,13 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        get?: never;
+        put?: never;
         /**
          * Stop Live Stream Raw Registers
          * @description Stop polling. Redis data (session params + history) remains accessible until TTL expires.
          */
-        get: operations["stop_live_stream_raw_registers_api_modbus_live_stream_raw_registers_stream__session_id__stop_get"];
-        put?: never;
-        post?: never;
+        post: operations["stop_live_stream_raw_registers_api_modbus_live_stream_raw_registers_stream__session_id__stop_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1048,7 +1078,8 @@ export interface paths {
          *
          *     Snapshots are ordered newest-first. timestamps[j] corresponds to registers[i].values[j].
          *     Returns empty lists if no polls have been recorded yet.
-         *     Returns 404 if the session is unknown or its data has expired (TTL elapsed).
+         *     Returns 404 if the session is unknown or its data has expired (TTL elapsed), 403 if it is
+         *     a stream of a site the caller can't access.
          */
         get: operations["get_live_stream_register_snapshot_api_modbus_live_stream_register_snapshot_registers_get"];
         put?: never;
@@ -1638,7 +1669,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List the registered site profiles and the site holding each */
+        /**
+         * List the registered site profiles and the site holding each
+         * @description Profiles held by a site the caller can't access are left out.
+         */
         get: operations["get_site_profiles_api_site_profiles_get"];
         put?: never;
         post?: never;
@@ -1655,7 +1689,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List all sites */
+        /**
+         * List all sites
+         * @description The sites the caller can access.
+         */
         get: operations["get_all_sites_endpoint_api_sites_get"];
         put?: never;
         /** Create a site */
@@ -1818,22 +1855,22 @@ export interface components {
     schemas: {
         /**
          * ActiveAlarmsSummaryResponse
-         * @description Active alarms across every site: what an app-wide indicator (the sidebar bell) shows.
+         * @description Active alarms across the caller's sites: what an app-wide indicator (the sidebar bell) shows.
          */
         ActiveAlarmsSummaryResponse: {
             /**
              * High Count
-             * @description Active HIGH events across all sites
+             * @description Active HIGH events across the caller's sites
              */
             high_count: number;
             /**
              * Low Count
-             * @description Active LOW events across all sites
+             * @description Active LOW events across the caller's sites
              */
             low_count: number;
             /**
              * Medium Count
-             * @description Active MEDIUM events across all sites
+             * @description Active MEDIUM events across the caller's sites
              */
             medium_count: number;
             /**
@@ -2219,6 +2256,93 @@ export interface components {
              * @enum {string}
              */
             type: "alarms";
+        };
+        /**
+         * AuditEvent
+         * @description One change made through the API: the standard audit shape shared with intelli-gateway.
+         *     Request bodies and tokens are never recorded.
+         */
+        AuditEvent: {
+            /**
+             * Action
+             * @description create (POST), update (PUT/PATCH) or delete (DELETE)
+             */
+            action: string;
+            /**
+             * Actor
+             * @description The token's sub of who did it (a user id, or a service account); null when nobody was logged in
+             */
+            actor: string | null;
+            /**
+             * Actor Roles
+             * @description The caller's roles at the time; empty when unknown
+             */
+            actor_roles: string[];
+            /**
+             * Client Ip
+             * @description X-Real-IP (nginx), else the peer address
+             */
+            client_ip: string | null;
+            /**
+             * Detail
+             * @description The HTTP status answered, e.g. HTTP 404
+             */
+            detail: string;
+            /**
+             * Id
+             * @description Increasing per service; pass the last one as `before` for the next page
+             */
+            id: number;
+            /**
+             * Occurred At
+             * Format: date-time
+             * @description When the request was answered
+             */
+            occurred_at: string;
+            /**
+             * Outcome
+             * @description ok (status < 400), refused (4xx) or error (5xx)
+             * @enum {string}
+             */
+            outcome: "ok" | "refused" | "error";
+            /**
+             * Site Id
+             * @description The site the request was about; null when none
+             */
+            site_id: number | null;
+            /**
+             * Source
+             * @description The service that recorded the event, e.g. backend-ot
+             */
+            source: string;
+            /**
+             * Target
+             * @description The route template, e.g. /api/devices/site/{site_id}/devices/{device_id}
+             */
+            target: string;
+            /**
+             * Target Params
+             * @description The route's path parameters
+             */
+            target_params: {
+                [key: string]: string;
+            };
+        };
+        /**
+         * AuditEventsPage
+         * @description Newest first. `next_before` is set while older events may follow.
+         */
+        AuditEventsPage: {
+            /**
+             * Events
+             * @description The events of this page, newest first
+             */
+            events: components["schemas"]["AuditEvent"][];
+            /**
+             * Next Before
+             * @description Pass as `before` for the next, older page; null on the last page
+             */
+            next_before: number | null;
         };
         /**
          * BarGaugePanel
@@ -3432,6 +3556,16 @@ export interface components {
              * @description When the box last called the cloud
              */
             last_seen_at?: string | null;
+            /**
+             * Last Used At
+             * @description When the box's token was last accepted (updated at most once a minute)
+             */
+            last_used_at?: string | null;
+            /**
+             * Last Used Ip
+             * @description The address the box last called from
+             */
+            last_used_ip?: string | null;
             /** Name */
             name: string;
             /**
@@ -4275,7 +4409,7 @@ export interface components {
             end_address: number;
             /**
              * Host
-             * @description Modbus device IP/hostname
+             * @description Modbus device IP/hostname: a device registered on the site, or its aggregator
              */
             host: string;
             /**
@@ -4315,6 +4449,11 @@ export interface components {
              * @default 1
              */
             server_address: number;
+            /**
+             * Site Id
+             * @description The site whose device is read; host:port must be one of its registered devices
+             */
+            site_id: number;
             /** Start Address */
             start_address: number;
             /**
@@ -4386,6 +4525,8 @@ export interface components {
             server_address: number;
             /** Session Id */
             session_id: string;
+            /** Site Id */
+            site_id: number;
             /** Start Address */
             start_address: number;
             /**
@@ -7247,6 +7388,41 @@ export interface operations {
             };
         };
     };
+    list_audit_events_endpoint_api_audit_events_get: {
+        parameters: {
+            query?: {
+                /** @description Only this site's events */
+                site_id?: number | null;
+                /** @description Only events older than this id (paging) */
+                before?: number | null;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuditEventsPage"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     get_cloud_link_endpoint_api_cloud_links_site__site_id__get: {
         parameters: {
             query?: never;
@@ -9179,7 +9355,7 @@ export interface operations {
             };
         };
     };
-    resume_live_stream_raw_registers_api_modbus_live_stream_raw_registers_stream__session_id__resume_get: {
+    resume_live_stream_raw_registers_api_modbus_live_stream_raw_registers_stream__session_id__resume_post: {
         parameters: {
             query?: never;
             header?: never;
@@ -9208,7 +9384,7 @@ export interface operations {
             };
         };
     };
-    stop_live_stream_raw_registers_api_modbus_live_stream_raw_registers_stream__session_id__stop_get: {
+    stop_live_stream_raw_registers_api_modbus_live_stream_raw_registers_stream__session_id__stop_post: {
         parameters: {
             query?: never;
             header?: never;

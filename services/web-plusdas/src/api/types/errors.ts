@@ -16,4 +16,8 @@ export interface StructuredErrorDetail {
 export interface ApiErrorBody {
   detail?: string | StructuredErrorDetail | ValidationIssue[];
   request_id?: string;
+  /** A machine-readable reason, when the client must react to it: intelli-gateway's
+   * `mfa_required` (401: send the login again with a code) and `mfa_setup_required` (403: set up
+   * two-factor sign-in first); `cross_site` (403) from the cross-site request check. */
+  code?: string;
 }

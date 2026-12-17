@@ -10,10 +10,11 @@ admin is created only while there are no users; the demo account follows its sec
 
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 import httpx
 import pytest
+from doubles.accounts import Authenticator, create_admin
 from doubles.fakes import ScriptedLLMClient, fixed_clock, make_settings
 from doubles.services import build_test_services
 from pydantic import TypeAdapter
@@ -33,6 +34,13 @@ USERS = TypeAdapter(list[UserResponse])
 class Setup:
     services: Services
     transport: httpx.ASGITransport
+    authenticators: dict[str, Authenticator] = field(default_factory=dict[str, Authenticator])
+
+    def login_body(self, email: str, password: str) -> dict[str, str]:
+        body = {"email": email, "password": password}
+        if email in self.authenticators:
+            body["code"] = self.authenticators[email].code()
+        return body
 
     @asynccontextmanager
     async def client(
@@ -42,7 +50,7 @@ class Setup:
         async with httpx.AsyncClient(transport=self.transport, base_url="http://test") as client:
             if email:
                 response = await client.post(
-                    "/api/v1/auth/login", json={"email": email, "password": password}
+                    "/api/v1/auth/login", json=self.login_body(email, password)
                 )
                 assert response.status_code == 200, response.text
             yield client
@@ -52,9 +60,13 @@ class Setup:
 async def setup() -> AsyncIterator[Setup]:
     settings = make_settings(ANTHROPIC_API_KEY="test-key")
     services = build_test_services(settings, llm=ScriptedLLMClient(), clock=fixed_clock)
-    await services.auth.create_user("root@example.com", "Root", "admin", PASSWORD)
-    await services.auth.create_user("ana@example.com", "Ana", "engineer", PASSWORD)
-    yield Setup(services, httpx.ASGITransport(app=create_app(settings, services)))
+    _, authenticator = await create_admin(services.auth, "root@example.com", "Root", PASSWORD)
+    await services.auth.create_user("ana@example.com", "Ana", "engineer", PASSWORD, all_sites=True)
+    yield Setup(
+        services,
+        httpx.ASGITransport(app=create_app(settings, services)),
+        {"root@example.com": authenticator},
+    )
 
 
 async def user_id(setup: Setup, email: str) -> int:
@@ -62,7 +74,7 @@ async def user_id(setup: Setup, email: str) -> int:
     return next(user.id for user in users if user.email == email)
 
 
-def account(email: str, role: str = "monitor") -> dict[str, str]:
+def account(email: str, role: str = "engineer") -> dict[str, str]:
     return {"email": email, "display_name": "Bob S", "role": role, "password": "bob password"}
 
 
@@ -89,7 +101,8 @@ class TestManaging:
                 await admin.post("/api/v1/users", json=account("bob@example.com"))
             ).status_code == 409
         async with setup.client("bob@example.com", "bob password") as bob:
-            assert (await bob.get("/api/v1/me")).json()["role"] == "monitor"
+            me = (await bob.get("/api/v1/me")).json()
+            assert (me["role"], me["all_sites"], me["site_ids"]) == ("engineer", False, [])
 
     async def test_rename_change_role_and_disable_ends_the_session(self, setup: Setup) -> None:
         ana_id = await user_id(setup, "ana@example.com")
@@ -99,14 +112,23 @@ class TestManaging:
         ):
             renamed = UserResponse.model_validate(
                 (
-                    await admin.patch(
-                        f"/api/v1/users/{ana_id}", json={"display_name": "Ana R", "role": "admin"}
-                    )
+                    await admin.patch(f"/api/v1/users/{ana_id}", json={"display_name": "Ana R"})
                 ).json()
             )
-            assert (renamed.display_name, renamed.role) == ("Ana R", "admin")
+            assert renamed.display_name == "Ana R"
             assert (await ana.get("/api/v1/me")).status_code == 200
-
+            # A new role takes effect at a new login: the old sessions end.
+            promoted = await admin.patch(f"/api/v1/users/{ana_id}", json={"role": "site_admin"})
+            assert UserResponse.model_validate(promoted.json()).role == "site_admin"
+            assert (await ana.get("/api/v1/me")).status_code == 401
+        async with (
+            setup.client("root@example.com") as admin,
+            setup.client("ana@example.com") as ana,
+        ):
+            # An admin without a second factor yet may log in only to set one up.
+            me = (await ana.get("/api/v1/me")).json()
+            assert me["mfa_setup_required"] is True
+            assert (await ana.get("/api/v1/sites")).status_code == 403
             disabled = await admin.patch(f"/api/v1/users/{ana_id}", json={"disabled": True})
             assert UserResponse.model_validate(disabled.json()).disabled
             assert (await ana.get("/api/v1/me")).status_code == 401
@@ -179,7 +201,9 @@ class TestConfiguredAccounts:
         services = build_test_services(settings, llm=ScriptedLLMClient(), clock=fixed_clock)
         await ensure_configured_accounts(services.auth, settings)
         users = await services.auth.list_users()
-        assert [(user.email, user.role) for user in users] == [("admin@plusdas.local", "admin")]
+        assert [(user.email, user.role) for user in users] == [
+            ("admin@plusdas.local", "super_admin")
+        ]
 
         await services.auth.reset_password(users[0].id, "changed in the UI")
         await ensure_configured_accounts(services.auth, settings)  # every restart

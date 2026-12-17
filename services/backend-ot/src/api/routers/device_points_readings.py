@@ -4,8 +4,9 @@ from datetime import datetime
 from typing import cast
 from zoneinfo import ZoneInfo
 
-from fastapi import APIRouter, HTTPException, Query, Response, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 
+from api.auth import authorize
 from api.controllers.reading_aggregates import get_heatmap, get_histogram
 from constants.dashboards import (
     DASHBOARD_MAX_HISTOGRAM_BINS,
@@ -45,7 +46,10 @@ from schemas.api_models import (
 )
 from utils.exceptions import AppError
 
-router = APIRouter(prefix="/device-point-readings", tags=["device-point-readings"])
+router = APIRouter(
+    prefix="/device-point-readings", tags=["device-point-readings"],
+    dependencies=[Depends(authorize())],
+)
 logger = get_logger(__name__)
 
 _START_DESCRIPTION = (

@@ -36,17 +36,39 @@ Assistant tabs say "coming soon". The backend work comes first, then the app:
   has `notify_mobile` on alarm rules but sends nothing; a push channel (e.g. Expo Push) and
   device registration are backend-ot work. A first version was built and removed on 2026-10-06.
 - **Reports** (needs a backend-ot report API) and **Assistant** (the AI agent).
-- **Login in the app.** Pointed at the cloud (the web origin, port 80), the app now gets 401 on
-  `/api`: nginx there needs a PlusDAS session (intelli-gateway, web-plusdas step 3, 2026-11-02).
-  Locally it reads backend-ot on :8000 directly and is unaffected. The app needs the same login
-  (`/intelli-gateway-api/v1/auth/login` sets an HttpOnly cookie; React Native keeps cookies per
-  host) before it can use the cloud again.
-- **Auth and a public gateway before real operators use the app.** backend-ot has no auth and
-  is cluster-internal. The app must not point at an internet-reachable server until both exist.
+- **Login in the app (the app is broken until then, 2026-12-14).** backend-ot now refuses every
+  request without an access token, so the app's direct calls to :8000 get 401 locally too
+  (`make mobile-dev`'s own checks pass a dev token; the app doesn't). The app must go through the
+  web origin like a browser: log in at `/intelli-gateway-api/v1/auth/login` (HttpOnly cookie, which
+  React Native keeps per host; admins also need the TOTP code) and call `/api` there, where nginx
+  adds the token. A proper phone login (OAuth Authorization Code + PKCE, refresh tokens) is a
+  reason to switch to Keycloak (`services/intelli-gateway/docs/IDENTITY.md`).
 - **Release builds over HTTP.** `preview`/production builds block cleartext. Serve backend-ot over
   HTTPS (comes with the gateway), or add a scoped cleartext exception for internal testing.
 
 ## Hardening
+
+- **Auth hardening follow-ups (2026-12-14):**
+  - web-plusdas still shows some configuration controls (devices, points, cloud links, sites) to
+    engineers; backend-ot refuses them (403). Hide them by role as `PointsCsvActions` does.
+  - `make test-layout` logs in as the dev admin, who now must set up two-factor sign-in first:
+    give it a TOTP secret (or a dedicated layout account) before running it.
+  - The AI's tools call backend-ot with the gateway's service token; the gateway limits them to
+    the asking user's sites. Passing the user's own token through is the stricter option.
+  - TOTP secrets are stored unencrypted in intelli-gateway's Postgres.
+  - powerflow's API checks no token: only nginx (and backend-ot's Modbus poller) can reach it in
+    the cloud (Docker networks). Verify tokens there once it feeds anything real.
+  - The shared demo login on public dev can be locked for 15 minutes by anyone (5 wrong passwords).
+- **Before any device writes (Phase 8 of the auth plan, nothing built yet).** Before an edge box
+  or backend-ot ever writes setpoints to real equipment:
+  - a separate `operate` permission (not part of `configure_site`), granted per site;
+  - a fresh second factor for each control command (re-authentication within minutes), not just a
+    valid session;
+  - optional two-person approval for commands above a threshold;
+  - every command recorded in the audit log with the value sent and the device's answer, and
+    rate-limited per user and per device;
+  - the edge box accepts commands only for its own site, signed or bound to its token, and never
+    from the site network.
 
 - **backend-ot:** move to a `src/pae_backend_ot/` package (removing the flat top-level module
   names), and move black → `ruff format`.

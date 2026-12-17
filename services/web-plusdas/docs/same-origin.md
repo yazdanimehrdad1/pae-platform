@@ -11,11 +11,15 @@ session is a cookie the browser sends to all three by itself.
 ## The login check (container only)
 PlusDAS users live in intelli-gateway. Its login sets an HttpOnly, SameSite=Lax cookie (path `/`).
 nginx checks it before forwarding `/api` and `/powerflow-api` (`auth_request` to the gateway's
-`/api/v1/me`): no valid session, 401. A valid answer is cached per session for 60 s (a revoked
-session can reach those APIs for up to a minute), never a 401; while the gateway is down, sessions
-it confirmed in the last hour still pass (stale cache), but nobody can log in. `/api/healthz` and
-`/powerflow-api/health` stay open. `/intelli-gateway-api` is checked by the gateway itself. The Vite
-dev server (`make run`) has no login check on `/api`.
+`/api/v1/auth/introspect`): no valid session, 401; an admin without two-factor sign-in, 403. A valid
+answer carries a 5-minute access token (`X-Auth-Token`, a JWT the gateway signs), which nginx sends
+to backend-ot as `Authorization: Bearer` (replacing any the client sent; the browser never sees it;
+backend-ot refuses every request without one). It is cached per session for 10 s, never a 401, and
+nothing gets through while the gateway is down. `/api/healthz` and `/powerflow-api/health` stay
+open, and `/api/edge/` carries the edge boxes' own tokens. `/intelli-gateway-api` is checked by the
+gateway itself; the token exchange is 404 from outside. A POST/PUT/PATCH/DELETE from another site
+(Sec-Fetch-Site, else Origin) is refused (403). The Vite dev server (`make run`) forwards `/api` to
+the dev stack's nginx (5173), so the same check applies.
 
 | Where | Serves the SPA | Forwards `/api/*` to backend-ot |
 |---|---|---|

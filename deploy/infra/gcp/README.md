@@ -37,6 +37,46 @@ make ssh env=prod                 # shell on the VM through IAP (no external IP,
 (tcp 80 from anywhere, that VM only). SSH stays IAP-only. `PUBLIC_HTTP=false` (prod's default)
 removes all three. There is no login in the app yet, so a public environment is usable by anyone.
 
+## HTTPS load balancer (`PUBLIC_DOMAIN`, prod for real clients)
+
+An environment whose `deploy/cloud/config/<env>.env` has `PUBLIC_DOMAIN=<host name>` gets a global
+external Application Load Balancer in front of the VM. dev has none.
+
+- **The VM stays private.** It has no external IP: `PUBLIC_HTTP=false`, and the script refuses both
+  settings together.
+- **One public address:** static IP `pae-web-ip`.
+  - Port 443 is HTTPS with a Google-managed certificate (`pae-web-cert-<domain>`) and TLS 1.2+
+    (`pae-web-tls`).
+  - Port 80 only redirects to HTTPS.
+- **Cloud Armor** (`pae-web-armor`):
+  - login is limited to 10 attempts per minute per IP;
+  - all traffic to 3000 requests per minute per IP;
+  - SQL-injection and XSS signatures are on in preview, meaning logged but not yet blocked. They
+    are checked first, priorities 500 and 501.
+- **Changing the domain** adds the new certificate next to the old one, so HTTPS stays up while
+  Google issues the new one. Remove the old one by hand once the new one is ACTIVE.
+- **Routing:** the backend service `pae-web-backend` (health check `pae-web-hc`, instance group
+  `pae-web-ig`) forwards plain HTTP to nginx on port 80 over Google's network. Firewall rule
+  `pae-allow-lb` admits Google's load-balancer ranges. It also adds an HSTS header, starting at
+  5 minutes.
+- **Cost:** about $18/month for the load balancer, plus about $9/month for Cloud Armor.
+
+**Going live:**
+1. Add `PUBLIC_DOMAIN=<host>` to the config file.
+2. Run `PUBLIC_HTTP=false make infra-up env=<env>`. It prints the IP.
+3. Point the domain's DNS A record at that IP.
+4. Deploy, which marks the login cookie `Secure`.
+
+The certificate becomes ACTIVE within about an hour of the DNS change.
+
+**Removing it** is never automatic, so an emptied config can't take the front door down. Delete by
+hand, in this order:
+1. the forwarding rules `pae-web-https-rule` and `pae-web-http-rule`;
+2. the proxies;
+3. the URL maps;
+4. `pae-web-backend`;
+5. `pae-web-armor`, `pae-web-hc`, `pae-web-ig`, the certificate, `pae-web-tls`, `pae-web-ip` and `pae-allow-lb`.
+
 ## dev (`env=dev`)
 
 The same script with `env=dev` builds the same setup in `pae-development`: VM `pae-dev` (e2-medium),

@@ -6,7 +6,7 @@ import { getErrorMessage } from "@/api/client";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { TimeZoneToggle } from "@/shared/components/TimeZoneToggle";
-import { useAuth } from "@/shared/hooks/useAuth";
+import { isAdminRole, useAuth } from "@/shared/hooks/useAuth";
 import { useDisplayTimeZone } from "@/shared/hooks/useDisplayTimeZone";
 import { ApprovedProfilePanel } from "./components/ApprovedProfilePanel";
 import { PendingChangesPanel } from "./components/PendingChangesPanel";
@@ -25,7 +25,7 @@ export default function SiteProfileDetailPage() {
   const requestedTab = searchParams.get("tab") ?? "";
   // `?tab=knowledge` (the list's site button) opens that tab; anything else opens Pending changes.
   const initialTab = (TABS as readonly string[]).includes(requestedTab) ? requestedTab : "changes";
-  const isAdmin = user?.role === "admin";
+  const isAdmin = isAdminRole(user?.role);
   const profile = useQuery({
     queryKey: ["site-profiles", siteId, "profile"],
     queryFn: () => siteProfilesApi.get(siteId),

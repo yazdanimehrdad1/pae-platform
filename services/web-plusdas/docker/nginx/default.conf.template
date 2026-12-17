@@ -10,16 +10,62 @@
 # and that route answers 502 until it is back.
 
 # Login check for backend-ot and powerflow (/api, /powerflow-api): nginx asks intelli-gateway, which
-# owns PlusDAS users, whether the session cookie is valid (GET /api/v1/me), and answers 401 if not.
-# A valid answer is cached per session for 60 s (so a revoked session can reach these APIs for up to
-# a minute), never a 401. While intelli-gateway is down, sessions it confirmed in the last hour are
-# still let through (stale cache); new logins wait for it. The cookie is intelli-gateway's
-# `plusdas_session`. The cache lives in /var/cache/nginx (writable in the nginx image; a read-only
-# or unprivileged container needs a tmpfs there).
-proxy_cache_path /var/cache/nginx/auth levels=1 keys_zone=auth_sessions:1m max_size=10m inactive=1h use_temp_path=off;
+# owns PlusDAS users, to turn the session cookie into an access token (GET /api/v1/auth/introspect):
+# 200 with the token in X-Auth-Token (a 5-minute JWT signed by the gateway, which backend-ot
+# verifies), 401 without a valid session, 403 for an admin who still has to set up two-factor
+# sign-in. nginx forwards the token to backend-ot as `Authorization: Bearer`; the browser never
+# sees it. A valid answer is cached per session for 10 s (so a revoked session can reach these APIs
+# for up to 10 s, and the forwarded token has nearly all of its 5 minutes left), never a 401. While intelli-gateway is down nothing gets through (no stale answers): these
+# APIs answer an error until it is back. The cookie is intelli-gateway's `plusdas_session`. The
+# cache lives in /var/cache/nginx (writable in the nginx image; a read-only or unprivileged
+# container needs a tmpfs there).
+proxy_cache_path /var/cache/nginx/auth levels=1 keys_zone=auth_sessions:1m max_size=10m inactive=10m use_temp_path=off;
 map $cookie_plusdas_session $no_session {
     ""      1;
     default 0;
+}
+
+# The client's address. Behind prod's Google HTTPS load balancer (deploy/infra/gcp/bootstrap.sh)
+# every connection comes from Google's front ends (35.191.0.0/16, 130.211.0.0/22), which append
+# "<client IP>, <load balancer IP>" to X-Forwarded-For: the client is then the second-last entry
+# (the earlier ones are whatever the client sent, never trusted). Any other connection (dev, the
+# local dev stack) is the client itself. Sent to the services as X-Real-IP (intelli-gateway's
+# per-address login limit) and used for the login rate limit below.
+geo $from_google_lb {
+    default         0;
+    35.191.0.0/16   1;
+    130.211.0.0/22  1;
+}
+map $http_x_forwarded_for $lb_client_ip {
+    "~(?<lb_client>[0-9A-Fa-f.:]+)\s*,\s*[0-9A-Fa-f.:]+\s*$" $lb_client;
+    default "";
+}
+map "$from_google_lb:$lb_client_ip" $client_ip {
+    "~^1:(?<lb_peer>.+)$" $lb_peer;
+    default $remote_addr;
+}
+
+# Login, logout and password change (intelli-gateway /v1/auth/, /v1/me/password): at most 10 a
+# minute per client address (bursts of 10), then 429. A coarse flood guard in front of the
+# gateway's own limits (5 attempts per account, 30 per address, in 15 minutes).
+limit_req_zone $client_ip zone=auth_requests:1m rate=10r/m;
+# Edge muxes (/api/edge/): a coarse flood guard per address (several boxes can share one site's
+# address); backend-ot checks each box's token.
+limit_req_zone $client_ip zone=edge_requests:1m rate=10r/s;
+
+# Cross-site requests (CSRF): a browser request that changes something (POST/PUT/PATCH/DELETE) must
+# come from these pages. Browsers say where a request came from in Sec-Fetch-Site ("same-origin":
+# our pages, "none": the user typed it) and, on those methods, Origin. Refused (1): any other
+# Sec-Fetch-Site, or, without it, an Origin whose host isn't the one requested. A request with
+# neither header isn't from a browser page (an edge mux, curl) and carries no browser cookie to
+# borrow. The first matching line wins. intelli-gateway applies the same rule itself.
+map "$request_method|$http_sec_fetch_site|$http_origin|$host" $cross_site {
+    "~^(GET|HEAD|OPTIONS)\|"                              0;
+    "~*^[A-Z]+\|(same-origin|none)\|"                     0;
+    "~^[A-Z]+\|[^|]+\|"                                   1;
+    "~^[A-Z]+\|\|\|"                                       0;
+    "~*^[A-Z]+\|\|https?://([^/:|]+)(:[0-9]+)?\|\1$"       0;
+    default                                               1;
 }
 
 server {
@@ -36,6 +82,10 @@ server {
     include /etc/nginx/snippets/security-headers.conf;
     resolver ${NGINX_RESOLVER} valid=10s ipv6=off;
     resolver_timeout 5s;
+    # Longer than the Google load balancer's 600 s idle keepalive (prod), so nginx never closes a
+    # connection the load balancer is about to reuse (an occasional 502).
+    keepalive_timeout 620s;
+    limit_req_status 429;
 
     # Compress JSON (readings are 1+ MB for a day's window) and the app's text assets. Not
     # text/event-stream: gzip would buffer the live stream's events.
@@ -50,26 +100,39 @@ server {
     set $powerflow_upstream ${POWERFLOW_UPSTREAM};
     set $intelli_gateway_upstream ${INTELLI_GATEWAY_UPSTREAM};
 
+    # Cross-site requests (see the top of this file): refused before any location runs.
+    if ($cross_site) {
+        rewrite ^ /_cross_site last;
+    }
+
+    location = /_cross_site {
+        internal;
+        default_type application/json;
+        include /etc/nginx/snippets/security-headers.conf;
+        return 403 '{"detail":"cross-site requests are not allowed","code":"cross_site"}';
+    }
+
     # The login check (see the top of this file). Internal: only auth_request reaches it.
     location = /_auth {
         internal;
-        proxy_pass $intelli_gateway_upstream/api/v1/me;
+        proxy_pass $intelli_gateway_upstream/api/v1/auth/introspect;
         proxy_http_version 1.1;
         proxy_pass_request_body off;
         proxy_set_header Content-Length "";
         proxy_set_header Host $host;
         proxy_cache auth_sessions;
         proxy_cache_key $cookie_plusdas_session;
-        proxy_cache_valid 200 60s;
+        proxy_cache_valid 200 10s;
         proxy_cache_bypass $no_session;
         proxy_no_cache $no_session;
-        proxy_cache_use_stale error timeout http_500 http_502 http_503 http_504;
-        # /me re-issues the cookie when it slides the session; that answer is still cacheable.
+        # introspect re-issues the cookie when it slides the session, and says no-store (the
+        # token is per session); cached here anyway, keyed by that session, for 10 s.
         proxy_ignore_headers Set-Cookie Cache-Control Expires;
     }
 
-    # Health and readiness checks stay open (no session needed): the deploy checks /api/readyz
-    # through this origin.
+    # Liveness checks stay open (no session needed; they answer only {"status": "ok"}). The
+    # readiness checks report the databases' state, so they stay inside the Docker network (the
+    # containers' healthchecks call them directly).
     location = /api/healthz {
         proxy_pass $api_upstream;
         proxy_http_version 1.1;
@@ -77,9 +140,11 @@ server {
     }
 
     location = /api/readyz {
-        proxy_pass $api_upstream;
-        proxy_http_version 1.1;
-        proxy_set_header Host $host;
+        return 404;
+    }
+
+    location = /intelli-gateway-api/readyz {
+        return 404;
     }
 
     location = /powerflow-api/health {
@@ -92,24 +157,28 @@ server {
     # Edge muxes (boxes on site) call backend-ot's /api/edge/* with their own token, which
     # backend-ot checks: no user login here. Uploads carry a backlog of readings, hence the larger body.
     location /api/edge/ {
+        limit_req zone=edge_requests burst=100 nodelay;
         client_max_body_size 8m;
         proxy_pass $api_upstream;
         proxy_http_version 1.1;
         proxy_set_header Host $host;
-        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Real-IP $client_ip;
         proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
         proxy_set_header X-Forwarded-Proto $scheme;
     }
 
     # Same-origin API, logged-in users only: the browser calls /api/* here and nginx forwards it
-    # unchanged (with a
-    # variable and no URI part, proxy_pass sends the request URI as is). No CORS needed.
+    # unchanged (with a variable and no URI part, proxy_pass sends the request URI as is), with the
+    # user's access token from the login check in place of any Authorization header the client
+    # sent. No CORS needed.
     location /api/ {
         auth_request /_auth;
+        auth_request_set $auth_token $upstream_http_x_auth_token;
+        proxy_set_header Authorization "Bearer $auth_token";
         proxy_pass $api_upstream;
         proxy_http_version 1.1;
         proxy_set_header Host $host;
-        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Real-IP $client_ip;
         proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
         proxy_set_header X-Forwarded-Proto $scheme;
     }
@@ -118,11 +187,13 @@ server {
     # (the rewrite does the prefix swap; query strings are kept). Used by the Simulation page.
     location /powerflow-api/ {
         auth_request /_auth;
+        # powerflow doesn't read tokens yet (it is reachable only from here): none is passed on.
+        proxy_set_header Authorization "";
         rewrite ^/powerflow-api/(.*)$ /api/$1 break;
         proxy_pass $powerflow_upstream;
         proxy_http_version 1.1;
         proxy_set_header Host $host;
-        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Real-IP $client_ip;
         proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
         proxy_set_header X-Forwarded-Proto $scheme;
     }
@@ -139,19 +210,47 @@ server {
         # gateway's ask lease (AGENT_TIMEOUT_S + 60 s).
         proxy_read_timeout 240s;
         proxy_set_header Host $host;
-        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Real-IP $client_ip;
         proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
         proxy_set_header X-Forwarded-Proto $scheme;
+    }
+
+    # Login, logout, password change: the same forwarding, rate-limited per client address (see the
+    # top of this file). Over the limit: 429 as JSON, so the login page shows its message.
+    location ~ ^/intelli-gateway-api/v1/(auth/|me/password$) {
+        limit_req zone=auth_requests burst=10 nodelay;
+        error_page 429 = @too_many_requests;
+        rewrite ^/intelli-gateway-api/(.*)$ /api/$1 break;
+        proxy_pass $intelli_gateway_upstream;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $client_ip;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+    }
+
+    # The token exchange is for nginx's login check only (/_auth): a page script never gets a token.
+    location = /intelli-gateway-api/v1/auth/introspect {
+        return 404;
+    }
+
+    location @too_many_requests {
+        default_type application/json;
+        add_header Retry-After 60 always;
+        include /etc/nginx/snippets/security-headers.conf;
+        return 429 '{"detail":"too many requests; try again in a minute"}';
     }
 
     # Live register stream: server-sent events read with fetch (src/api/sse.ts). Buffering
     # would hold events back until the buffer fills, so pass them straight through.
     location /api/modbus-live-stream-raw-registers/ {
         auth_request /_auth;
+        auth_request_set $auth_token $upstream_http_x_auth_token;
+        proxy_set_header Authorization "Bearer $auth_token";
         proxy_pass $api_upstream;
         proxy_http_version 1.1;
         proxy_set_header Host $host;
-        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Real-IP $client_ip;
         proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
         proxy_set_header X-Forwarded-Proto $scheme;
         proxy_set_header Connection "";

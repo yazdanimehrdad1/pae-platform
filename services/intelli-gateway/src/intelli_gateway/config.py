@@ -3,10 +3,11 @@
 This is the only place configuration is read. The Claude model name lives here and nowhere else.
 """
 
+import tempfile
 from pathlib import Path
 from typing import Annotated, Literal
 
-from pydantic import Field, SecretStr, ValidationInfo, field_validator
+from pydantic import Field, SecretStr, ValidationInfo, field_validator, model_validator
 from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 
 from intelli_gateway.schemas.users import BOOTSTRAP_ADMIN_EMAIL, DEMO_EMAIL
@@ -22,6 +23,10 @@ class Settings(BaseSettings):
     model_config = SettingsConfigDict(
         env_file=SERVICE_ENV_FILE, env_file_encoding="utf-8", extra="ignore", populate_by_name=True
     )
+
+    # Where the service runs: local (laptop, tests), dev or prod (the clouds; deploy.sh sets it).
+    # Outside local: no /docs, /redoc or /openapi.json, and AUTH_DEV_HEADERS refuses to start.
+    deploy_env: Literal["local", "dev", "prod"] = Field(default="local", alias="DEPLOY_ENV")
 
     api_host: str = Field(default="127.0.0.1", alias="API_HOST")
     api_port: int = Field(default=8000, alias="API_PORT")
@@ -96,8 +101,7 @@ class Settings(BaseSettings):
     # X-Site-Ids headers (or the dev user). Off = every /api/v1 route except login needs a session.
     # Off by default (and in the cloud): web-plusdas logs in. Tests and host experiments turn it on.
     auth_dev_headers: bool = Field(default=False, alias="AUTH_DEV_HEADERS")
-    # Sliding: each use (written at most once a minute) pushes the expiry this far ahead.
-    session_ttl_days: float = Field(default=30, gt=0, alias="SESSION_TTL_DAYS")
+    # Sessions end after 8 hours without use and 7 days after login (constants/auth.py).
     # true once the site is served over HTTPS: the browser then sends the cookie only over HTTPS.
     session_cookie_secure: bool = Field(default=False, alias="SESSION_COOKIE_SECURE")
     # A fresh environment's first admin: created at startup while there are no users at all (the
@@ -111,6 +115,26 @@ class Settings(BaseSettings):
     # inside it (many people share it).
     demo_user_password: SecretStr | None = Field(default=None, alias="DEMO_USER_PASSWORD")
     demo_user_email: str = Field(default=DEMO_EMAIL, alias="DEMO_USER_EMAIL")
+
+    # --- Access tokens (services/identity/): the JWT nginx forwards to backend-ot ---
+    # The `iss` claim and the base of the discovery and JWKS URLs: this service's API as the
+    # verifiers reach it (backend-ot's AUTH_ISSUER must be the same string).
+    auth_token_issuer: str = Field(
+        default="http://intelli-gateway:8000/api", alias="AUTH_TOKEN_ISSUER"
+    )
+    # The RSA private key tokens are signed with: a base64-encoded PEM (one line). Required
+    # outside local (the cloud deploy writes it from Secret Manager); locally, a key is generated
+    # at startup when unset (tokens then stop verifying after a restart until verifiers refetch).
+    jwt_signing_key: SecretStr | None = Field(default=None, alias="JWT_SIGNING_KEY")
+    # Local only, without JWT_SIGNING_KEY: where the generated key is kept (created mode 600).
+    local_jwt_key_file: Path = Field(
+        default=Path(tempfile.gettempdir()) / "intelli-gateway-jwt-signing-key.pem",
+        alias="LOCAL_JWT_KEY_FILE",
+    )
+    # The key before the last rotation: still published, so its tokens verify until they expire.
+    jwt_previous_signing_key: SecretStr | None = Field(
+        default=None, alias="JWT_PREVIOUS_SIGNING_KEY"
+    )
 
     # --- PV forecast (solar_forecast/; sources in services/<name>/) ---
     forecast_enabled: bool = Field(default=True, alias="FORECAST_ENABLED")
@@ -168,6 +192,15 @@ class Settings(BaseSettings):
         if isinstance(value, str) and not value.strip():
             return cls.model_fields[info.field_name or ""].default
         return value
+
+    @model_validator(mode="after")
+    def _dev_headers_only_locally(self) -> "Settings":
+        # The X-User-Id / X-Roles headers let any caller claim any user and role.
+        if self.auth_dev_headers and self.deploy_env != "local":
+            raise ValueError(
+                f"AUTH_DEV_HEADERS must be off outside local (DEPLOY_ENV={self.deploy_env})"
+            )
+        return self
 
     @field_validator("forecast_fallback_sources", mode="before")
     @classmethod

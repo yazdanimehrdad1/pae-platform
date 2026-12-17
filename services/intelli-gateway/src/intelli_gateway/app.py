@@ -7,6 +7,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 
+from intelli_gateway.api.middleware.cross_site import cross_site_middleware
 from intelli_gateway.api.middleware.request_id import request_id_middleware
 from intelli_gateway.api.routers import (
     auth,
@@ -16,6 +17,8 @@ from intelli_gateway.api.routers import (
     knowledge,
     load_forecast,
     me,
+    oidc,
+    security,
     site_profiles,
     sites,
     tools,
@@ -41,7 +44,7 @@ from intelli_gateway.wiring import Services, build_services
 
 # The OpenAPI `info.version` is this service's contract version: bump it for a breaking change
 # (see contracts/README.md).
-API_VERSION = "0.7.0"
+API_VERSION = "0.8.0"
 DESCRIPTION = (
     "AI helper for site engineers: Claude answers questions about a generation site using "
     "read-only tools"
@@ -66,10 +69,13 @@ def error_body(error: Exception, status_code: int) -> dict[str, str | None]:
                 }
             },
         )
-    return {
+    body: dict[str, str | None] = {
         "detail": public if public is not None else str(error),
         "request_id": request_id_var.get(),
     }
+    if isinstance(error, GatewayError) and error.code is not None:
+        body["code"] = error.code
+    return body
 
 
 def _error(status_code: int) -> Callable[[Request, Exception], Awaitable[JSONResponse]]:
@@ -107,16 +113,28 @@ def create_app(settings: Settings | None = None, services: Services | None = Non
         services.forecast_job.start()
         services.load_forecast_job.start()
         services.site_profile_job.start()
+        services.audit_events_job.start()
         try:
             yield
         finally:
             await services.aclose()
 
+    # The interactive docs and the live schema only locally; the published contract comes from
+    # app.openapi() (make contract), which works either way.
+    local = settings.deploy_env == "local"
     app = FastAPI(
-        title="intelli-gateway", description=DESCRIPTION, version=API_VERSION, lifespan=lifespan
+        title="intelli-gateway",
+        description=DESCRIPTION,
+        version=API_VERSION,
+        lifespan=lifespan,
+        docs_url="/docs" if local else None,
+        redoc_url="/redoc" if local else None,
+        openapi_url="/openapi.json" if local else None,
     )
     app.state.services = services
     app.state.settings = settings
+    # Added first, so it runs inside the request id middleware (its 403 carries the id).
+    app.middleware("http")(cross_site_middleware)
     app.middleware("http")(request_id_middleware)
     app.add_exception_handler(NotFoundError, _error(404))
     app.add_exception_handler(UnauthorizedError, _error(401))
@@ -128,8 +146,10 @@ def create_app(settings: Settings | None = None, services: Services | None = Non
     app.add_exception_handler(ConfigurationError, _error(503))
     app.add_exception_handler(RateLimitedError, _rate_limited)
     app.include_router(health.router, prefix="/api")
+    app.include_router(oidc.router, prefix="/api")
     app.include_router(auth.router, prefix="/api")
     app.include_router(me.router, prefix="/api")
+    app.include_router(security.router, prefix="/api")
     app.include_router(users.router, prefix="/api")
     app.include_router(sites.router, prefix="/api")
     app.include_router(conversations.router, prefix="/api")

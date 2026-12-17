@@ -27,7 +27,9 @@ from intelli_gateway.schemas.solar_forecast import INTERVAL_CONVENTION, UNITS
 from intelli_gateway.solar_forecast.pv_model import PvlibPvModel
 from intelli_gateway.solar_forecast.weather_model_source import WeatherModelSource
 
-ADMIN = {"X-Roles": "admin"}
+ADMIN = {"X-Roles": "site_admin"}
+# Refreshing every site at once is a super admin's job.
+SUPER_ADMIN = {"X-Roles": "super_admin"}
 BASE = f"/api/v1/sites/{SITE.site_id}/forecast"
 
 
@@ -46,7 +48,7 @@ def make_client(sources: list[PvForecastSource] | None = None) -> httpx.AsyncCli
 
 
 async def refreshed(client: httpx.AsyncClient) -> RefreshResponse:
-    response = await client.post("/api/v1/forecast/refresh", headers=ADMIN)
+    response = await client.post("/api/v1/forecast/refresh", headers=SUPER_ADMIN)
     assert response.status_code == 200, response.text
     return RefreshResponse.model_validate(response.json())
 
@@ -61,7 +63,13 @@ class TestRefreshEndpoint:
     async def test_needs_admin(self) -> None:
         async with make_client() as client:
             response = await client.post("/api/v1/forecast/refresh")
+            every_site_as_admin = await client.post("/api/v1/forecast/refresh", headers=ADMIN)
+            one_site_as_admin = await client.post(
+                "/api/v1/forecast/refresh", params={"site_id": SITE.site_id}, headers=ADMIN
+            )
         assert response.status_code == 403
+        assert every_site_as_admin.status_code == 403
+        assert one_site_as_admin.status_code == 200, one_site_as_admin.text
 
     async def test_one_site_needs_access_to_it(self) -> None:
         async with make_client() as client:

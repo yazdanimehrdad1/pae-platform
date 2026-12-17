@@ -7,8 +7,8 @@ from fastapi import APIRouter, Depends, Query, Response
 from intelli_gateway.api.dependencies import (
     get_load_forecast_service,
     get_request_context,
-    require_role,
     require_site_access,
+    require_site_admin,
 )
 from intelli_gateway.load_forecast.service import LoadForecastService
 from intelli_gateway.schemas.api_models.load_forecast import (
@@ -21,8 +21,6 @@ from intelli_gateway.schemas.api_models.responses import ErrorResponse
 from intelli_gateway.schemas.context import RequestContext
 
 router = APIRouter(prefix="/v1", tags=["load-forecast"])
-
-ADMIN_ROLE = "admin"
 
 
 @router.get(
@@ -59,8 +57,7 @@ async def put_load_source(
     ctx: RequestContext = Depends(get_request_context),
     service: LoadForecastService = Depends(get_load_forecast_service),
 ) -> LoadSourceResponse:
-    require_role(ctx, ADMIN_ROLE)
-    require_site_access(ctx, site_id)
+    require_site_admin(ctx, site_id)
     source = await service.set_source(site_id, body.device_id, body.point_id, ctx.user_id)
     return LoadSourceResponse.of(source)
 
@@ -77,8 +74,7 @@ async def delete_load_source(
     ctx: RequestContext = Depends(get_request_context),
     service: LoadForecastService = Depends(get_load_forecast_service),
 ) -> Response:
-    require_role(ctx, ADMIN_ROLE)
-    require_site_access(ctx, site_id)
+    require_site_admin(ctx, site_id)
     await service.delete_source(site_id)
     return Response(status_code=204)
 
@@ -98,9 +94,7 @@ async def refresh_load_forecast(
     ctx: RequestContext = Depends(get_request_context),
     service: LoadForecastService = Depends(get_load_forecast_service),
 ) -> LoadRefreshResponse:
-    require_role(ctx, ADMIN_ROLE)
-    if site_id is not None:
-        require_site_access(ctx, site_id)
+    require_site_admin(ctx, site_id)
     return LoadRefreshResponse.of(await service.refresh(site_id))
 
 

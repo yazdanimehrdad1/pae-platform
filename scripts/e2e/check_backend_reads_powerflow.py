@@ -22,6 +22,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import sys
 import time
 import urllib.error
@@ -46,9 +47,20 @@ NAME_BY_KIND = {"site": "plant_controller", "met_station": "met_station", "poi_m
 SI_PER_UNIT = {"kW": 1000.0, "kvar": 1000.0, "kVA": 1000.0, "kWh": 1000.0, "kvarh": 1000.0,
                "kVAh": 1000.0, "kV": 1000.0}
 
+# backend-ot needs an access token on every route but the health checks: `make e2e` puts a
+# 5-minute one for the dev stack's admin in BACKEND_OT_TOKEN (intelli-gateway's access-token).
+TOKEN_ENV = "BACKEND_OT_TOKEN"
+
+
+def _auth_headers() -> dict[str, str]:
+    token = os.environ.get(TOKEN_ENV, "").strip()
+    return {"Authorization": f"Bearer {token}"} if token else {}
+
 
 def _request(url: str, method: str = "GET") -> Any:
-    request = urllib.request.Request(url, method=method, data=b"" if method == "POST" else None)
+    request = urllib.request.Request(
+        url, method=method, data=b"" if method == "POST" else None, headers=_auth_headers()
+    )
     with urllib.request.urlopen(request, timeout=10) as response:
         body = response.read()
     return json.loads(body) if body else None

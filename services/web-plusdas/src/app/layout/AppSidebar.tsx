@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { NavLink, useLocation, useNavigate } from "react-router-dom";
 import {
+  ClipboardList,
   Building2,
   Bell,
   BellRing,
@@ -48,14 +49,14 @@ const navigationItems: NavigationItem[] = [
     title: 'Sites',
     icon: Building2,
     path: '/sites',
-    roles: ['engineer', 'admin', 'monitor']
+    roles: ['engineer', 'site_admin', 'super_admin']
   },
   {
     id: 'site-devices',
     title: 'Devices',
     icon: Server,
     path: '/site-devices',
-    roles: ['engineer', 'admin', 'monitor'],
+    roles: ['engineer', 'site_admin', 'super_admin'],
     activePrefixes: ['/site-devices', '/devices/'],
   },
   {
@@ -63,35 +64,35 @@ const navigationItems: NavigationItem[] = [
     title: 'System alarms',
     icon: Bell, // rings in the alarm color while any site has an active alarm (see AppSidebar)
     path: '/alarms',
-    roles: ['monitor', 'admin', 'engineer']
+    roles: ['engineer', 'site_admin', 'super_admin']
   },
   {
     id: 'historian',
     title: 'Historian',
     icon: BarChart3,
     path: '/historian',
-    roles: ['engineer', 'admin']
+    roles: ['engineer', 'site_admin', 'super_admin']
   },
   {
     id: 'live-data',
     title: 'Live Data',
     icon: Radio,
     path: '/live-data',
-    roles: ['engineer', 'admin', 'monitor']
+    roles: ['engineer', 'site_admin', 'super_admin']
   },
   {
     id: 'reports',
     title: 'Reports',
     icon: FileText,
     path: '/reports',
-    roles: ['engineer', 'admin', 'monitor']
+    roles: ['engineer', 'site_admin', 'super_admin']
   },
   {
     id: 'simulation',
     title: 'Simulation',
     icon: Cpu,
     path: '/simulation',
-    roles: ['engineer', 'admin'],
+    roles: ['engineer', 'site_admin', 'super_admin'],
     newTabOption: true,
   },
   {
@@ -99,7 +100,7 @@ const navigationItems: NavigationItem[] = [
     title: 'AI Assistant',
     icon: MessageSquare,
     path: '/assistant',
-    roles: ['engineer', 'admin', 'monitor']
+    roles: ['engineer', 'site_admin', 'super_admin']
   },
   {
     id: 'site-profiles',
@@ -107,28 +108,35 @@ const navigationItems: NavigationItem[] = [
     icon: ShieldCheck,
     path: '/site-profiles',
     activePrefixes: ['/site-profiles/'],
-    roles: ['admin']
+    roles: ['site_admin', 'super_admin']
   },
   {
     id: 'users',
     title: 'Users',
     icon: Users,
     path: '/users',
-    roles: ['admin']
+    roles: ['super_admin']
+  },
+  {
+    id: 'audit',
+    title: 'Audit log',
+    icon: ClipboardList,
+    path: '/audit',
+    roles: ['site_admin', 'super_admin']
   },
   {
     id: 'notes',
     title: 'Notes',
     icon: StickyNote,
     path: '/notes',
-    roles: ['engineer', 'admin', 'monitor']
+    roles: ['engineer', 'site_admin', 'super_admin']
   },
   {
     id: 'settings',
     title: 'Settings',
     icon: Settings,
     path: '/settings',
-    roles: ['engineer', 'admin', 'monitor']
+    roles: ['engineer', 'site_admin', 'super_admin']
   },
 ];
 

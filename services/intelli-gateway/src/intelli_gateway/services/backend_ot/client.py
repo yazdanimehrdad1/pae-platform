@@ -6,7 +6,7 @@ is not retried. Responses are validated against the strict models in schemas/bac
 """
 
 import re
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from datetime import datetime
 from typing import TypeVar
 
@@ -92,10 +92,14 @@ class BackendOtClient:
         attempts: int,
         transport: httpx.AsyncBaseTransport | None = None,
         max_wait_s: float = 4.0,
+        access_token: Callable[[], str] | None = None,
     ) -> None:
         self._client = httpx.AsyncClient(
             base_url=base_url.rstrip("/"), timeout=httpx.Timeout(timeout_s), transport=transport
         )
+        # This service's read-only token (IdentityProvider.service_token), sent on every call:
+        # backend-ot refuses requests without one.
+        self._access_token = access_token
         self._attempts = attempts
         self._max_wait_s = max_wait_s
 
@@ -212,7 +216,10 @@ class BackendOtClient:
         try:
             async for attempt in http_retrying(self._attempts, self._max_wait_s):
                 with attempt:
-                    response = await self._client.get(path, params=query)
+                    headers: dict[str, str] = {}
+                    if self._access_token is not None:
+                        headers["Authorization"] = f"Bearer {self._access_token()}"
+                    response = await self._client.get(path, params=query, headers=headers)
                     if allow_404 and response.status_code == 404:
                         return b""
                     response.raise_for_status()

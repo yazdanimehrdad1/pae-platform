@@ -40,6 +40,7 @@ from intelli_gateway.services.postgres.knowledge_authoring_store import (
 from intelli_gateway.services.postgres.site_profile_store import PostgresSiteProfileStore
 from intelli_gateway.site_profile.service import SiteProfileService
 from intelli_gateway.utils.exceptions import GatewayError
+from intelli_gateway.wiring import build_identity
 
 
 def _status_text(state: KnowledgeState) -> str:
@@ -100,7 +101,10 @@ async def _run(args: argparse.Namespace) -> str:
     clock = lambda: datetime.now(UTC)  # noqa: E731
     source = BackendOtSiteDataConnector(
         BackendOtClient(
-            settings.backend_ot_url, settings.backend_ot_timeout_s, settings.backend_ot_retries
+            settings.backend_ot_url,
+            settings.backend_ot_timeout_s,
+            settings.backend_ot_retries,
+            access_token=build_identity(settings, clock).service_token,
         ),
         stale_after_s=settings.data_stale_after_s,
         clock=clock,

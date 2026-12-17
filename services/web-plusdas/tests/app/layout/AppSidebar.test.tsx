@@ -49,14 +49,14 @@ function renderSidebar(showLocation = false) {
 const alarmsLink = () => screen.getByRole('link', { name: 'System alarms' });
 
 describe('AppSidebar', () => {
-  it.each(['engineer', 'admin', 'monitor'])('offers the AI Assistant to a %s', (current) => {
+  it.each(['engineer', 'site_admin', 'super_admin'])('offers the AI Assistant to a %s', (current) => {
     role.current = current;
     renderSidebar();
     expect(screen.getByRole('link', { name: 'AI Assistant' }).getAttribute('href')).toBe('/assistant');
   });
 
   it('asks the AI Assistant from the box: Enter opens its page with the question', () => {
-    role.current = 'monitor';
+    role.current = 'engineer';
     renderSidebar(true);
     const box = screen.getByRole('textbox', { name: 'Ask AI Assistant' });
     fireEvent.change(box, { target: { value: '  BESS 1 state?  ' } });
@@ -89,7 +89,7 @@ describe('AppSidebar', () => {
   });
 
   it('shows an admin AI Assistant and AI Site Profiles together, right after Simulation', () => {
-    role.current = 'admin';
+    role.current = 'site_admin';
     renderSidebar();
     const titles = navTitles();
     const simulation = titles.indexOf('Simulation');
@@ -100,20 +100,25 @@ describe('AppSidebar', () => {
     ]);
   });
 
-  it.each(['engineer', 'admin', 'monitor'])('lists no Optimization page for a %s until the optimizer exists', (userRole) => {
+  it.each(['engineer', 'site_admin', 'super_admin'])('lists no Optimization page for a %s until the optimizer exists', (userRole) => {
     role.current = userRole;
     renderSidebar();
     expect(navTitles()).not.toContain('Optimization');
   });
 
-  it('hides Simulation from monitors', () => {
-    role.current = 'monitor';
+  it.each([
+    ['engineer', false, false],
+    ['site_admin', false, true],
+    ['super_admin', true, true],
+  ])('shows Users and the Audit log by role (%s)', (userRole, seesUsers, seesAudit) => {
+    role.current = userRole;
     renderSidebar();
-    expect(navTitles()).not.toContain('Simulation');
+    expect(navTitles().includes('Users')).toBe(seesUsers);
+    expect(navTitles().includes('Audit log')).toBe(seesAudit);
   });
 
   it('lists Devices right under Sites, active on a device page too', () => {
-    role.current = 'monitor';
+    role.current = 'engineer';
     const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     render(
       <QueryClientProvider client={queryClient}>

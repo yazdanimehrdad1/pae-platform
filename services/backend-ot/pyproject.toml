@@ -19,6 +19,7 @@ dependencies = [
     "apscheduler>=3.10.0",  # Scheduler for cron jobs
     "asyncpg>=0.29.0",  # PostgreSQL async driver
     "sqlalchemy[asyncio]>=2.0.0",  # SQLAlchemy 2.0+ with async support
+    "pyjwt[crypto]>=2.15.1",
 ]
 
 # PEP 735 dependency group: `uv sync` installs it by default; never shipped in the image.

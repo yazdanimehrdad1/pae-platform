@@ -14,7 +14,7 @@ vi.mock('@/shared/hooks/useNotesSidebar', () => ({
   useNotesSidebar: () => ({ isNotesCollapsed: true, setIsNotesCollapsed: () => {} }),
 }));
 vi.mock('@/shared/hooks/useAuth', () => ({
-  useAuth: () => ({ user: { id: 'u1', name: 'Test', email: 'test@example.com', role: 'admin' } }),
+  useAuth: () => ({ user: { id: 'u1', name: 'Test', email: 'test@example.com', role: 'site_admin' } }),
 }));
 
 const point = (id: number, name: string, extra: Partial<DevicePoint> = {}) =>

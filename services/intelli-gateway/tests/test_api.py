@@ -180,10 +180,10 @@ class TestAsk:
             response_ = await client.post("/api/v1/sites/1/ask", json={"question": "a"})
         assert response_.status_code == 401
 
-    async def test_a_monitor_may_ask(self, settings: Settings) -> None:
+    async def test_an_engineer_may_ask(self, settings: Settings) -> None:
         async with make_client(settings, ScriptedLLMClient(response(text("ok")))) as client:
             response_ = await client.post(
-                "/api/v1/sites/1/ask", json={"question": "a"}, headers={"X-Roles": "monitor"}
+                "/api/v1/sites/1/ask", json={"question": "a"}, headers={"X-Roles": "engineer"}
             )
         assert response_.status_code == 200
 

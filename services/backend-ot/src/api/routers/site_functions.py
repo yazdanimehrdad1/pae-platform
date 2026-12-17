@@ -12,15 +12,19 @@ import inspect
 from collections.abc import Awaitable, Callable
 from typing import Annotated
 
-from fastapi import APIRouter, Query
+from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel
 
+from api.auth import authorize
 from api.controllers.site_functions import list_site_endpoints, run_site_endpoint
 from api.error_handling import AppErrorRoute
 from schemas.site_profiles import ChartParams, SiteEndpointsResponse, TimeWindowParams
 from site_profiles.profile_registry import SITE_ENDPOINT_ROUTES, SiteEndpointRoute
 
-router = APIRouter(prefix="/site-functions", tags=["site-functions"], route_class=AppErrorRoute)
+router = APIRouter(
+    prefix="/site-functions", tags=["site-functions"], route_class=AppErrorRoute,
+    dependencies=[Depends(authorize())],
+)
 
 
 @router.get(

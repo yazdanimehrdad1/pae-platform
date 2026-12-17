@@ -10,7 +10,16 @@ import { AuthContext, type User } from '@/shared/hooks/useAuth';
 // any API (an expired or ended session) sends the user back to the login page.
 
 function toUser(me: MeResponse): User {
-  return { id: String(me.id), email: me.email, name: me.display_name, role: me.role };
+  return {
+    id: String(me.id),
+    email: me.email,
+    name: me.display_name,
+    role: me.role,
+    allSites: me.all_sites ?? false,
+    siteIds: me.site_ids ?? [],
+    mfaEnabled: me.mfa_enabled ?? false,
+    mfaSetupRequired: me.mfa_setup_required ?? false,
+  };
 }
 
 export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
@@ -40,9 +49,9 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
 
   useEffect(() => onUnauthorized(endSession), [endSession]);
 
-  const login = useCallback(async (email: string, password: string) => {
+  const login = useCallback(async (email: string, password: string, code?: string) => {
     queryClient.clear();
-    const loggedIn = toUser(await authApi.login({ email, password }));
+    const loggedIn = toUser(await authApi.login({ email, password, ...(code ? { code } : {}) }));
     setUser(loggedIn);
     return loggedIn;
   }, [queryClient]);
@@ -55,9 +64,11 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     }
   }, [endSession]);
 
+  const setMe = useCallback((me: MeResponse) => setUser(toUser(me)), []);
+
   return React.createElement(
     AuthContext.Provider,
-    { value: { user, login, logout, isLoading } },
+    { value: { user, login, logout, setMe, isLoading } },
     children
   );
 };

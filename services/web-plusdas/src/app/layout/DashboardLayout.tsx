@@ -12,6 +12,7 @@ import { useNotesSidebar } from "@/shared/hooks/useNotesSidebar";
 import { useBreakpoint } from "@/shared/hooks/useBreakpoint";
 import { useBrowserDataImport } from "../useBrowserDataImport";
 import { useThemePreference } from "@/shared/hooks/useThemePreference";
+import MfaSetupRequiredPage from "@/features/settings/MfaSetupRequiredPage";
 
 // Applies the logged-in user's dark/light choice (dark by default) once their preferences load.
 function ThemeFromAccount() {
@@ -35,7 +36,8 @@ export function DashboardLayout({ children }: DashboardLayoutProps) {
   const breakpoint = useBreakpoint();
   const [isNotesDrawerOpen, setIsNotesDrawerOpen] = useState(false);
   // The first login in a browser copies its old localStorage data to the account first.
-  const isBrowserDataImported = useBrowserDataImport(user?.id);
+  // (Not while the account must first set up two-factor sign-in: every API refuses it until then.)
+  const isBrowserDataImported = useBrowserDataImport(user && !user.mfaSetupRequired ? user.id : undefined);
 
   // The drawer belongs to the smaller layouts; it never stays open across a resize or a page change.
   useEffect(() => {
@@ -56,6 +58,8 @@ export function DashboardLayout({ children }: DashboardLayoutProps) {
   if (!user) {
     return <Navigate to="/login" replace state={{ from: `${location.pathname}${location.search}` }} />;
   }
+
+  if (user.mfaSetupRequired) return <MfaSetupRequiredPage />;
 
   const showNotes = !isNotesPage;
   const openNotesDrawer = () => setIsNotesDrawerOpen(true);

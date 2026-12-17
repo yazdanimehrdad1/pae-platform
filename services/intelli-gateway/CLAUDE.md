@@ -47,7 +47,25 @@ MCP-ready.
 - **PlusDAS users** (`auth/`, migration `003_users`): accounts (signed in by email address; admin-created with
   `manage_users`, no self-signup), login and sessions (an opaque token in an HttpOnly cookie; only
   its SHA-256 is stored), and per-user data next. `get_request_context` takes the user from the
-  cookie; the `X-*` dev headers work only while `AUTH_DEV_HEADERS` is on.
+  cookie; the `X-*` dev headers work only while `AUTH_DEV_HEADERS` is on, and only with
+  `DEPLOY_ENV=local` (outside local it refuses to start, and `/docs` and `/openapi.json` are off).
+  **Roles** (migrations `013_roles_sites_mfa`, `015_site_admin_role`): `super_admin` (accounts,
+  every site), `site_admin` (configures its granted sites), `engineer` (works on its granted sites); site access is
+  `users.all_sites` or `user_site_grants`. **Two-factor sign-in** (`auth/totp.py`, TOTP): required
+  for site admins and super admins (403 `mfa_setup_required` until set up), optional for engineers.
+  Sessions end after 8 h unused or 7 days; the auth event log (`auth_events`) records logins and
+  account changes, kept 30 days, pruned daily (`audit_events_prune_job`); super admins read it at
+  `GET /api/v1/audit-events` in the standard `AuditEvent` shape shared with backend-ot (actor =
+  token sub, the actor's role at the time). **Token issuer** (`services/identity/`, behind `interfaces/identity_provider.py`):
+  `/api/v1/auth/introspect` turns the cookie into a 5-minute RS256 token that nginx forwards to
+  backend-ot (OIDC discovery + JWKS under `/api/.well-known/`); calls of its own to backend-ot
+  carry a read-only service token. Key `JWT_SIGNING_KEY` (generated locally). Keycloak switch:
+  [docs/IDENTITY.md](docs/IDENTITY.md). Unsafe methods from another site are refused
+  (`api/middleware/cross_site.py`).
+  **Login limits** (`services/postgres/login_limiter.py`, migration `011_login_attempts`): 5
+  attempts per account and 30 per client address (`X-Real-IP` from nginx) in 15 minutes, then
+  429 with `Retry-After`; a new password must pass the policy in `auth/service.py::_check_password`
+  (constants in `constants/auth.py`).
 - the **PV forecast** (`solar_forecast/`, see its README.md): per-site PV power forecasts with a
   replaceable source (Open-Meteo now), refreshed by a lifespan task, stored in this service's
   own Postgres (`services/postgres/`, numbered SQL migrations applied at startup)

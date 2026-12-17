@@ -2,15 +2,18 @@
 
 from typing import Any
 
-from fastapi import APIRouter, Response
+from fastapi import APIRouter, Depends, Response
 
+from api.auth import authorize
 from api.controllers.historian_exports import export_historian
 from api.error_handling import AppErrorRoute
+from constants.auth import AUTH_PERMISSION_EXPORT
 from constants.historian import HISTORIAN_EXPORT_MAX_READINGS_PER_EXPORT
 from schemas.api_models import HistorianExportRequest
 
 router = APIRouter(
-    prefix="/historian-exports", tags=["historian-exports"], route_class=AppErrorRoute
+    prefix="/historian-exports", tags=["historian-exports"], route_class=AppErrorRoute,
+    dependencies=[Depends(authorize(AUTH_PERMISSION_EXPORT))],
 )
 
 EXPORT_RESPONSES: dict[int | str, dict[str, Any]] = {

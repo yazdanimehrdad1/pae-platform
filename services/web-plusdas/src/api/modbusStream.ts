@@ -16,7 +16,7 @@ export const modbusStreamApi = {
     streamSse(`${BASE_URL}${STREAM_PATH}`, { method: 'POST', body: request, signal }, onEvent),
 
   resume: (sessionId: string, onEvent: (evt: SseEvent) => void, signal: AbortSignal) =>
-    streamSse(`${BASE_URL}${STREAM_PATH}/${sessionId}/resume`, { method: 'GET', signal }, onEvent),
+    streamSse(`${BASE_URL}${STREAM_PATH}/${sessionId}/resume`, { method: 'POST', signal }, onEvent),
 
   list: async (status?: 'active'): Promise<ModbusSessionSummary[]> => {
     const query = status ? `?status=${status}` : '';
@@ -24,7 +24,7 @@ export const modbusStreamApi = {
     return data.sessions;
   },
 
-  stop: (sessionId: string) => client.action(`${STREAM_PATH}/${sessionId}/stop`, 'GET'),
+  stop: (sessionId: string) => client.action(`${STREAM_PATH}/${sessionId}/stop`, 'POST'),
 
   delete: (sessionId: string) => client.delete(`${STREAM_PATH}/${sessionId}`),
 

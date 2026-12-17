@@ -10,6 +10,7 @@ from intelli_gateway.api.dependencies import (
     get_site_data,
     get_site_profile_service,
     require_admin,
+    require_super_admin,
 )
 from intelli_gateway.config import Settings
 from intelli_gateway.interfaces.site_data import SiteDataConnector
@@ -36,6 +37,7 @@ router = APIRouter(
     },
 )
 Admin = Annotated[User, Depends(require_admin)]
+SuperAdmin = Annotated[User, Depends(require_super_admin)]
 Profiles = Annotated[SiteProfileService, Depends(get_site_profile_service)]
 SiteData = Annotated[SiteDataConnector, Depends(get_site_data)]
 AppSettings = Annotated[Settings, Depends(get_settings)]
@@ -51,8 +53,7 @@ UPSTREAM: Responses = {503: {"model": ErrorResponse, "description": "backend-ot 
     summary="Every synced or onboarded site: approved version and pending change count",
 )
 async def list_site_profiles(admin: Admin, profiles: Profiles) -> list[SiteProfileStatus]:
-    del admin
-    return await profiles.statuses()
+    return [status for status in await profiles.statuses() if admin.can_access_site(status.site_id)]
 
 
 @router.post(
@@ -61,8 +62,10 @@ async def list_site_profiles(admin: Admin, profiles: Profiles) -> list[SiteProfi
     responses=UPSTREAM,
     summary="Read every site from backend-ot now (approves nothing)",
 )
-async def sync_all_site_profiles(admin: Admin, profiles: Profiles) -> list[SiteProfileStatus]:
-    del admin
+async def sync_all_site_profiles(
+    super_admin: SuperAdmin, profiles: Profiles
+) -> list[SiteProfileStatus]:
+    del super_admin
     return await profiles.sync_all()
 
 

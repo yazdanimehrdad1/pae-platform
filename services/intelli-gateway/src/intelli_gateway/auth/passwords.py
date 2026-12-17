@@ -14,7 +14,6 @@ SCRYPT_R = 8
 SCRYPT_P = 1
 SALT_BYTES = 16
 KEY_BYTES = 32
-MIN_PASSWORD_LENGTH = 10
 
 
 def _b64(data: bytes) -> str:

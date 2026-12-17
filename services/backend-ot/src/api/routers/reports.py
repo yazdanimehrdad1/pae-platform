@@ -4,9 +4,11 @@ job 'report_worker', not in the request: a requested run is 202 and 'queued' unt
 
 from datetime import UTC, datetime
 
-from fastapi import APIRouter, Query, status
+from fastapi import APIRouter, Depends, Query, status
 
+from api.auth import authorize
 from api.error_handling import AppErrorRoute
+from constants.auth import AUTH_PERMISSION_EDIT_REPORTS
 from reports import schedule_service, service
 from reports.backend_ot_source import BackendOtReportSource
 from schemas.reports.api import (
@@ -23,7 +25,10 @@ from schemas.reports.api import (
 )
 from schemas.reports.schedules import ReportScheduleCreateRequest, ReportScheduleUpdateRequest
 
-router = APIRouter(prefix="/reports", tags=["reports"], route_class=AppErrorRoute)
+router = APIRouter(
+    prefix="/reports", tags=["reports"], route_class=AppErrorRoute,
+    dependencies=[Depends(authorize(AUTH_PERMISSION_EDIT_REPORTS))],
+)
 
 data_source = BackendOtReportSource()
 

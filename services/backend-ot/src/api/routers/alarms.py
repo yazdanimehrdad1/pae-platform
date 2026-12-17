@@ -3,10 +3,12 @@ the event history. Alarms are evaluated by the scheduler job 'alarm_evaluation',
 
 from datetime import UTC, datetime
 
-from fastapi import APIRouter, HTTPException, Query, status
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 
 import db.sites as sites_db
+from api.auth import CurrentPrincipal, authorize
 from api.error_handling import AppErrorRoute
+from constants.auth import AUTH_PERMISSION_EDIT_ALARMS
 from helpers.alarms.definitions import (
     create_user_alarm,
     delete_user_alarm,
@@ -25,18 +27,31 @@ from schemas.api_models.alarms import (
 )
 from utils.exceptions import NotFoundError
 
-router = APIRouter(prefix="/alarms", tags=["alarms"], route_class=AppErrorRoute)
+router = APIRouter(
+    prefix="/alarms", tags=["alarms"], route_class=AppErrorRoute,
+    dependencies=[Depends(authorize(AUTH_PERMISSION_EDIT_ALARMS))],
+)
 
 
 @router.get(
     "/active-summary",
     response_model=ActiveAlarmsSummaryResponse,
-    summary="Active alarms across all sites, by severity",
+    summary="Active alarms across the sites the caller can access, by severity",
 )
-async def get_active_summary() -> ActiveAlarmsSummaryResponse:
+async def get_active_summary(principal: CurrentPrincipal) -> ActiveAlarmsSummaryResponse:
     """How many alarm events are active (raised, not cleared) right now: HIGH, MEDIUM and LOW totals
-    over every site, plus the sites that have any. Cheap enough to poll for an app-wide indicator."""
-    return await get_active_alarm_summary()
+    over the sites the caller can access, plus those that have any. Cheap enough to poll for an
+    app-wide indicator."""
+    summary = await get_active_alarm_summary()
+    if principal.sees_all_sites:
+        return summary
+    sites = [site for site in summary.sites if principal.can_access_site(site.site_id)]
+    return ActiveAlarmsSummaryResponse(
+        high_count=sum(site.high_count for site in sites),
+        medium_count=sum(site.medium_count for site in sites),
+        low_count=sum(site.low_count for site in sites),
+        sites=sites,
+    )
 
 
 @router.get(

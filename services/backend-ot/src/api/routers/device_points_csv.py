@@ -6,10 +6,12 @@ helpers/device_points/points_csv*.py.
 
 from typing import Any
 
-from fastapi import APIRouter, HTTPException, Query, Request, Response, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response, status
 
+from api.auth import authorize
 from api.controllers.devices import get_device_by_id
 from api.error_handling import AppErrorRoute
+from constants.auth import AUTH_PERMISSION_CONFIGURE_SITE
 from constants.points_csv import POINTS_CSV_MAX_UPLOAD_BYTES
 from helpers.device_points.points_csv import template_csv
 from helpers.device_points.points_csv_import import export_points_csv, import_points_csv
@@ -19,6 +21,7 @@ router = APIRouter(
     prefix="/device-points",
     tags=["device-points"],
     route_class=AppErrorRoute,
+    dependencies=[Depends(authorize(AUTH_PERMISSION_CONFIGURE_SITE))],
 )
 
 

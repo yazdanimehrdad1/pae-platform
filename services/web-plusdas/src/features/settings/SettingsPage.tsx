@@ -4,6 +4,8 @@ import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
 import { ChangePasswordCard } from "./components/ChangePasswordCard";
 import { DisplayPreferences } from "./components/DisplayPreferences";
+import { SessionsCard } from "./components/SessionsCard";
+import { TwoFactorCard } from "./components/TwoFactorCard";
 
 const Settings = () => {
   return (
@@ -17,6 +19,8 @@ const Settings = () => {
 
       <div className="flex-1 space-y-6">
         <ChangePasswordCard />
+        <TwoFactorCard />
+        <SessionsCard />
 
         <Card>
           <CardHeader>

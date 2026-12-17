@@ -3,22 +3,31 @@
 Dev only, called by `make dev-pair` / `make dev-unpair`. `pair` sets the site to edge mode, pairs a
 box with it (replacing the token if one is paired) and prints ONLY the token on stdout, which the
 Makefile pipes into the container. `unpair` removes the pairing and sets the site back to cloud.
-Standard library only.
+backend-ot needs an admin's access token: BACKEND_OT_TOKEN (the root `make seed-edge-site` passes
+one). Standard library only.
 """
 
 import argparse
 import json
+import os
 import sys
 import urllib.error
 import urllib.request
 
 BOX_NAME = "dev-stack edge-mux"
+TOKEN_ENV = "BACKEND_OT_TOKEN"
+
+
+def headers() -> dict[str, str]:
+    token = os.environ.get(TOKEN_ENV, "").strip()
+    auth = {"Authorization": f"Bearer {token}"} if token else {}
+    return {"Content-Type": "application/json", **auth}
 
 
 def call(api: str, method: str, path: str, body: object | None = None) -> tuple[int, object]:
     data = None if body is None else json.dumps(body).encode("utf-8")
     request = urllib.request.Request(
-        f"{api.rstrip('/')}/api{path}", data=data, method=method, headers={"Content-Type": "application/json"}
+        f"{api.rstrip('/')}/api{path}", data=data, method=method, headers=headers()
     )
     try:
         with urllib.request.urlopen(request, timeout=30) as response:

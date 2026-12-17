@@ -139,8 +139,17 @@ def create_app(
             await adapters.stop_all()
             await store.close()
 
+    # The interactive docs and the live schema only locally; the published contract comes from
+    # app.openapi() (make contract), which works either way.
+    local = settings.deploy_env == "local"
     app = FastAPI(
-        title="powerflow", description=DESCRIPTION, version=API_VERSION, lifespan=lifespan
+        title="powerflow",
+        description=DESCRIPTION,
+        version=API_VERSION,
+        lifespan=lifespan,
+        docs_url="/docs" if local else None,
+        redoc_url="/redoc" if local else None,
+        openapi_url="/openapi.json" if local else None,
     )
     app.include_router(build_router(API_VERSION), prefix="/api")
     install_error_handlers(app)

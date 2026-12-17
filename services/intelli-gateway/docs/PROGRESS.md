@@ -1,7 +1,7 @@
 # intelli-gateway: progress and next steps
 
 This is a handover note, so work can pick up where it left off. It was last updated on
-2026-12-06. Keep it current: when a step lands, move it from "Next steps" to "Done". Items under
+2026-12-14. Keep it current: when a step lands, move it from "Next steps" to "Done". Items under
 "Done" are history: a later item can supersede an earlier one (noted where it matters).
 
 For setup, the API, the tools and the layout, see [README.md](../README.md). For rules and
@@ -450,10 +450,65 @@ computes nothing; backend-ot runs its site functions and the gateway decides whi
 - Startup logs a `forecast_source_non_commercial` warning when the primary forecast source is for
   non-commercial use only (the free hosted Open-Meteo API). It never fails the startup.
 
+### 23. Login hardening (auth hardening Phase 2, contract 0.8.0, 2026-12-14)
+- **Login limits** (migration `011_login_attempts`, `services/postgres/login_limiter.py`): every
+  attempt is recorded before the password is checked; at most
+  `AUTH_LOGIN_MAX_ATTEMPTS_PER_ACCOUNT` (5) per account (SHA-256 of the email typed, known or not)
+  and `AUTH_LOGIN_MAX_ATTEMPTS_PER_IP` (30) per client address in `AUTH_LOGIN_WINDOW` (15 min);
+  over either, login answers 429 with `Retry-After`. A success clears the account's count. The
+  client address is nginx's `X-Real-IP` (else the TCP peer). An advisory lock per account keeps
+  instances from racing past the limit.
+- **Password policy** for every new password (create, set, reset, change): at least 12
+  characters, at least 5 different ones, not on `AUTH_PASSWORD_COMMON`, not the email or its
+  name part. Existing passwords keep working until next changed.
+- **`DEPLOY_ENV`** (`local` default, `dev`, `prod`; `deploy.sh` sets it in the clouds): outside
+  local, `/docs`, `/redoc` and `/openapi.json` are off, and `AUTH_DEV_HEADERS=true` refuses to
+  start. `make contract` still renders the spec (`app.openapi()`).
+- Constants in `constants/auth.py`.
+
+### 24. Token issuer, roles and site grants, two-factor sign-in, audit (auth hardening Phases 3-7, contract 0.8.0, 2026-12-14)
+- **Token issuer** (`interfaces/identity_provider.py`, `services/identity/`): RS256 access tokens
+  for backend-ot, 5 minutes (`iss sub aud azp exp iat nbf jti sid roles site_access site_ids`),
+  OIDC discovery at `/api/.well-known/openid-configuration` and keys at
+  `/api/.well-known/jwks.json` (current + previous key, `kid` = RFC 7638 thumbprint).
+  `GET /api/v1/auth/introspect` turns the session cookie into a token (nginx's login check;
+  nginx forwards it to backend-ot). Key: `JWT_SIGNING_KEY` (Secret Manager in the clouds);
+  locally generated once into `LOCAL_JWT_KEY_FILE`. The forecast jobs and the AI's tools call
+  backend-ot with a read-only service token (`service-account-intelli-gateway`). Switching to
+  Keycloak: [IDENTITY.md](IDENTITY.md). Migration `012_identity_links` (`users.idp`,
+  `external_subject`).
+- **Roles** (migration `013_roles_sites_mfa`; breaking): `super_admin` (accounts, every site),
+  `site_admin` (configures its granted sites), `engineer` (works on its granted sites). `monitor` is
+  gone (became engineer; the old admin became super_admin). Migration `015_site_admin_role`
+  renamed the middle role `admin` to `site_admin` (same permissions; contract 0.8.0). Site
+  access: `users.all_sites` or the
+  rows of `user_site_grants`; tokens carry it, `get_request_context` uses it. Only super admins
+  manage accounts (`/api/v1/users`, `PUT /{id}/sites`, `DELETE /{id}/mfa`) and run all-site
+  refreshes; an admin configures (knowledge, AI profile, forecast source) only its sites.
+- **Two-factor sign-in** (`auth/totp.py`, stdlib RFC 6238): required for admin and super admin
+  (until set up, only `/me`, its setup and logout answer; everything else 403
+  `mfa_setup_required`), optional for engineers. Login answers 401 `mfa_required` without a
+  code; a code's time step is claimed atomically, so a code works once. Routes `/api/v1/me/mfa/*`.
+- **Sessions:** 8 h idle, 7 days absolute (`constants/auth.py`); a role change, password reset or
+  second-factor reset ends them. `/api/v1/me/sessions` lists them (browser, address) and logs one
+  or all others out.
+- **Auth event log** (`auth_events`, kept 30 days, pruned daily by `audit_events_prune_job`;
+  `GET /api/v1/audit-events`, super admins, paged with `before`/`next_before`): logins, failures
+  (never the typed email), logouts, account, site and second-factor changes. Served in the
+  standard `AuditEvent` shape shared with backend-ot (`source` "intelli-gateway", `actor` = token
+  sub, `actor_roles` = the role at the time, stored since migration 014; failed and refused logins
+  are `outcome` "refused").
+- **Cross-site requests:** `api/middleware/cross_site.py` refuses POST/PUT/PATCH/DELETE whose
+  Sec-Fetch-Site or Origin says another site (403 `cross_site`); nginx does the same in front.
+- **Local tooling:** `manage_users access-token --email ...` (DEPLOY_ENV=local only) prints a
+  5-minute token; the root `make e2e`, `e2e-auth`, `seed-edge-site` and `mobile-dev` use it.
+
 ## Decisions made with the user (don't change without asking)
 - **intelli-gateway owns PlusDAS users** (login, sessions, per-user data) in its own Postgres;
-  backend-ot stays data-only. Individual accounts, roles engineer | admin | monitor, no
-  self-signup. Session = opaque token in an HttpOnly cookie, only its hash stored.
+  backend-ot stays data-only. Individual accounts, roles super_admin | admin | engineer (2026-12-14),
+  per-site grants, no self-signup. Session = opaque token in an HttpOnly cookie, only its hash
+  stored; backend-ot gets a 5-minute signed token instead (this service is the issuer, built
+  so Keycloak can replace it: IDENTITY.md). TOTP required for admins, optional for engineers.
 - **Engineer knowledge lives in this service** (its own Postgres), not in backend-ot. Guides are
   scoped **per site device**: (site_id, device_id, point name within the device).
 - **Knowledge authoring (2026-11-07):** admins only write and publish; edits are a draft; a
@@ -491,7 +546,7 @@ The site knowledge, onboarding and answer-cost plan agreed on 2026-11-06 is
 4. ~~Site functions~~ (done, "12." above: backend-ot's functions labelled `ai_assistant`,
    approved per site; no gateway library, no bindings).
 5. ~~web-plusdas Knowledge pages~~ (done, "11." above).
-6. ~~Persistent conversations~~ (done, "17." above); per-site grants still to do.
+6. ~~Persistent conversations~~ (done, "17." above); ~~per-site grants~~ (done, "24.").
 7. Growth loop: gap log, conversation to note, verified answers.
 8. Answer cost: cost logging, direct lookups, answer cache, model per run, budgets.
 
@@ -511,8 +566,13 @@ Also open: run `make test-llm` (the real-Claude test) and keep it passing; cut t
 - **Free Open-Meteo is non-commercial only:** prod needs a paid key or a self-hosted server
   (startup warns, item 22).
 - **Not built yet:**
-  - SSO / an external identity provider (OIDC); local accounts exist (step 6), and only
-    `api/dependencies.py::get_request_context` would change. No login rate limiting yet.
+  - SSO / an external identity provider: the switch to Keycloak is written up in
+    [IDENTITY.md](IDENTITY.md) (a new `IdentityProvider` implementation, backend-ot's
+    AUTH_ISSUER). Passkeys (WebAuthn), and a mobile-app login (needs OAuth Auth Code + PKCE:
+    the Keycloak switch).
+  - TOTP secrets are stored unencrypted in Postgres (a database dump reveals them).
+  - The AI's tools call backend-ot with the service token, not the asking user's: the gate
+    and `tools/authz.py` limit them to the user's sites here.
   - OpenTelemetry (`utils/telemetry.py` is a no-op hook)
   - tools that perform actions; any such tool needs explicit human approval
 

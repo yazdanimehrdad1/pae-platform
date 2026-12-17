@@ -51,13 +51,27 @@ that environment stops at "secrets" (safely: the running release is not touched)
    prod: `admin@plusdas.local`); log in, set your own password in Settings, and add
    people on the Users page. Delete this section once both environments have deployed.
 
+## Before merging the auth hardening (once)
+
+backend-ot now refuses every request without an access token signed by intelli-gateway, so the
+gateway needs its signing key before this deploys (the deploy stops at "secrets" otherwise, safely):
+
+1. `make infra-up env=dev` and `make infra-up env=prod`: create `intelli-gateway-jwt-signing-key`
+   (a random RSA key, never shown) and an empty `intelli-gateway-jwt-previous-signing-key`, and let
+   the VM read them.
+2. Merge. The bootstrap admin is now the super admin: at its next login it must set up two-factor
+   sign-in (an authenticator app) before anything else. Other admins likewise. The old `monitor`
+   accounts became engineers with every site.
+3. The phone app can't read backend-ot any more (TODO_MONOREPO_TASKS.md, Mobile). Delete this
+   section once both environments have deployed.
+
 ## What is left
 
 All of these matter mainly for prod; none blocks dev.
 
 | Stage | What | Why |
 |---|---|---|
-| **4 Public access** | A domain with HTTPS and login, instead of the private IAP tunnel | Needed before clients or the mobile app use it (no service has real auth yet) |
+| **4 Public access** | prod's domain. The HTTPS load balancer is ready in `bootstrap.sh` and switched on by `PUBLIC_DOMAIN` in `config/prod.env` (`deploy/infra/gcp/README.md`). Auth hardening runs in phases on top | Needed before clients or the mobile app use it |
 | **6 Site links** | Per site: a cloud link (VPN or IP allow-list) or an edge box; the code is in place (per-site cloud links, edge pairing and `deploy/edge/`), the first real site is not | prod has nothing to poll until then; the steps are PLAN.md's "Site onboarding runbook" |
 | **8 Cost controls** | `make pause` / `resume` / `destroy` per environment | Today: `gcloud compute instances stop pae-dev --project pae-development --zone us-central1-a` |
 | **9 Operations** | Alerts (disk above 80%, VM down, container restarting, `/api/readyz` failing), dashboards, a short runbook | Problems show up before someone notices; suggested next, on dev first |

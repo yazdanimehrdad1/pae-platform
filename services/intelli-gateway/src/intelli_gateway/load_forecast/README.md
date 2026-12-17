@@ -31,8 +31,8 @@ weekdays (10) or `LOAD_FORECAST_WEEKEND_DAYS` weekend days (4), in the site's ti
 |---|---|
 | `GET /api/v1/sites/{id}/load-forecast/series?start&end` | site access |
 | `GET /api/v1/sites/{id}/load-forecast/source` | site access |
-| `PUT` / `DELETE /api/v1/sites/{id}/load-forecast/source` | admin |
-| `POST /api/v1/load-forecast/refresh?site_id=` | admin |
+| `PUT` / `DELETE /api/v1/sites/{id}/load-forecast/source` | site admin |
+| `POST /api/v1/load-forecast/refresh?site_id=` | site admin |
 
 ## Config
 `LOAD_FORECAST_ENABLED`, `_HORIZON_HOURS` (72), `_REFRESH_INTERVAL_MINUTES` (60, 0 = no job),

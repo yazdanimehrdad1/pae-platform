@@ -6,6 +6,7 @@ CSVs; POINT_STANDARD_DIR the PAE point standard CSVs (the Modbus register layout
 """
 
 from pathlib import Path
+from typing import Literal
 
 from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -29,6 +30,10 @@ class Settings(BaseSettings):
     model_config = SettingsConfigDict(
         env_file=SERVICE_ENV_FILE, env_file_encoding="utf-8", extra="ignore"
     )
+
+    # Where the service runs: local (laptop, tests), dev or prod (the clouds; deploy.sh sets it).
+    # Outside local: no /docs, /redoc or /openapi.json (`make contract` still renders the spec).
+    deploy_env: Literal["local", "dev", "prod"] = Field(default="local", alias="DEPLOY_ENV")
 
     log_level: str = Field(default="INFO", alias="LOG_LEVEL")
     database_url: str = Field(default=DEFAULT_DATABASE_URL, alias="DATABASE_URL")

@@ -15,3 +15,6 @@ export type UserAccount = Schemas['UserResponse'];
 export type UserCreateRequest = Schemas['UserCreateRequest'];
 export type UserUpdateRequest = Schemas['UserUpdateRequest'];
 export type UserRole = UserAccount['role'];
+export type SiteAccessRequest = Schemas['SiteAccessRequest'];
+export type TotpSetup = Schemas['TotpSetupResponse'];
+export type LoginSession = Schemas['SessionResponse'];

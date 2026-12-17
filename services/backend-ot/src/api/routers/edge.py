@@ -6,9 +6,10 @@ forwards /api/edge/ without its login check. A box works only while its site is 
 
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Depends, Header
+from fastapi import APIRouter, Depends, Header, Request
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
+from api.client_address import client_ip
 from api.controllers.edge import (
     authenticate_edge_mux,
     get_fingerprint,
@@ -43,9 +44,12 @@ SoftwareVersion = Annotated[
 
 
 async def _mux(
+    request: Request,
     credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(_bearer)],
 ) -> EdgeMux:
-    return await authenticate_edge_mux(credentials.credentials if credentials is not None else None)
+    return await authenticate_edge_mux(
+        credentials.credentials if credentials is not None else None, client_ip(request)
+    )
 
 
 Mux = Annotated[EdgeMux, Depends(_mux)]

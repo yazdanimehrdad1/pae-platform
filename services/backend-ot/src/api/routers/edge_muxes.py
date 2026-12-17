@@ -2,8 +2,9 @@
 
 from typing import Any
 
-from fastapi import APIRouter, status
+from fastapi import APIRouter, Depends, status
 
+from api.auth import CurrentPrincipal, authorize
 from api.controllers.edge import (
     get_edge_mux,
     get_edge_mux_poll_plan,
@@ -14,6 +15,7 @@ from api.controllers.edge import (
     update_edge_mux,
 )
 from api.error_handling import AppErrorRoute
+from constants.auth import AUTH_PERMISSION_CONFIGURE_SITE
 from schemas.edge import (
     EdgeMuxResponse,
     EdgeMuxSettings,
@@ -21,7 +23,10 @@ from schemas.edge import (
     EdgePollPlan,
 )
 
-router = APIRouter(prefix="/edge-muxes", route_class=AppErrorRoute)
+router = APIRouter(
+    prefix="/edge-muxes", route_class=AppErrorRoute,
+    dependencies=[Depends(authorize(AUTH_PERMISSION_CONFIGURE_SITE))],
+)
 
 _NOT_FOUND: dict[int | str, dict[str, Any]] = {404: {"description": "No such site, or the site has no edge mux"}}
 _PAIR_ERRORS: dict[int | str, dict[str, Any]] = {
@@ -31,8 +36,10 @@ _PAIR_ERRORS: dict[int | str, dict[str, Any]] = {
 
 
 @router.get("", response_model=list[EdgeMuxResponse], summary="List the paired edge muxes")
-async def list_edge_muxes_endpoint() -> list[EdgeMuxResponse]:
-    return await list_edge_muxes()
+async def list_edge_muxes_endpoint(principal: CurrentPrincipal) -> list[EdgeMuxResponse]:
+    """The boxes of the sites the caller can access."""
+    muxes = await list_edge_muxes()
+    return [mux for mux in muxes if principal.can_access_site(mux.site_id)]
 
 
 @router.get(

@@ -9,7 +9,7 @@ import { ChangePasswordCard } from '@/features/settings/components/ChangePasswor
 afterEach(() => vi.restoreAllMocks());
 
 function renderCard() {
-  vi.spyOn(authApi, 'me').mockResolvedValue({ id: 2, email: 'ana@example.com', display_name: 'Ana', role: 'engineer' });
+  vi.spyOn(authApi, 'me').mockResolvedValue({ id: 2, email: 'ana@example.com', display_name: 'Ana', role: 'engineer', all_sites: true, site_ids: [], mfa_enabled: false, mfa_setup_required: false });
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(<QueryClientProvider client={queryClient}><AuthProvider><ChangePasswordCard /></AuthProvider></QueryClientProvider>);
 }

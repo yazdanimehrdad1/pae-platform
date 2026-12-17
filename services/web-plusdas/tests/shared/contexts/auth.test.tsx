@@ -9,7 +9,7 @@ import type { MeResponse } from '@/api/types/me';
 import { AuthProvider } from '@/shared/contexts/auth';
 import { useAuth } from '@/shared/hooks/useAuth';
 
-const ANA: MeResponse = { id: 3, email: 'ana@example.com', display_name: 'Ana R', role: 'admin' };
+const ANA: MeResponse = { id: 3, email: 'ana@example.com', display_name: 'Ana R', role: 'site_admin', all_sites: true, site_ids: [], mfa_enabled: false, mfa_setup_required: false };
 const unauthorized = { detail: 'not logged in', status: 401 };
 
 function renderAuth() {
@@ -33,7 +33,9 @@ describe('AuthProvider', () => {
   it('picks up an existing session (the cookie) on load', async () => {
     vi.spyOn(authApi, 'me').mockResolvedValue(ANA);
     const { result } = renderAuth();
-    await waitFor(() => expect(result.current.user).toEqual({ id: '3', email: 'ana@example.com', name: 'Ana R', role: 'admin' }));
+    await waitFor(() => expect(result.current.user).toEqual({
+      id: '3', email: 'ana@example.com', name: 'Ana R', role: 'site_admin', allSites: true, siteIds: [], mfaEnabled: false, mfaSetupRequired: false,
+    }));
   });
 
   it('logs in, and a wrong password rejects with a 401', async () => {

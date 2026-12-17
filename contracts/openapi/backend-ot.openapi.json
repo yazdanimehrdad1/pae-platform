@@ -2,20 +2,20 @@
   "components": {
     "schemas": {
       "ActiveAlarmsSummaryResponse": {
-        "description": "Active alarms across every site: what an app-wide indicator (the sidebar bell) shows.",
+        "description": "Active alarms across the caller's sites: what an app-wide indicator (the sidebar bell) shows.",
         "properties": {
           "high_count": {
-            "description": "Active HIGH events across all sites",
+            "description": "Active HIGH events across the caller's sites",
             "title": "High Count",
             "type": "integer"
           },
           "low_count": {
-            "description": "Active LOW events across all sites",
+            "description": "Active LOW events across the caller's sites",
             "title": "Low Count",
             "type": "integer"
           },
           "medium_count": {
-            "description": "Active MEDIUM events across all sites",
+            "description": "Active MEDIUM events across the caller's sites",
             "title": "Medium Count",
             "type": "integer"
           },
@@ -907,6 +907,151 @@
           "type"
         ],
         "title": "AlarmsPanel",
+        "type": "object"
+      },
+      "AuditEvent": {
+        "description": "One change made through the API: the standard audit shape shared with intelli-gateway.\nRequest bodies and tokens are never recorded.",
+        "properties": {
+          "action": {
+            "description": "create (POST), update (PUT/PATCH) or delete (DELETE)",
+            "title": "Action",
+            "type": "string"
+          },
+          "actor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The token's sub of who did it (a user id, or a service account); null when nobody was logged in",
+            "title": "Actor"
+          },
+          "actor_roles": {
+            "description": "The caller's roles at the time; empty when unknown",
+            "items": {
+              "type": "string"
+            },
+            "title": "Actor Roles",
+            "type": "array"
+          },
+          "client_ip": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "X-Real-IP (nginx), else the peer address",
+            "title": "Client Ip"
+          },
+          "detail": {
+            "description": "The HTTP status answered, e.g. HTTP 404",
+            "title": "Detail",
+            "type": "string"
+          },
+          "id": {
+            "description": "Increasing per service; pass the last one as `before` for the next page",
+            "title": "Id",
+            "type": "integer"
+          },
+          "occurred_at": {
+            "description": "When the request was answered",
+            "format": "date-time",
+            "title": "Occurred At",
+            "type": "string"
+          },
+          "outcome": {
+            "description": "ok (status < 400), refused (4xx) or error (5xx)",
+            "enum": [
+              "ok",
+              "refused",
+              "error"
+            ],
+            "title": "Outcome",
+            "type": "string"
+          },
+          "site_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The site the request was about; null when none",
+            "title": "Site Id"
+          },
+          "source": {
+            "description": "The service that recorded the event, e.g. backend-ot",
+            "title": "Source",
+            "type": "string"
+          },
+          "target": {
+            "description": "The route template, e.g. /api/devices/site/{site_id}/devices/{device_id}",
+            "title": "Target",
+            "type": "string"
+          },
+          "target_params": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "The route's path parameters",
+            "title": "Target Params",
+            "type": "object"
+          }
+        },
+        "required": [
+          "id",
+          "occurred_at",
+          "source",
+          "actor",
+          "actor_roles",
+          "action",
+          "target",
+          "target_params",
+          "site_id",
+          "outcome",
+          "detail",
+          "client_ip"
+        ],
+        "title": "AuditEvent",
+        "type": "object"
+      },
+      "AuditEventsPage": {
+        "description": "Newest first. `next_before` is set while older events may follow.",
+        "properties": {
+          "events": {
+            "description": "The events of this page, newest first",
+            "items": {
+              "$ref": "#/components/schemas/AuditEvent"
+            },
+            "title": "Events",
+            "type": "array"
+          },
+          "next_before": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Pass as `before` for the next, older page; null on the last page",
+            "title": "Next Before"
+          }
+        },
+        "required": [
+          "events",
+          "next_before"
+        ],
+        "title": "AuditEventsPage",
         "type": "object"
       },
       "BarGaugePanel": {
@@ -3444,6 +3589,31 @@
             "description": "When the box last called the cloud",
             "title": "Last Seen At"
           },
+          "last_used_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When the box's token was last accepted (updated at most once a minute)",
+            "title": "Last Used At"
+          },
+          "last_used_ip": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The address the box last called from",
+            "title": "Last Used Ip"
+          },
           "name": {
             "title": "Name",
             "type": "string"
@@ -5132,7 +5302,7 @@
             "type": "integer"
           },
           "host": {
-            "description": "Modbus device IP/hostname",
+            "description": "Modbus device IP/hostname: a device registered on the site, or its aggregator",
             "title": "Host",
             "type": "string"
           },
@@ -5193,6 +5363,11 @@
             "title": "Server Address",
             "type": "integer"
           },
+          "site_id": {
+            "description": "The site whose device is read; host:port must be one of its registered devices",
+            "title": "Site Id",
+            "type": "integer"
+          },
           "start_address": {
             "maximum": 65535.0,
             "minimum": 0.0,
@@ -5210,6 +5385,7 @@
           }
         },
         "required": [
+          "site_id",
           "host",
           "start_address",
           "end_address"
@@ -5388,6 +5564,10 @@
             "title": "Session Id",
             "type": "string"
           },
+          "site_id": {
+            "title": "Site Id",
+            "type": "integer"
+          },
           "start_address": {
             "title": "Start Address",
             "type": "integer"
@@ -5404,6 +5584,7 @@
         "required": [
           "session_id",
           "status",
+          "site_id",
           "host",
           "port",
           "server_address",
@@ -11253,19 +11434,24 @@
         "description": "The edge mux's token, from pairing",
         "scheme": "bearer",
         "type": "http"
+      },
+      "bearerAuth": {
+        "description": "A JWT from the identity provider (AUTH_ISSUER), audience backend-ot",
+        "scheme": "bearer",
+        "type": "http"
       }
     }
   },
   "info": {
     "description": "Modbus TCP service for polling and storing time-series data",
     "title": "PAE Backend OT",
-    "version": "6.0.0"
+    "version": "7.0.0"
   },
   "openapi": "3.1.0",
   "paths": {
     "/api/alarms/active-summary": {
       "get": {
-        "description": "How many alarm events are active (raised, not cleared) right now: HIGH, MEDIUM and LOW totals\nover every site, plus the sites that have any. Cheap enough to poll for an app-wide indicator.",
+        "description": "How many alarm events are active (raised, not cleared) right now: HIGH, MEDIUM and LOW totals\nover the sites the caller can access, plus those that have any. Cheap enough to poll for an\napp-wide indicator.",
         "operationId": "get_active_summary_api_alarms_active_summary_get",
         "responses": {
           "200": {
@@ -11279,7 +11465,12 @@
             "description": "Successful Response"
           }
         },
-        "summary": "Active alarms across all sites, by severity",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Active alarms across the sites the caller can access, by severity",
         "tags": [
           "alarms",
           "alarms"
@@ -11338,6 +11529,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
         "summary": "List a site's alarms (user and profile)",
         "tags": [
           "alarms",
@@ -11390,6 +11586,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
         "summary": "Create a user alarm",
         "tags": [
           "alarms",
@@ -11443,6 +11644,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
         "summary": "Delete a user alarm",
         "tags": [
           "alarms",
@@ -11504,6 +11710,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
         "summary": "Update an alarm",
         "tags": [
           "alarms",
@@ -11631,6 +11842,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
         "summary": "Alarm events over a time range (history)",
         "tags": [
           "alarms",
@@ -11675,10 +11891,104 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
         "summary": "The alarms page for now: alarms, active and recent events, recent log",
         "tags": [
           "alarms",
           "alarms"
+        ]
+      }
+    },
+    "/api/audit-events": {
+      "get": {
+        "description": "Every change request that passed authentication. super_admin sees all of them; an admin\nonly the events of the sites it can access (403 for another site's `site_id`); engineers\nand the service account none (403). Events are kept AUDIT_EVENTS_RETENTION_DAYS (30) days.",
+        "operationId": "list_audit_events_endpoint_api_audit_events_get",
+        "parameters": [
+          {
+            "description": "Only this site's events",
+            "in": "query",
+            "name": "site_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Only this site's events",
+              "title": "Site Id"
+            }
+          },
+          {
+            "description": "Only events older than this id (paging)",
+            "in": "query",
+            "name": "before",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Only events older than this id (paging)",
+              "title": "Before"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 100,
+              "maximum": 500,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuditEventsPage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "The audit log, newest first",
+        "tags": [
+          "audit-events",
+          "audit-events"
         ]
       }
     },
@@ -11722,6 +12032,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
         "summary": "Delete a site's cloud link",
         "tags": [
           "cloud-links"
@@ -11765,6 +12080,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
         "summary": "Get a site's cloud link",
         "tags": [
           "cloud-links"
@@ -11819,6 +12139,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
         "summary": "Create or replace a site's cloud link",
         "tags": [
           "cloud-links"
@@ -11862,6 +12187,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
         "summary": "Export Raw Register Map Csv",
         "tags": [
           "csv-exports",
@@ -12002,6 +12332,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
         "summary": "Hourly averages of a measured point, by local day and hour",
         "tags": [
           "device-point-readings",
@@ -12192,6 +12527,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
         "summary": "How measured points' readings spread over equal buckets",
         "tags": [
           "device-point-readings",
@@ -12293,6 +12633,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
         "summary": "Get Latest Readings",
         "tags": [
           "device-point-readings",
@@ -12495,6 +12840,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
         "summary": "Get Timeseries Readings",
         "tags": [
           "device-point-readings",
@@ -12518,6 +12868,11 @@
             "description": "The CSV file"
           }
         },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
         "summary": "An empty points CSV (the header row) to fill in and import",
         "tags": [
           "device-points",
@@ -12617,6 +12972,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
         "summary": "Soft- or hard-delete device points",
         "tags": [
           "device-points",
@@ -12754,6 +13114,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
         "summary": "List a device's points",
         "tags": [
           "device-points",
@@ -12821,6 +13186,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
         "summary": "Bulk create/update a device's points",
         "tags": [
           "device-points",
@@ -12877,6 +13247,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
         "summary": "A device's NATIVE points as CSV",
         "tags": [
           "device-points",
@@ -12976,6 +13351,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
         "summary": "Import a device's NATIVE points from CSV (dry run by default)",
         "tags": [
           "device-points",
@@ -13033,6 +13413,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
         "summary": "List a device's soft-deleted points",
         "tags": [
           "device-points",
@@ -13086,6 +13471,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
         "summary": "Reset a device's scan ranges to auto-computed",
         "tags": [
           "device-points",
@@ -13147,6 +13537,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
         "summary": "Override and lock a device's scan ranges",
         "tags": [
           "device-points",
@@ -13210,6 +13605,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
         "summary": "Create a virtual point",
         "tags": [
           "device-points",
@@ -13282,6 +13682,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
         "summary": "Update a virtual point",
         "tags": [
           "device-points",
@@ -13354,6 +13759,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
         "summary": "Update a device point",
         "tags": [
           "device-points",
@@ -13416,6 +13826,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
         "summary": "Unlink a standardized point",
         "tags": [
           "device-points",
@@ -13486,6 +13901,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
         "summary": "Link a standardized point to a real point",
         "tags": [
           "device-points",
@@ -13548,6 +13968,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
         "summary": "Restore a soft-deleted device point",
         "tags": [
           "device-points",
@@ -13607,6 +14032,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
         "summary": "List all devices at a site",
         "tags": [
           "devices",
@@ -13658,6 +14088,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
         "summary": "Create a device at a site",
         "tags": [
           "devices",
@@ -13738,6 +14173,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
         "summary": "Soft- or hard-delete a device",
         "tags": [
           "devices",
@@ -13800,6 +14240,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
         "summary": "Get a device by ID",
         "tags": [
           "devices",
@@ -13860,6 +14305,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
         "summary": "Update a device",
         "tags": [
           "devices",
@@ -13913,6 +14363,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
         "summary": "Delete a PV or inverter device's PV array config",
         "tags": [
           "devices",
@@ -13964,6 +14419,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
         "summary": "Get a PV or inverter device's PV array config",
         "tags": [
           "devices",
@@ -14025,6 +14485,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
         "summary": "Create or replace a PV or inverter device's PV array config",
         "tags": [
           "devices",
@@ -14078,6 +14543,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
         "summary": "Restore a soft-deleted device",
         "tags": [
           "devices",
@@ -14087,6 +14557,7 @@
     },
     "/api/edge-muxes": {
       "get": {
+        "description": "The boxes of the sites the caller can access.",
         "operationId": "list_edge_muxes_endpoint_api_edge_muxes_get",
         "responses": {
           "200": {
@@ -14104,6 +14575,11 @@
             "description": "Successful Response"
           }
         },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
         "summary": "List the paired edge muxes",
         "tags": [
           "edge-muxes"
@@ -14150,6 +14626,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
         "summary": "Unpair a site's edge mux",
         "tags": [
           "edge-muxes"
@@ -14193,6 +14674,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
         "summary": "Get a site's edge mux",
         "tags": [
           "edge-muxes"
@@ -14250,6 +14736,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
         "summary": "Pair an edge mux with a site",
         "tags": [
           "edge-muxes"
@@ -14304,6 +14795,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
         "summary": "Change a site's edge mux settings",
         "tags": [
           "edge-muxes"
@@ -14350,6 +14846,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
         "summary": "The points a site's edge mux reads",
         "tags": [
           "edge-muxes"
@@ -14396,6 +14897,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
         "summary": "Replace a site's edge mux token",
         "tags": [
           "edge-muxes"
@@ -14713,6 +15219,11 @@
             "description": "Successful Response"
           }
         },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
         "summary": "Health Modbus Client",
         "tags": [
           "health"
@@ -14781,6 +15292,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
         "summary": "Site Devices Health",
         "tags": [
           "health"
@@ -14836,6 +15352,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
         "summary": "Device Health",
         "tags": [
           "health"
@@ -14901,6 +15422,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
         "summary": "Every reading of the given trends' points over a window, as CSV (zipped when several)",
         "tags": [
           "historian-exports",
@@ -14910,7 +15436,7 @@
     },
     "/api/modbus-live-stream-raw-registers/sessions": {
       "delete": {
-        "description": "Cancel all active sessions and delete all Redis data for every session.",
+        "description": "Cancel and delete every session the caller can see (all of them for a caller that sees\nevery site).",
         "operationId": "delete_all_live_stream_sessions_api_modbus_live_stream_raw_registers_sessions_delete",
         "responses": {
           "200": {
@@ -14924,6 +15450,11 @@
             "description": "Successful Response"
           }
         },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
         "summary": "Delete All Live Stream Sessions",
         "tags": [
           "modbus-live-stream-raw-registers",
@@ -14931,7 +15462,7 @@
         ]
       },
       "get": {
-        "description": "List sessions with their configs and status.\n\n- Omit `status` → all sessions with data in Redis (active + stopped within TTL)\n- `?status=active` → only currently polling sessions\n- `?status=stopped` → only sessions that have ended but whose data is still in Redis",
+        "description": "List the sessions of the sites the caller can access, with their configs and status.\n\n- Omit `status` → all sessions with data in Redis (active + stopped within TTL)\n- `?status=active` → only currently polling sessions\n- `?status=stopped` → only sessions that have ended but whose data is still in Redis",
         "operationId": "list_live_stream_sessions_api_modbus_live_stream_raw_registers_sessions_get",
         "parameters": [
           {
@@ -14979,6 +15510,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
         "summary": "List Live Stream Sessions",
         "tags": [
           "modbus-live-stream-raw-registers",
@@ -14988,7 +15524,7 @@
     },
     "/api/modbus-live-stream-raw-registers/stream": {
       "post": {
-        "description": "Stream live Modbus raw register reads over Server-Sent Events.\n\nConnects to the target device, polls the specified register range at the given\ninterval, and emits SSE events until duration expires or the client disconnects.\n\nEvents:\n- connected: first event, contains session_id for use with the stop/delete endpoints\n- poll: one reading per interval with all register values\n- error: Modbus or connection error (stream continues unless unrecoverable)\n- done: emitted once when the session ends",
+        "description": "Stream live Modbus raw register reads over Server-Sent Events.\n\nConnects to the target device, polls the specified register range at the given\ninterval, and emits SSE events until duration expires or the client disconnects.\n`host`:`port` must be a device registered on `site_id` (or the aggregator its devices read\nthrough): 403 otherwise, and for a site the caller can't access; 404 for an unknown site.\n\nEvents:\n- connected: first event, contains session_id for use with the stop/delete endpoints\n- poll: one reading per interval with all register values\n- error: Modbus or connection error (stream continues unless unrecoverable)\n- done: emitted once when the session ends",
         "operationId": "start_live_stream_raw_registers_api_modbus_live_stream_raw_registers_stream_post",
         "requestBody": {
           "content": {
@@ -15015,6 +15551,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
         "summary": "Start Live Stream Raw Registers",
         "tags": [
           "modbus-live-stream-raw-registers",
@@ -15024,7 +15565,7 @@
     },
     "/api/modbus-live-stream-raw-registers/stream/{session_id}": {
       "delete": {
-        "description": "Stop polling and delete all Redis data for this session immediately.",
+        "description": "Stop polling and delete all Redis data for this session immediately (a no-op for an\nunknown or expired session).",
         "operationId": "delete_live_stream_raw_registers_api_modbus_live_stream_raw_registers_stream__session_id__delete",
         "parameters": [
           {
@@ -15059,6 +15600,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
         "summary": "Delete Live Stream Raw Registers",
         "tags": [
           "modbus-live-stream-raw-registers",
@@ -15067,9 +15613,9 @@
       }
     },
     "/api/modbus-live-stream-raw-registers/stream/{session_id}/resume": {
-      "get": {
+      "post": {
         "description": "Resume a stopped session under the same session_id. History continues accumulating.",
-        "operationId": "resume_live_stream_raw_registers_api_modbus_live_stream_raw_registers_stream__session_id__resume_get",
+        "operationId": "resume_live_stream_raw_registers_api_modbus_live_stream_raw_registers_stream__session_id__resume_post",
         "parameters": [
           {
             "in": "path",
@@ -15096,6 +15642,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
         "summary": "Resume Live Stream Raw Registers",
         "tags": [
           "modbus-live-stream-raw-registers",
@@ -15104,9 +15655,9 @@
       }
     },
     "/api/modbus-live-stream-raw-registers/stream/{session_id}/stop": {
-      "get": {
+      "post": {
         "description": "Stop polling. Redis data (session params + history) remains accessible until TTL expires.",
-        "operationId": "stop_live_stream_raw_registers_api_modbus_live_stream_raw_registers_stream__session_id__stop_get",
+        "operationId": "stop_live_stream_raw_registers_api_modbus_live_stream_raw_registers_stream__session_id__stop_post",
         "parameters": [
           {
             "in": "path",
@@ -15140,6 +15691,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
         "summary": "Stop Live Stream Raw Registers",
         "tags": [
           "modbus-live-stream-raw-registers",
@@ -15149,7 +15705,7 @@
     },
     "/api/modbus-live-stream-register-snapshot/registers": {
       "get": {
-        "description": "Return the last 10 decoded register reads for a live stream session.\n\nSnapshots are ordered newest-first. timestamps[j] corresponds to registers[i].values[j].\nReturns empty lists if no polls have been recorded yet.\nReturns 404 if the session is unknown or its data has expired (TTL elapsed).",
+        "description": "Return the last 10 decoded register reads for a live stream session.\n\nSnapshots are ordered newest-first. timestamps[j] corresponds to registers[i].values[j].\nReturns empty lists if no polls have been recorded yet.\nReturns 404 if the session is unknown or its data has expired (TTL elapsed), 403 if it is\na stream of a site the caller can't access.",
         "operationId": "get_live_stream_register_snapshot_api_modbus_live_stream_register_snapshot_registers_get",
         "parameters": [
           {
@@ -15186,6 +15742,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
         "summary": "Get Live Stream Register Snapshot",
         "tags": [
           "modbus-live-stream-register-snapshot",
@@ -15254,6 +15815,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
         "summary": "What a report on this site can contain: block kinds, statistics, site functions",
         "tags": [
           "reports",
@@ -15298,6 +15864,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
         "summary": "Delete all of a site's reports",
         "tags": [
           "reports",
@@ -15416,6 +15987,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
         "summary": "List a site's reports (without their data)",
         "tags": [
           "reports",
@@ -15468,6 +16044,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
         "summary": "Request a report (from a template or an inline definition)",
         "tags": [
           "reports",
@@ -15520,6 +16101,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
         "summary": "Delete a report",
         "tags": [
           "reports",
@@ -15570,6 +16156,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
         "summary": "Get a report, with its data once generated",
         "tags": [
           "reports",
@@ -15623,6 +16214,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
         "summary": "Generate a report again (same definition and window, current data)",
         "tags": [
           "reports",
@@ -15670,6 +16266,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
         "summary": "List a site's report schedules",
         "tags": [
           "reports",
@@ -15722,6 +16323,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
         "summary": "Schedule a template's report",
         "tags": [
           "reports",
@@ -15775,6 +16381,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
         "summary": "Delete a report schedule",
         "tags": [
           "reports",
@@ -15825,6 +16436,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
         "summary": "Get a report schedule",
         "tags": [
           "reports",
@@ -15886,6 +16502,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
         "summary": "Update a report schedule",
         "tags": [
           "reports",
@@ -15933,6 +16554,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
         "summary": "List a site's report templates",
         "tags": [
           "reports",
@@ -15985,6 +16611,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
         "summary": "Create a report template",
         "tags": [
           "reports",
@@ -16038,6 +16669,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
         "summary": "Delete a report template",
         "tags": [
           "reports",
@@ -16088,6 +16724,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
         "summary": "Get a report template",
         "tags": [
           "reports",
@@ -16149,6 +16790,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
         "summary": "Update a report template",
         "tags": [
           "reports",
@@ -16176,6 +16822,11 @@
             "description": "Successful Response"
           }
         },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
         "summary": "The panel types a dashboard may hold, with their limits",
         "tags": [
           "site-dashboards",
@@ -16224,6 +16875,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
         "summary": "List a site's dashboards, in order",
         "tags": [
           "site-dashboards",
@@ -16276,6 +16932,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
         "summary": "Create a dashboard",
         "tags": [
           "site-dashboards",
@@ -16334,6 +16995,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
         "summary": "Set the order of a site's dashboards",
         "tags": [
           "site-dashboards",
@@ -16392,6 +17058,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
         "summary": "Rank a site's dashboards for the Sites page",
         "tags": [
           "site-dashboards",
@@ -16445,6 +17116,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
         "summary": "Delete a dashboard",
         "tags": [
           "site-dashboards",
@@ -16495,6 +17171,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
         "summary": "Get a dashboard",
         "tags": [
           "site-dashboards",
@@ -16556,6 +17237,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
         "summary": "Update a dashboard",
         "tags": [
           "site-dashboards",
@@ -16599,6 +17285,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
         "summary": "List the endpoints a site's profile declares",
         "tags": [
           "site-functions",
@@ -16736,6 +17427,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
         "summary": "Inverter availability (%): share of inverter_state samples in mppt or derating",
         "tags": [
           "site-functions",
@@ -16873,6 +17569,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
         "summary": "Plant inverter availability (%): pooled over the plant controller's inv01..04_mode",
         "tags": [
           "site-functions",
@@ -17021,6 +17722,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
         "summary": "BESS 1 + BESS 2 + PV 1 active power series (kW), with peak and average",
         "tags": [
           "site-functions",
@@ -17169,6 +17875,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
         "summary": "BESS 1 + BESS 2 + PV 1 reactive power series (kvar), with peak and average",
         "tags": [
           "site-functions",
@@ -17331,6 +18042,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
         "summary": "BESS 1's round trip efficiency (%) over time, each value over the last lookback_days",
         "tags": [
           "site-functions",
@@ -17459,6 +18175,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
         "summary": "BESS 1's round trip efficiency (%), corrected for its change in SoC",
         "tags": [
           "site-functions",
@@ -17621,6 +18342,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
         "summary": "BESS 2's round trip efficiency (%) over time, each value over the last lookback_days",
         "tags": [
           "site-functions",
@@ -17749,6 +18475,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
         "summary": "BESS 2's round trip efficiency (%), corrected for its change in SoC",
         "tags": [
           "site-functions",
@@ -17897,6 +18628,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
         "summary": "Cumulative energy (kWh) at each sample, site total then each device, from each device's active_power",
         "tags": [
           "site-functions",
@@ -18025,6 +18761,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
         "summary": "Energy (kWh) per device and in total, integrated from each device's active_power",
         "tags": [
           "site-functions",
@@ -18173,6 +18914,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
         "summary": "The POI meter's active power series (kW), with peak and average",
         "tags": [
           "site-functions",
@@ -18321,6 +19067,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
         "summary": "Point-of-interconnection active power series, with peak and average (kW)",
         "tags": [
           "site-functions",
@@ -18469,6 +19220,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
         "summary": "The POI meter's reactive power series (kvar), with peak and average",
         "tags": [
           "site-functions",
@@ -18478,6 +19234,7 @@
     },
     "/api/site-profiles": {
       "get": {
+        "description": "Profiles held by a site the caller can't access are left out.",
         "operationId": "get_site_profiles_api_site_profiles_get",
         "responses": {
           "200": {
@@ -18495,6 +19252,11 @@
             "description": "Successful Response"
           }
         },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
         "summary": "List the registered site profiles and the site holding each",
         "tags": [
           "site-profiles",
@@ -18504,6 +19266,7 @@
     },
     "/api/sites": {
       "get": {
+        "description": "The sites the caller can access.",
         "operationId": "get_all_sites_endpoint_api_sites_get",
         "parameters": [
           {
@@ -18545,6 +19308,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
         "summary": "List all sites",
         "tags": [
           "sites",
@@ -18585,6 +19353,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
         "summary": "Create a site",
         "tags": [
           "sites",
@@ -18628,6 +19401,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
         "summary": "Get a site with its devices and their categorized points",
         "tags": [
           "sites",
@@ -18699,6 +19477,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
         "summary": "Soft- or hard-delete a site",
         "tags": [
           "sites",
@@ -18752,6 +19535,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
         "summary": "Get a site by ID",
         "tags": [
           "sites",
@@ -18803,6 +19591,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
         "summary": "Update a site",
         "tags": [
           "sites",
@@ -18894,6 +19687,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
         "summary": "Get the ALARM-class points that are set, per device",
         "tags": [
           "sites",
@@ -18942,6 +19740,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
         "summary": "Get the PV array configs of a site's devices",
         "tags": [
           "sites",
@@ -18986,6 +19789,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
         "summary": "Restore a soft-deleted site",
         "tags": [
           "sites",
@@ -19040,6 +19848,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
         "summary": "Delete a site's single line diagram",
         "tags": [
           "sites",
@@ -19091,6 +19904,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
         "summary": "Get a site's single line diagram",
         "tags": [
           "sites",
@@ -19153,6 +19971,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
         "summary": "Create or replace a site's single line diagram",
         "tags": [
           "sites",
@@ -19207,6 +20030,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
         "summary": "Get the live values of a site's SLD elements that are linked to devices",
         "tags": [
           "sites",

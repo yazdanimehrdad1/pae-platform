@@ -19,6 +19,7 @@ from datetime import timedelta
 
 import httpx
 import pytest
+from doubles.accounts import Authenticator, create_admin
 from doubles.backend_ot_fake import FakeBackendOt
 from doubles.fakes import (
     FIXED_NOW,
@@ -458,6 +459,8 @@ class TestBackendOtConnector:
 
 
 class TestTestRunApi:
+    authenticator: Authenticator
+
     @pytest.fixture
     async def app_client(self) -> httpx.AsyncClient:
         settings = make_settings(ANTHROPIC_API_KEY="test-key", TOOL_HISTORY_SAMPLES="4")
@@ -470,17 +473,20 @@ class TestTestRunApi:
         )
         await services.site_profiles.sync_site(SITE_ID)
         await services.site_profiles.approve(SITE_ID, ADMIN)
-        await services.auth.create_user(ADMIN, "Root", "admin", "correct horse battery")
+        _, self.authenticator = await create_admin(
+            services.auth, ADMIN, "Root", "correct horse battery", "site_admin", site_ids=[SITE_ID]
+        )
         await services.auth.create_user(
-            "ana@example.com", "Ana", "engineer", "correct horse battery"
+            "ana@example.com", "Ana", "engineer", "correct horse battery", all_sites=True
         )
         transport = httpx.ASGITransport(app=create_app(settings, services))
         return httpx.AsyncClient(transport=transport, base_url="http://test")
 
     async def login(self, client: httpx.AsyncClient, email: str) -> None:
-        response = await client.post(
-            "/api/v1/auth/login", json={"email": email, "password": "correct horse battery"}
-        )
+        body = {"email": email, "password": "correct horse battery"}
+        if email == ADMIN:
+            body["code"] = self.authenticator.code()
+        response = await client.post("/api/v1/auth/login", json=body)
         assert response.status_code == 200, response.text
 
     async def test_admin_sees_what_the_ai_would_get(self, app_client: httpx.AsyncClient) -> None:

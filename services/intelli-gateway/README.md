@@ -98,7 +98,7 @@ Conversations live in memory and are lost on restart.
 | `GET /api/healthz` | Liveness check. |
 | `GET /api/v1/sites/{site_id}/forecast/series?start=&end=` | The PV forecast over a window: per 15-minute interval the site's AC kW, each PV device's AC kW, and the weather (GHI, air temperature, wind, cloud cover). Each interval comes from the newest forecast issued at or before its start (past = what was forecast then, future = latest). Used by the web-plusdas Historian. |
 | `GET /api/v1/forecast/health` | Active provider, fallbacks, last attempt and success per site. |
-| `POST /api/v1/forecast/refresh` | Fetch new forecasts now (`?site_id=` for one site). Needs the `admin` role. |
+| `POST /api/v1/forecast/refresh` | Fetch new forecasts now (`?site_id=` for one site). Needs a site admin of that site (every site: a super admin). |
 | `GET /api/v1/site-profiles` | Admin: every synced or onboarded site, its approved version and pending change count. `POST /api/v1/site-profiles/sync` reads every site from backend-ot now. |
 | `GET /api/v1/sites/{site_id}/profile` | Admin: the approved profile (what the AI knows of the site's facts). `.../profile/versions` lists every approved version. |
 | `GET /api/v1/sites/{site_id}/profile/changes` | Admin: differences between backend-ot (as last read) and the approved profile, each with a `change_id`. `POST .../profile/sync` reads backend-ot now. |

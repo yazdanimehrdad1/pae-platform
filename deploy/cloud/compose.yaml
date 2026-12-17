@@ -9,8 +9,14 @@
 # - Non-secret settings come from config/<env>.env; secrets come from the per-service env files
 #   that deploy.sh writes from Secret Manager into /opt/pae/env/ (root only, 0600).
 # - Data lives on the data disk (/mnt/pae-data/volumes/<volume>), which the daily snapshots cover.
-# - Only web-plusdas is published (port 80); the firewall admits it from Google's IAP range only.
+# - Only web-plusdas is published (port 80). The firewall admits it from Google's IAP range, from
+#   Google's load balancer once the environment has a PUBLIC_DOMAIN (HTTPS ends at the load
+#   balancer; prod for real clients), and from the internet only with PUBLIC_HTTP=true (dev demos).
 #   powerflow's Modbus server (502) stays on the internal network.
+# - Networks (bottom of this file): each database is reachable only from its own service; the
+#   services reach each other only where they call each other (web-plusdas -> all three,
+#   intelli-gateway <-> backend-ot, backend-ot -> powerflow's Modbus server). backend-ot also
+#   checks a signed access token on every request (issuer: intelli-gateway, AUTH_ISSUER).
 name: pae
 
 x-logging: &logging
@@ -37,6 +43,7 @@ services:
     healthcheck:
       <<: *postgres-healthcheck
       test: ["CMD-SHELL", "pg_isready -U pae_backend_ot_user -d pae_backend_ot"]
+    networks: [backend-ot-data]
     deploy:
       resources: {limits: {memory: 1g}}
     logging: *logging
@@ -51,6 +58,7 @@ services:
       interval: 5s
       timeout: 3s
       retries: 10
+    networks: [backend-ot-data]
     deploy:
       resources: {limits: {memory: 256m}}
     logging: *logging
@@ -66,6 +74,7 @@ services:
     env_file: [/opt/pae/env/backend-ot.env]
     environment: &backend-ot-env
       - LOG_LEVEL=${LOG_LEVEL}
+      - DEPLOY_ENV=${DEPLOY_ENV:-prod} # dev | prod (deploy.sh); unset = prod, the strictest
       - RUN_MIGRATIONS_ON_START=false
       - POSTGRES_HOST=backend-ot-postgres
       - POSTGRES_PORT=5432
@@ -77,6 +86,11 @@ services:
       - AGGREGATOR_MODBUS_HOST=${AGGREGATOR_MODBUS_HOST}
       - AGGREGATOR_MODBUS_PORT=${AGGREGATOR_MODBUS_PORT}
       - POLL_INTERVAL_SECONDS=${POLL_INTERVAL_SECONDS:-10}
+      # Who issues the access tokens it accepts (OIDC discovery under this URL). Keycloak later:
+      # its realm URL; nothing else changes.
+      - AUTH_ISSUER=http://intelli-gateway:8000/api
+      - AUTH_AUDIENCE=backend-ot
+    networks: [backend-ot-data]
     depends_on:
       backend-ot-postgres: {condition: service_healthy}
     logging: *logging
@@ -92,6 +106,7 @@ services:
       timeout: 5s
       retries: 12
       start_period: 20s
+    networks: [backend-ot-data, services, powerflow-modbus]
     depends_on: # backend-ot-migrate has already run (deploy.sh)
       backend-ot-postgres: {condition: service_healthy}
       backend-ot-redis: {condition: service_healthy}
@@ -112,6 +127,7 @@ services:
     healthcheck:
       <<: *postgres-healthcheck
       test: ["CMD-SHELL", "pg_isready -U intelli_gateway -d intelli_gateway"]
+    networks: [intelli-gateway-data]
     deploy:
       resources: {limits: {memory: 512m}}
     logging: *logging
@@ -122,6 +138,7 @@ services:
     env_file: [/opt/pae/env/intelli-gateway.env] # ANTHROPIC_API_KEY, OPEN_METEO_API_KEY, DATABASE_URL
     environment:
       - LOG_LEVEL=${LOG_LEVEL}
+      - DEPLOY_ENV=${DEPLOY_ENV:-prod} # dev | prod (deploy.sh); unset = prod, the strictest
       - API_HOST=0.0.0.0
       - API_PORT=8000
       - USE_FAKE_DATA=false
@@ -130,6 +147,12 @@ services:
       - BOOTSTRAP_ADMIN_EMAIL=${BOOTSTRAP_ADMIN_EMAIL}
       # The demo login's address (dev only: prod has no demo password, so no demo account).
       - DEMO_USER_EMAIL=${DEMO_USER_EMAIL:-}
+      # true when the environment is served over HTTPS (deploy.sh sets it from PUBLIC_DOMAIN):
+      # the browser then sends the login cookie over HTTPS only.
+      - SESSION_COOKIE_SECURE=${SESSION_COOKIE_SECURE:-false}
+      # The `iss` of the tokens it signs (JWT_SIGNING_KEY, from Secret Manager): backend-ot's AUTH_ISSUER.
+      - AUTH_TOKEN_ISSUER=http://intelli-gateway:8000/api
+    networks: [intelli-gateway-data, services]
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/api/readyz')"]
       interval: 10s
@@ -155,6 +178,7 @@ services:
     healthcheck:
       <<: *postgres-healthcheck
       test: ["CMD-SHELL", "pg_isready -U powerflow -d powerflow"]
+    networks: [powerflow-data]
     deploy:
       resources: {limits: {memory: 512m}}
     logging: *logging
@@ -165,6 +189,7 @@ services:
     env_file: [/opt/pae/env/powerflow.env] # DATABASE_URL
     environment:
       - LOG_LEVEL=${LOG_LEVEL}
+      - DEPLOY_ENV=${DEPLOY_ENV:-prod} # dev | prod (deploy.sh); unset = prod, the strictest
       - MODBUS_HOST=0.0.0.0
       - MODBUS_PORT=502
       - PROFILES_DIR=profiles
@@ -172,6 +197,9 @@ services:
       - ACTIVE_SITE=
     volumes:
       - powerflow-profiles:/app/profiles
+    # Its HTTP API checks no token yet: only nginx (web-plusdas, after the login check) reaches it,
+    # plus backend-ot on the Modbus network (it polls the simulated sites; port 502).
+    networks: [powerflow-data, powerflow-web, powerflow-modbus]
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/api/health')"]
       interval: 10s
@@ -194,6 +222,7 @@ services:
       - API_UPSTREAM=http://backend-ot:8000
       - POWERFLOW_UPSTREAM=http://powerflow:8000
       - INTELLI_GATEWAY_UPSTREAM=http://intelli-gateway:8000
+    networks: [services, powerflow-web]
     healthcheck:
       # 127.0.0.1, not localhost: busybox resolves localhost to ::1 and nginx listens on IPv4 only.
       test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/"]
@@ -222,3 +251,16 @@ volumes:
   powerflow-profiles:
     <<: *data-volume
     driver_opts: {type: none, o: bind, device: /mnt/pae-data/volumes/powerflow-profiles}
+
+# Who can reach whom (see the top of this file). Plain bridge networks: outbound internet stays
+# open (Claude, the weather source, sites' cloud links).
+networks:
+  backend-ot-data: {}
+  intelli-gateway-data: {}
+  powerflow-data: {}
+  # web-plusdas, backend-ot, intelli-gateway.
+  services: {}
+  # web-plusdas -> powerflow's HTTP API.
+  powerflow-web: {}
+  # backend-ot -> powerflow's Modbus server.
+  powerflow-modbus: {}

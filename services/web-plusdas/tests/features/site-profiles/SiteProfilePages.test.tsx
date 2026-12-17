@@ -10,7 +10,7 @@ import { AuthProvider } from '@/shared/contexts/auth';
 import SiteProfilesPage from '@/features/site-profiles/SiteProfilesPage';
 import SiteProfileDetailPage from '@/features/site-profiles/SiteProfileDetailPage';
 
-const ADMIN: MeResponse = { id: 1, email: 'root@example.com', display_name: 'Root', role: 'admin' };
+const ADMIN: MeResponse = { id: 1, email: 'root@example.com', display_name: 'Root', role: 'site_admin', all_sites: true, site_ids: [], mfa_enabled: false, mfa_setup_required: false };
 const FETCHED_AT = '2026-11-07T10:00:00Z';
 const NEW_SITE: SiteProfileStatus = { site_id: 1001, name: 'Powerflow 2BESS 1PV', approved_version: null, pending_changes: 3, fetched_at: FETCHED_AT };
 const PENDING: PendingChanges = {

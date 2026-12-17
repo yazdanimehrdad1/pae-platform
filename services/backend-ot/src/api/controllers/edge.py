@@ -10,6 +10,7 @@ from edge.ingest import sort_upload, store_upload
 from edge.poll_plan import build_poll_plan
 from edge.tokens import hash_token, new_token
 from helpers.sites import get_complete_site_data_with_points
+from logger import get_logger
 from schemas.edge import (
     EdgeFingerprintResponse,
     EdgeMuxResponse,
@@ -23,6 +24,8 @@ from schemas.edge import (
 )
 from schemas.edge.internal import EdgeMux
 from utils.exceptions import ConflictError, NotFoundError, UnauthorizedError
+
+logger = get_logger(__name__)
 
 
 async def _current_fingerprint(mux: EdgeMux) -> str:
@@ -108,18 +111,31 @@ async def get_edge_mux_poll_plan(site_id: int) -> EdgePollPlan:
 
 # --- The box: token auth ---
 
-async def authenticate_edge_mux(token: str | None) -> EdgeMux:
-    """The box this token belongs to. 401 for a missing or unknown token; 409 if its site isn't in edge mode."""
+def _reject_token(reason: str, client_ip: str | None, message: str) -> UnauthorizedError:
+    """Log the refusal (event edge_token_rejected, the caller's address, never the token)."""
+    logger.warning(
+        f"edge_token_rejected reason={reason} client_ip={client_ip}",
+        extra={"event": "edge_token_rejected", "reason": reason, "client_ip": client_ip},
+    )
+    return UnauthorizedError(message)
+
+
+async def authenticate_edge_mux(token: str | None, client_ip: str | None = None) -> EdgeMux:
+    """The box this token belongs to. 401 for a missing or unknown token; 409 if its site isn't in
+    edge mode. An accepted token notes when and from where it was used (at most once a minute)."""
     if not token:
-        raise UnauthorizedError("Missing edge mux token (Authorization: Bearer <token>)")
+        raise _reject_token(
+            "missing", client_ip, "Missing edge mux token (Authorization: Bearer <token>)"
+        )
     mux = await edge_muxes_db.find_edge_mux_by_token_hash(hash_token(token))
     if mux is None:
-        raise UnauthorizedError("Unknown edge mux token")
+        raise _reject_token("unknown", client_ip, "Unknown edge mux token")
     site = await sites_db.get_site_by_id(mux.site_id)
     if site is None:
         raise UnauthorizedError("The site this box was paired with no longer exists")
     if site.acquisition_mode != "edge":
         raise ConflictError(f"Site {mux.site_id} is in {site.acquisition_mode} mode: the cloud polls it, not a box")
+    await edge_muxes_db.record_token_use(mux.site_id, client_ip)
     return mux
 
 

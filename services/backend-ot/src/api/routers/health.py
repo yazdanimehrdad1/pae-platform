@@ -6,8 +6,9 @@ from collections.abc import Sequence
 from functools import partial
 from typing import Any
 
-from fastapi import APIRouter, HTTPException, Response, status
+from fastapi import APIRouter, Depends, HTTPException, Response, status
 
+from api.auth import authorize
 from api.controllers.devices import get_all_devices, get_device_by_id
 from cache.connection import check_redis_health
 from config import settings
@@ -27,7 +28,10 @@ from schemas.internal_models import ModbusEndpoint
 from services.modbus.endpoint_gate import endpoint_gate
 from services.modbus.session import can_connect, get_modbus_executor, read_one_register
 
+# Open: container liveness/readiness (Docker and deploy health checks, no login).
 router = APIRouter()
+# Login needed: these open Modbus sessions.
+probe_router = APIRouter(dependencies=[Depends(authorize())])
 
 
 def _busy_detail(endpoint: ModbusEndpoint) -> str:
@@ -73,7 +77,7 @@ async def readiness_check(response: Response) -> dict[str, Any]:
     }
 
 
-@router.get("/health_modbus_client", response_model=HealthResponse)
+@probe_router.get("/health_modbus_client", response_model=HealthResponse)
 async def health_modbus_client():
     """Connects to the global aggregator and reads one register to confirm end-to-end communication.
 
@@ -185,7 +189,7 @@ async def _cloud_poll_aggregator(site_id: int) -> ModbusEndpoint:
     return ModbusEndpoint(host=settings.modbus_host, port=settings.modbus_port)
 
 
-@router.get(
+@probe_router.get(
     "/healthz/site/{site_id}", response_model=SiteDevicesHealthResponse, responses=_EDGE_SITE_NOT_PROBED
 )
 async def site_devices_health(site_id: int):
@@ -217,7 +221,7 @@ async def site_devices_health(site_id: int):
     )
 
 
-@router.get(
+@probe_router.get(
     "/healthz/site/{site_id}/device/{device_id}",
     response_model=DeviceHealthStatus,
     responses=_EDGE_SITE_NOT_PROBED,

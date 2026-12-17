@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import sys
 import time
 import urllib.error
@@ -27,9 +28,19 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 CONTRACT_PATH = REPO_ROOT / "contracts" / "modbus" / "mock-modbus.devices.json"
 SITE_NAME = "Alpha Solar Farm"
 
+# backend-ot needs an access token on every route but the health checks: `make e2e` puts a
+# 5-minute one for the dev stack's admin in BACKEND_OT_TOKEN (intelli-gateway's access-token).
+TOKEN_ENV = "BACKEND_OT_TOKEN"
+
+
+def _auth_headers() -> dict[str, str]:
+    token = os.environ.get(TOKEN_ENV, "").strip()
+    return {"Authorization": f"Bearer {token}"} if token else {}
+
 
 def _get(api: str, path: str) -> Any:
-    with urllib.request.urlopen(f"{api}{path}", timeout=10) as response:
+    request = urllib.request.Request(f"{api}{path}", headers=_auth_headers())
+    with urllib.request.urlopen(request, timeout=10) as response:
         return json.load(response)
 
 

@@ -9,11 +9,13 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 
 from api.error_handling import app_error_handler
+from api.middleware.audit import record_audit_event
 from api.middleware.time_range import validate_time_range
 
 # Router imports
 from api.routers import (
     alarms,
+    audit_events,
     cloud_links,
     csv_exports,
     device_points,
@@ -43,6 +45,7 @@ from helpers.alarms.profile_sync import sync_all_sites_profile_alarms
 from helpers.profile_points.sync import sync_all_sites_profile_points
 from logger import get_logger, setup_logging
 from scheduler.engine import start_scheduler, stop_scheduler
+from services.auth.token_verifier import JwksTokenVerifier, TokenVerifier
 from services.modbus.session import shutdown_modbus_executor
 from utils.exceptions import AppError
 
@@ -96,26 +99,42 @@ async def lifespan(_: FastAPI):
     await close_all_db_connections()
 
 
-def create_app() -> FastAPI:
+def create_app(token_verifier: TokenVerifier | None = None) -> FastAPI:
     """
     Create and configure the FastAPI application.
+
+    Args:
+        token_verifier: checks the bearer tokens of every /api route but healthz, readyz and
+            /api/edge/*; defaults to the AUTH_ISSUER's JWKS (tests pass one with their own key)
 
     Returns:
         Configured FastAPI app instance
     """
+    # The interactive docs and the live schema only locally; the published contract comes from
+    # app.openapi() (make contract), which works either way.
+    local = settings.deploy_env == "local"
     app = FastAPI(
         title="PAE Backend OT",
         description="Modbus TCP service for polling and storing time-series data",
-        version="6.0.0",
+        version="7.0.0",
         lifespan=lifespan,
+        docs_url="/docs" if local else None,
+        redoc_url="/redoc" if local else None,
+        openapi_url="/openapi.json" if local else None,
     )
 
+    app.state.token_verifier = token_verifier or JwksTokenVerifier.from_settings()
     app.middleware("http")(validate_time_range)
+    # Records every authenticated change request (api/middleware/audit.py).
+    app.middleware("http")(record_audit_event)
     # One place maps every AppError to its status code and {"detail": {error, message, ...}}.
     app.add_exception_handler(AppError, app_error_handler)
 
     # Mount routers with /api prefix
+    # Every router below requires a bearer token (api/auth.py) except health.router
+    # (/healthz, /readyz) and edge.router (the box's own token).
     app.include_router(health.router, prefix="/api", tags=["health"])
+    app.include_router(health.probe_router, prefix="/api", tags=["health"])
     app.include_router(devices.router, prefix="/api", tags=["devices"])
     app.include_router(sites.router, prefix="/api", tags=["sites"])
     app.include_router(csv_exports.router, prefix="/api", tags=["csv-exports"])
@@ -133,6 +152,7 @@ def create_app() -> FastAPI:
     app.include_router(cloud_links.router, prefix="/api", tags=["cloud-links"])
     app.include_router(edge_muxes.router, prefix="/api", tags=["edge-muxes"])
     app.include_router(edge.router, prefix="/api", tags=["edge"])
+    app.include_router(audit_events.router, prefix="/api", tags=["audit-events"])
 
     logger.info("FastAPI application created")
     return app

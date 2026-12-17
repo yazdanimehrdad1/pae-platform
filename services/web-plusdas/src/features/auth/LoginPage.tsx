@@ -1,17 +1,20 @@
 import { useState } from "react";
 import { Navigate, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "@/shared/hooks/useAuth";
-import { getErrorMessage, isUnauthorized } from "@/api/client";
+import { errorCode, getErrorMessage, isUnauthorized } from "@/api/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Loader2, BarChart3 } from "lucide-react";
 
-// Accounts are created by an admin (no self-signup); the role comes with the account.
+// Accounts are created by a super admin (no self-signup); the role comes with the account. An
+// account with two-factor sign-in gets a second step: the code from its authenticator app.
 export default function Login() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [code, setCode] = useState("");
+  const [needsCode, setNeedsCode] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -27,13 +30,22 @@ export default function Login() {
     setError(null);
     setIsSubmitting(true);
     try {
-      await login(email.trim(), password);
+      await login(email.trim(), password, needsCode ? code.trim() : undefined);
       navigate(from, { replace: true });
     } catch (loginError) {
-      setPassword("");
-      setError(isUnauthorized(loginError)
-        ? "Wrong email or password."
-        : `Could not sign in: ${getErrorMessage(loginError)}`);
+      if (errorCode(loginError) === "mfa_required") {
+        setNeedsCode(true);
+      } else if (needsCode && isUnauthorized(loginError)) {
+        setCode("");
+        setError("Wrong or expired code. Enter the current code from your app.");
+      } else {
+        setPassword("");
+        setNeedsCode(false);
+        setCode("");
+        setError(isUnauthorized(loginError)
+          ? "Wrong email or password."
+          : `Could not sign in: ${getErrorMessage(loginError)}`);
+      }
     } finally {
       setIsSubmitting(false);
     }
@@ -83,6 +95,24 @@ export default function Login() {
                   required
                 />
               </div>
+
+              {needsCode && (
+                <div className="space-y-2">
+                  <Label htmlFor="code">Authentication code</Label>
+                  <Input
+                    id="code"
+                    inputMode="numeric"
+                    autoComplete="one-time-code"
+                    pattern="[0-9 ]{6,7}"
+                    maxLength={7}
+                    autoFocus
+                    value={code}
+                    onChange={(event) => setCode(event.target.value)}
+                    required
+                  />
+                  <p className="text-xs text-muted-foreground">The 6-digit code from your authenticator app.</p>
+                </div>
+              )}
 
               {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
 

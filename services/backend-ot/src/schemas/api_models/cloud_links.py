@@ -9,6 +9,9 @@ from typing import Literal, Self
 
 from pydantic import BaseModel, Field, model_validator
 
+from constants.network import NETWORK_BLOCKED_HOST_MESSAGE
+from utils.outbound_hosts import is_forbidden_outbound_host
+
 # vpn        - Modbus runs inside a VPN between the cloud and the site
 # allow_list - plain Modbus over the internet to a site address that allows only the cloud's egress IP
 CloudLinkType = Literal["vpn", "allow_list"]
@@ -33,6 +36,8 @@ class CloudLinkUpsertRequest(BaseModel):
     def _allow_list_needs_accepted_risk(self) -> Self:
         if self.aggregator_host.strip() == "":
             raise ValueError("aggregator_host must not be blank")
+        if is_forbidden_outbound_host(self.aggregator_host):
+            raise ValueError(f"aggregator_host {NETWORK_BLOCKED_HOST_MESSAGE}")
         if self.link_type == "allow_list" and not self.allow_list_risk_accepted:
             raise ValueError("an allow_list link needs allow_list_risk_accepted=true")
         return self

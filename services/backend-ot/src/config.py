@@ -5,6 +5,7 @@ Environment-driven configuration with validation and type safety.
 """
 
 from pathlib import Path
+from typing import Literal
 
 from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -25,6 +26,10 @@ class Settings(BaseSettings):
         # (e.g. legacy MAIN_SEL_751_POLL_*); don't fail startup on them.
         extra="ignore",
     )
+
+    # Where the service runs: local (laptop, tests), dev or prod (the clouds; deploy.sh sets it).
+    # Outside local: no /docs, /redoc or /openapi.json (`make contract` still renders the spec).
+    deploy_env: Literal["local", "dev", "prod"] = Field(default="local", alias="DEPLOY_ENV")
 
     # Modbus Configuration
     modbus_host: str = Field(default="localhost", alias="AGGREGATOR_MODBUS_HOST")
@@ -116,6 +121,16 @@ class Settings(BaseSettings):
     report_worker_interval_seconds: int = Field(default=5, ge=1, alias="REPORT_WORKER_INTERVAL_SECONDS")
     # How often due report schedules are checked (a scheduled report starts at most this late)
     report_schedule_interval_seconds: int = Field(default=60, ge=5, alias="REPORT_SCHEDULE_INTERVAL_SECONDS")
+
+    # Authentication: bearer tokens (JWT) from an OIDC issuer, checked against its JWKS. Trusting
+    # another identity provider (e.g. Keycloak) is only a change of these values.
+    # The token's `iss`; its discovery document is <issuer>/.well-known/openid-configuration.
+    auth_issuer: str = Field(default="http://intelli-gateway:8000/api", min_length=1, alias="AUTH_ISSUER")
+    # The `aud` a token must name to be accepted here.
+    auth_audience: str = Field(default="backend-ot", min_length=1, alias="AUTH_AUDIENCE")
+    # How long fetched signing keys are used before the JWKS is fetched again (an unknown key id
+    # refetches sooner).
+    auth_jwks_cache_seconds: int = Field(default=3600, ge=60, alias="AUTH_JWKS_CACHE_SECONDS")
 
     # Instance identification (scheduler leader identity)
     pod_name: str = Field(default="", alias="POD_NAME")  # Falls back to HOSTNAME if not set

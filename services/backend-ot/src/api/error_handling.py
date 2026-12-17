@@ -36,7 +36,11 @@ async def app_error_handler(_: Request, error: Exception) -> JSONResponse:
     """Answer an AppError with its status code and structured detail."""
     if not isinstance(error, AppError):  # registered for AppError only
         raise error
-    return JSONResponse(status_code=error.http_status_code, content={"detail": app_error_detail(error)})
+    return JSONResponse(
+        status_code=error.http_status_code,
+        content={"detail": app_error_detail(error)},
+        headers=error.http_headers or None,
+    )
 
 
 def _with_internal_error(endpoint: Callable[..., Awaitable[Any]]) -> Callable[..., Awaitable[Any]]:
