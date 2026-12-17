@@ -58,7 +58,7 @@ help:
 	@echo "  down-all         DESTRUCTIVE: down + delete volumes, images, network"
 	@echo ""
 	@echo "Users (in the running container; from the repo root for the dev stack):"
-	@echo "  create-user EMAIL=... [ROLE=engineer|admin|super_admin] [DISPLAY_NAME=...]"
+	@echo "  create-user EMAIL=... [ROLE=engineer|site_admin|super_admin] [DISPLAY_NAME=...]"
 	@echo "  set-password / disable-user / enable-user EMAIL=..."
 	@echo "  seed-knowledge SEED=<seed> [SITE=<id>] [BY=<email>]  engineer knowledge from dev_seeds/"
 
@@ -150,7 +150,7 @@ clean:
 MANAGE_USERS := $(COMPOSE) exec $(APP) python -m intelli_gateway.manage_users
 
 create-user:
-	@test -n "$(EMAIL)" || { echo "usage: make create-user EMAIL=<email> [ROLE=engineer|admin|super_admin] [DISPLAY_NAME=...]"; exit 2; }
+	@test -n "$(EMAIL)" || { echo "usage: make create-user EMAIL=<email> [ROLE=engineer|site_admin|super_admin] [DISPLAY_NAME=...]"; exit 2; }
 	$(MANAGE_USERS) create --email "$(EMAIL)" --role "$(or $(ROLE),engineer)" --display-name "$(DISPLAY_NAME)"
 
 set-password:

@@ -64,7 +64,7 @@ help:
 	@echo "  e2e-auth           check backend-ot refuses every call without a valid token, and nginx's login gate"
 	@echo "  seed-ai-2bess-1pv  the AI assistant's knowledge for 2bess_1pv (needs its AI site profile approved)"
 	@echo "  (logins: admin@plusdas.local / admin-password and demo@plusdas.local / demo-password, created by make up)"
-	@echo "  create-user EMAIL=... [ROLE=engineer|admin|super_admin] [DISPLAY_NAME=...]  (asks for the password)"
+	@echo "  create-user EMAIL=... [ROLE=engineer|site_admin|super_admin] [DISPLAY_NAME=...]  (asks for the password)"
 	@echo "  set-password / disable-user / enable-user EMAIL=..."
 	@echo ""
 	@echo "Mobile app on a phone (Expo Go, same Wi-Fi):"
