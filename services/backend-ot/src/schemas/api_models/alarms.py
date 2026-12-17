@@ -214,11 +214,11 @@ class SiteActiveAlarms(BaseModel):
 
 
 class ActiveAlarmsSummaryResponse(BaseModel):
-    """Active alarms across every site: what an app-wide indicator (the sidebar bell) shows."""
+    """Active alarms across the caller's sites: what an app-wide indicator (the sidebar bell) shows."""
 
-    high_count: int = Field(..., description="Active HIGH events across all sites")
-    medium_count: int = Field(..., description="Active MEDIUM events across all sites")
-    low_count: int = Field(..., description="Active LOW events across all sites")
+    high_count: int = Field(..., description="Active HIGH events across the caller's sites")
+    medium_count: int = Field(..., description="Active MEDIUM events across the caller's sites")
+    low_count: int = Field(..., description="Active LOW events across the caller's sites")
     sites: list[SiteActiveAlarms] = Field(
         ..., description="Only sites with at least one active event, by site_id"
     )

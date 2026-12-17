@@ -8,8 +8,8 @@ from fastapi import APIRouter, Depends, Query
 from intelli_gateway.api.dependencies import (
     get_forecast_service,
     get_request_context,
-    require_role,
     require_site_access,
+    require_site_admin,
 )
 from intelli_gateway.schemas.api_models.forecast import (
     ForecastHealthResponse,
@@ -21,8 +21,6 @@ from intelli_gateway.schemas.context import RequestContext
 from intelli_gateway.solar_forecast.service import ForecastService
 
 router = APIRouter(prefix="/v1", tags=["forecast"])
-
-REFRESH_ROLE = "admin"
 
 
 @router.get(
@@ -54,9 +52,7 @@ async def refresh_forecast(
     ctx: RequestContext = Depends(get_request_context),
     service: ForecastService = Depends(get_forecast_service),
 ) -> RefreshResponse:
-    require_role(ctx, REFRESH_ROLE)
-    if site_id is not None:
-        require_site_access(ctx, site_id)
+    require_site_admin(ctx, site_id)
     return RefreshResponse.of(await service.refresh(site_id))
 
 

@@ -26,7 +26,12 @@ class LiveStreamRawRegistersRegisterConfig(BaseModel):
 
 
 class LiveStreamRawRegistersParams(BaseModel):
-    host: str = Field(..., description="Modbus device IP/hostname")
+    site_id: int = Field(
+        ..., description="The site whose device is read; host:port must be one of its registered devices"
+    )
+    host: str = Field(
+        ..., description="Modbus device IP/hostname: a device registered on the site, or its aggregator"
+    )
     port: int = Field(502, ge=1, le=65535)
     server_address: int = Field(1, ge=1, le=255, description="Modbus unit/slave ID")
     kind: Literal["holding", "input"] = Field("holding")
@@ -90,6 +95,7 @@ class LiveStreamRawRegistersConnectedEvent(BaseModel):
 class LiveStreamSessionInfo(BaseModel):
     session_id: str
     status: Literal["active", "stopped"]
+    site_id: int
     host: str
     port: int
     server_address: int

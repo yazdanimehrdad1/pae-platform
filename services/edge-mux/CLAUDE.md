@@ -44,7 +44,9 @@ uv only. The dependencies are pymodbus, httpx, pydantic and pydantic-settings; a
 - `install`, `lint`, `lint-fix`, `format`, `typecheck` (pyright), `test` (pytest, no Docker, no
   network: fakes for Modbus and the cloud).
 - `run`: on the host, state in `./data`, cloud `EDGE_CLOUD_URL` (default the dev stack's web
-  origin, `http://localhost:5173`).
+  origin, `http://localhost:5173`). It must be `https://` except for localhost and the dev
+  stack's names (`constants.py`), or with `EDGE_ALLOW_PLAIN_HTTP=true` (tests only): the box
+  sends its token on every call.
 - In the dev stack (root `make up`), it runs as the box: it reads mock-modbus and pushes through
   web-plusdas (`deploy/compose/edge-mux.dev.override.yaml`). It idles until paired:
   - Root `make seed-edge-site` seeds "Site With Edge Box" (edge mode, the same mock-modbus devices

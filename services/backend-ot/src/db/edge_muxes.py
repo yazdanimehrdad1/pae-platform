@@ -5,10 +5,11 @@ The callers check that the site exists first. Only a settings change (pairing, n
 moves updated_at, which is part of the fingerprint; what the box reports (record_contact) doesn't.
 """
 
-from datetime import datetime
+from datetime import datetime, timedelta
 
-from sqlalchemy import delete, func, select, update
+from sqlalchemy import delete, func, or_, select, update
 
+from constants.edge import EDGE_LAST_USED_MIN_INTERVAL_SECONDS
 from db.connection import get_async_session_factory
 from logger import get_logger
 from schemas.db_models.orm_models import (
@@ -198,3 +199,25 @@ async def get_fingerprint_inputs(site_id: int) -> FingerprintInputs:
             )
         ).one()
         return FingerprintInputs(point_count=row[0], latest_update=row[1])
+
+
+async def record_token_use(site_id: int, client_ip: str | None) -> None:
+    """Note that the box's token was just accepted, from this address. Written at most once per
+    EDGE_LAST_USED_MIN_INTERVAL_SECONDS per box (a box calls every few seconds); doesn't move
+    updated_at, so the fingerprint stays."""
+    now = func.clock_timestamp()
+    session_factory = get_async_session_factory()
+    async with session_factory() as session:
+        await session.execute(
+            update(EdgeMuxRecord)
+            .where(
+                EdgeMuxRecord.site_id == site_id,
+                or_(
+                    EdgeMuxRecord.last_used_at.is_(None),
+                    EdgeMuxRecord.last_used_at
+                    < now - timedelta(seconds=EDGE_LAST_USED_MIN_INTERVAL_SECONDS),
+                ),
+            )
+            .values(last_used_at=now, last_used_ip=client_ip)
+        )
+        await session.commit()

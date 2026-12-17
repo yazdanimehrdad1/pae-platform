@@ -2,9 +2,10 @@
 
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, HTTPException, Query, status
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 from pydantic import BeforeValidator
 
+from api.auth import CurrentPrincipal, authorize, require_permission
 from api.controllers.pv_arrays import get_site_pv_arrays
 from api.controllers.site_health import get_site_health
 from api.controllers.sites import (
@@ -21,6 +22,7 @@ from api.controllers.sites import (
 )
 from api.controllers.sld_values import get_sld_values
 from api.error_handling import AppErrorRoute
+from constants.auth import AUTH_PERMISSION_CONFIGURE_SITE, AUTH_PERMISSION_MANAGE_SITES
 from schemas.api_models import (
     PvArrayConfigResponse,
     Severity,
@@ -36,17 +38,31 @@ from schemas.api_models import (
     SldValuesResponse,
 )
 
-router = APIRouter(prefix="/sites", tags=["sites"], route_class=AppErrorRoute)
+router = APIRouter(
+    prefix="/sites", tags=["sites"], route_class=AppErrorRoute,
+    dependencies=[Depends(authorize(AUTH_PERMISSION_CONFIGURE_SITE))],
+)
+# Creating, deleting and restoring a site need manage_sites (super_admin) on top.
+_MANAGE_SITES = Depends(require_permission(AUTH_PERMISSION_MANAGE_SITES))
 
 
 @router.get("", response_model=list[SiteResponse], summary="List all sites")
 async def get_all_sites_endpoint(
+    principal: CurrentPrincipal,
     include_deleted: bool = Query(False, description="Include soft-deleted sites"),
 ) -> list[SiteResponse]:
-    return await get_all_sites(include_deleted=include_deleted)
+    """The sites the caller can access."""
+    sites = await get_all_sites(include_deleted=include_deleted)
+    return [site for site in sites if principal.can_access_site(site.site_id)]
 
 
-@router.post("", response_model=SiteResponse, status_code=status.HTTP_201_CREATED, summary="Create a site")
+@router.post(
+    "",
+    response_model=SiteResponse,
+    status_code=status.HTTP_201_CREATED,
+    summary="Create a site",
+    dependencies=[_MANAGE_SITES],
+)
 async def create_new_site(site: SiteCreateRequest) -> SiteResponse:
     return await create_site(site)
 
@@ -68,7 +84,12 @@ async def update_site_endpoint(site_id: int, site_update: SiteUpdateRequest) -> 
     return await update_site(site_id, site_update)
 
 
-@router.delete("/{site_id}", response_model=SiteDeleteResponse, summary="Soft- or hard-delete a site")
+@router.delete(
+    "/{site_id}",
+    response_model=SiteDeleteResponse,
+    summary="Soft- or hard-delete a site",
+    dependencies=[_MANAGE_SITES],
+)
 async def delete_site_endpoint(
     site_id: int,
     mode: Literal["soft", "hard"] = Query(
@@ -84,7 +105,12 @@ async def delete_site_endpoint(
     return SiteDeleteResponse(site_id=deleted_site.site_id, mode=mode)
 
 
-@router.post("/{site_id}/restore", response_model=SiteResponse, summary="Restore a soft-deleted site")
+@router.post(
+    "/{site_id}/restore",
+    response_model=SiteResponse,
+    summary="Restore a soft-deleted site",
+    dependencies=[_MANAGE_SITES],
+)
 async def restore_site_endpoint(site_id: int) -> SiteResponse:
     """Restore a soft-deleted site, all its soft-deleted devices, and their soft-deleted points."""
     site = await restore_site(site_id)

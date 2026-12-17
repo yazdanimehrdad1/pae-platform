@@ -2,12 +2,17 @@
 
 from typing import Any
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Depends
 
+from api.auth import authorize
 from api.controllers.cloud_links import delete_cloud_link, get_cloud_link, put_cloud_link
+from constants.auth import AUTH_PERMISSION_CONFIGURE_SITE
 from schemas.api_models import CloudLinkResponse, CloudLinkUpsertRequest
 
-router = APIRouter(prefix="/cloud-links")
+router = APIRouter(
+    prefix="/cloud-links",
+    dependencies=[Depends(authorize(AUTH_PERMISSION_CONFIGURE_SITE))],
+)
 
 _SITE_NOT_FOUND: dict[int | str, dict[str, Any]] = {404: {"description": "No such site"}}
 _NOT_FOUND: dict[int | str, dict[str, Any]] = {404: {"description": "No such site, or the site has no cloud link (it uses the default aggregator)"}}

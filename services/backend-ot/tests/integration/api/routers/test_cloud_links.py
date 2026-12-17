@@ -88,18 +88,32 @@ class TestCloudLinkValidation:
             response = await client.put(f"/api/cloud-links/site/{site.site_id}", json=valid | bad)
             assert response.status_code == 422, bad
 
+    async def test_loopback_link_local_and_metadata_hosts_are_422(self, client):
+        site = await create_site(client)
+        valid = body(VPN_LINK)
+        for host in ("127.0.0.1", "localhost", "169.254.169.254", "metadata.google.internal", "0.0.0.0", "::1"):
+            response = await client.put(f"/api/cloud-links/site/{site.site_id}", json=valid | {"aggregator_host": host})
+            assert response.status_code == 422, host
+
+    async def test_an_engineer_cannot_change_a_link(self, client, client_for):
+        site = await create_site(client)
+        async with client_for("engineer", site_ids=[site.site_id]) as engineer:
+            response = await engineer.put(f"/api/cloud-links/site/{site.site_id}", json=body(VPN_LINK))
+            assert response.status_code == 403
+            assert (await engineer.get(f"/api/cloud-links/site/{site.site_id}")).status_code == 404
+
 
 class TestProbesUseTheLink:
     async def test_an_aggregator_device_is_probed_at_the_link_address(self, client):
         site = await create_site(client)
-        # Port 1 on localhost refuses at once, so the probe needs no server.
-        link = CloudLinkUpsertRequest(aggregator_host="127.0.0.1", aggregator_port=1, link_type="vpn")
+        # A .invalid name never resolves (a loopback aggregator is refused), so the probe fails at once.
+        link = CloudLinkUpsertRequest(aggregator_host="aggregator.invalid", aggregator_port=1, link_type="vpn")
         await client.put(f"/api/cloud-links/site/{site.site_id}", json=body(link))
         device = await create_device(client, site.site_id, host="127.0.0.2", port=2, timeout=1, read_from_aggregator=True)
 
         response = await client.get(f"/api/healthz/site/{site.site_id}/device/{device.device_id}")
         assert response.status_code == 200
         health = DeviceHealthStatus.model_validate(response.json())
-        assert (health.aggregator.host, health.aggregator.port) == ("127.0.0.1", 1)
-        assert (health.host, health.port) == ("127.0.0.1", 1)
+        assert (health.aggregator.host, health.aggregator.port) == ("aggregator.invalid", 1)
+        assert (health.host, health.port) == ("aggregator.invalid", 1)
         assert health.reachable is False

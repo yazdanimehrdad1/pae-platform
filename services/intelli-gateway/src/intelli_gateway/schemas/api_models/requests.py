@@ -4,8 +4,9 @@ from typing import Literal
 
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field
 
-from intelli_gateway.auth.passwords import MIN_PASSWORD_LENGTH
+from intelli_gateway.constants.auth import AUTH_PASSWORD_MIN_LENGTH
 from intelli_gateway.schemas.tools import JSONValue
+from intelli_gateway.schemas.users import Role
 
 
 class AskRequest(BaseModel):
@@ -40,6 +41,12 @@ class LoginRequest(BaseModel):
 
     email: str = Field(min_length=1, max_length=254, description="Case-insensitive.")
     password: str = Field(min_length=1, max_length=1024)
+    code: str | None = Field(
+        default=None,
+        max_length=16,
+        description="The authenticator app's 6-digit code, once two-factor sign-in is set up "
+        "(a login without it answers 401 with code mfa_required).",
+    )
 
 
 class PreferenceRequest(BaseModel):
@@ -79,8 +86,10 @@ class UserCreateRequest(BaseModel):
         description="The sign-in name; stored lower-case (name@domain.tld)",
     )
     display_name: str = Field(min_length=1, max_length=200)
-    role: Literal["engineer", "admin", "monitor"]
-    password: str = Field(min_length=MIN_PASSWORD_LENGTH, max_length=1024)
+    role: Role
+    password: str = Field(min_length=AUTH_PASSWORD_MIN_LENGTH, max_length=1024)
+    all_sites: bool = Field(default=False, description="Every site (super admins always are).")
+    site_ids: list[int] = Field(default_factory=list[int], description="The sites it works on.")
 
 
 class UserUpdateRequest(BaseModel):
@@ -89,18 +98,33 @@ class UserUpdateRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     display_name: str | None = Field(default=None, min_length=1, max_length=200)
-    role: Literal["engineer", "admin", "monitor"] | None = None
+    role: Role | None = Field(default=None, description="A change also ends the user's sessions.")
     disabled: bool | None = Field(default=None, description="true also ends the user's sessions.")
 
 
 class PasswordResetRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    password: str = Field(min_length=MIN_PASSWORD_LENGTH, max_length=1024)
+    password: str = Field(min_length=AUTH_PASSWORD_MIN_LENGTH, max_length=1024)
+
+
+class SiteAccessRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    all_sites: bool = Field(description="Every site, now and future.")
+    site_ids: list[int] = Field(
+        default_factory=list[int], description="Without all_sites: the only sites it works on."
+    )
+
+
+class TotpCodeRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    code: str = Field(min_length=6, max_length=16, description="The authenticator app's code.")
 
 
 class PasswordChangeRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     current_password: str = Field(min_length=1, max_length=1024)
-    new_password: str = Field(min_length=MIN_PASSWORD_LENGTH, max_length=1024)
+    new_password: str = Field(min_length=AUTH_PASSWORD_MIN_LENGTH, max_length=1024)

@@ -2,10 +2,12 @@
 
 from typing import Literal
 
-from fastapi import APIRouter, HTTPException, Query, status
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 
+from api.auth import authorize
 from api.controllers.devices import get_device_by_id
 from api.error_handling import AppErrorRoute
+from constants.auth import AUTH_PERMISSION_CONFIGURE_SITE
 from db.devices import lock_device_scan_ranges, reset_device_scan_ranges
 from helpers.device_points import (
     bulk_upsert_device_points,
@@ -33,6 +35,7 @@ router = APIRouter(
     prefix="/device-points",
     tags=["device-points"],
     route_class=AppErrorRoute,
+    dependencies=[Depends(authorize(AUTH_PERMISSION_CONFIGURE_SITE))],
 )
 
 

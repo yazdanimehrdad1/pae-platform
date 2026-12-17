@@ -6,6 +6,8 @@ interval: at startup the other services may still be starting. An interval of 0 
   stores it as pending changes (it never approves anything)
 - the forecast refresh (`forecast_refresh_job`): the PV and the load forecast (any Refreshable;
   `name` tells them apart)
+- the audit event prune (`audit_events_prune_job`): deletes auth events older than
+  AUDIT_EVENTS_RETENTION_DAYS (30), daily
 
 One uvicorn worker runs this service; with several replicas, give one of them the jobs only
 (SITE_PROFILE_SYNC_INTERVAL_MINUTES=0, FORECAST_FETCH_INTERVAL_MINUTES=0 and
@@ -16,7 +18,8 @@ import contextlib
 import logging
 from collections.abc import Awaitable, Callable
 
-from intelli_gateway.interfaces.refreshable import Refreshable, Syncable
+from intelli_gateway.constants.audit_events import AUDIT_EVENTS_PRUNE_INTERVAL_MINUTES
+from intelli_gateway.interfaces.refreshable import Prunable, Refreshable, Syncable
 from intelli_gateway.utils.exceptions import UpstreamUnavailableError
 
 logger = logging.getLogger(__name__)
@@ -123,5 +126,23 @@ def forecast_refresh_job(
         task_name=f"{name}-refresh",
         event_prefix="forecast_refresh",
         log_fields={"job": name},
+        retry_after_failure_s=retry_after_failure_s,
+    )
+
+
+def audit_events_prune_job(
+    service: Prunable,
+    interval_minutes: int = AUDIT_EVENTS_PRUNE_INTERVAL_MINUTES,
+    retry_after_failure_s: float = RETRY_AFTER_FAILURE_S,
+) -> RefreshJob:
+    async def prune_and_log() -> None:
+        pruned = await service.prune_events()
+        logger.info("audit_events_pruned", extra={"fields": {"pruned": pruned}})
+
+    return RefreshJob(
+        prune_and_log,
+        interval_minutes,
+        task_name="audit-events-prune",
+        event_prefix="audit_events_prune",
         retry_after_failure_s=retry_after_failure_s,
     )

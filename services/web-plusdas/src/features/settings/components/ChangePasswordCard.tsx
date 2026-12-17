@@ -10,7 +10,7 @@ import { Label } from "@/components/ui/label";
 import { useAuth } from "@/shared/hooks/useAuth";
 import { toast } from "@/shared/hooks/useToast";
 
-const MIN_PASSWORD_LENGTH = 10;
+const MIN_PASSWORD_LENGTH = 12; // intelli-gateway refuses shorter (and common) passwords
 
 // The logged-in user's own password. Changing it logs out their other browsers; this one stays.
 export function ChangePasswordCard() {

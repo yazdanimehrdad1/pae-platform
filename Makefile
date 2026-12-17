@@ -35,7 +35,7 @@ DEV_COMPOSE := docker compose -f $(CURDIR)/deploy/compose/dev.yaml $(if $(wildca
 FANOUT_TARGETS := install lint format typecheck test test-integration build contract
 # Cloud environments dev and prod (deploy/PLAN.md): delegated to deploy/cloud/Makefile, always with env=prod|dev.
 CLOUD_TARGETS := infra-up admin-password ssh ui host-setup deploy status stats backup
-.PHONY: help cloud-seed-site up down down-all stop-all restart logs ps seed seed-mock-modbus seed-edge-site seed-ricu seed-2bess-1pv seed-ai-2bess-1pv create-user set-password disable-user enable-user seed-powerflow-site e2e e2e-2bess-1pv mobile-dev check check-boundaries contracts-check hooks $(CLOUD_TARGETS) $(FANOUT_TARGETS)
+.PHONY: help cloud-seed-site up down down-all stop-all restart logs ps seed seed-mock-modbus seed-edge-site seed-ricu seed-2bess-1pv seed-ai-2bess-1pv create-user set-password disable-user enable-user seed-powerflow-site e2e e2e-2bess-1pv e2e-auth mobile-dev check check-boundaries contracts-check hooks $(CLOUD_TARGETS) $(FANOUT_TARGETS)
 
 help:
 	@echo "pae-platform — monorepo root"
@@ -61,9 +61,10 @@ help:
 	@echo "  seed-powerflow-site SITE=<site>  the same for any powerflow default site"
 	@echo "  e2e                check backend-ot is polling mock-modbus and agrees with the contract"
 	@echo "  e2e-2bess-1pv      check backend-ot's readings of 2bess_1pv agree with powerflow"
+	@echo "  e2e-auth           check backend-ot refuses every call without a valid token, and nginx's login gate"
 	@echo "  seed-ai-2bess-1pv  the AI assistant's knowledge for 2bess_1pv (needs its AI site profile approved)"
 	@echo "  (logins: admin@plusdas.local / admin-password and demo@plusdas.local / demo-password, created by make up)"
-	@echo "  create-user EMAIL=... [ROLE=engineer|admin|monitor] [DISPLAY_NAME=...]  (asks for the password)"
+	@echo "  create-user EMAIL=... [ROLE=engineer|admin|super_admin] [DISPLAY_NAME=...]  (asks for the password)"
 	@echo "  set-password / disable-user / enable-user EMAIL=..."
 	@echo ""
 	@echo "Mobile app on a phone (Expo Go, same Wi-Fi):"
@@ -75,6 +76,7 @@ help:
 	@echo "                     (stage regenerated contracts first)"
 	@echo "  check-boundaries   no cross-service imports/paths; mock-modbus in no production manifest"
 	@echo "  contracts-check    regenerate every contract; fail if contracts/ differs from the index"
+	@echo "                     and if the services' audit log shapes (AuditEvent) differ"
 	@echo "  hooks              enable the repo's git hooks (.githooks/pre-commit)"
 	@echo ""
 	@echo "Cloud environments (env=prod: pae-platform-prod, env=dev: pae-development; see deploy/PLAN.md):"
@@ -155,7 +157,7 @@ seed-mock-modbus:
 EDGE_SITE_NAME := Site With Edge Box
 seed-edge-site:
 	$(MAKE) -C services/backend-ot seed-db-mock-modbus-edge COMPOSE="$(DEV_COMPOSE)"
-	$(MAKE) -C services/edge-mux dev-pair SITE_NAME="$(EDGE_SITE_NAME)"
+	@$(WITH_DEV_TOKEN) $(MAKE) -C services/edge-mux dev-pair SITE_NAME="$(EDGE_SITE_NAME)"
 
 # The RICU site: 14 devices read from the site's SEL RTAC (192.168.168.201, a vpn cloud link) and
 # the flywheel read directly (192.168.168.226). The dev stack can't reach either, so its devices
@@ -195,19 +197,31 @@ $(USER_TARGETS):
 		$(MAKE) -C services/intelli-gateway $@ COMPOSE="$(DEV_COMPOSE)" EMAIL="$(EMAIL)" ROLE="$(ROLE)" DISPLAY_NAME="$(DISPLAY_NAME)"; \
 	fi
 
+# backend-ot needs an access token on every route but its health checks. For the dev stack's
+# scripts: a 5-minute one as its bootstrap super admin, minted by intelli-gateway (local only),
+# exported as BACKEND_OT_TOKEN inside the recipe (never on the command line make prints).
+DEV_ADMIN_EMAIL := admin@plusdas.local
+WITH_DEV_TOKEN = export BACKEND_OT_TOKEN="$$($(MAKE) -s --no-print-directory -C services/intelli-gateway access-token COMPOSE="$(DEV_COMPOSE)" EMAIL=$(DEV_ADMIN_EMAIL))" &&
+
 # E2E against the running dev stack: backend-ot polls mock-modbus and agrees with the contract.
 E2E_API := http://localhost:$(or $(BACKEND_OT_HTTP_PORT),8000)/api
 e2e:
-	uv run --no-project python scripts/e2e/check_backend_reads_mock.py --api $(E2E_API)
+	@$(WITH_DEV_TOKEN) uv run --no-project python scripts/e2e/check_backend_reads_mock.py --api $(E2E_API)
 
 # E2E: backend-ot's readings of a seeded powerflow site agree with powerflow's HTTP device view.
 e2e-2bess-1pv:
-	uv run --no-project python scripts/e2e/check_backend_reads_powerflow.py --api $(E2E_API) \
+	@$(WITH_DEV_TOKEN) uv run --no-project python scripts/e2e/check_backend_reads_powerflow.py --api $(E2E_API) \
 		--powerflow-api $(POWERFLOW_API) --site 2bess_1pv
+
+# E2E: backend-ot answers 401 to every contract route without a valid token (forged ones too),
+# and nginx lets a logged-in browser through, hides the token exchange, refuses cross-site changes.
+WEB_URL := http://localhost:$(or $(WEB_PLUSDAS_HTTP_PORT),5173)
+e2e-auth:
+	@$(WITH_DEV_TOKEN) uv run --no-project python scripts/e2e/check_auth.py --api http://localhost:$(or $(BACKEND_OT_HTTP_PORT),8000) --web $(WEB_URL)
 
 # Mobile app against the dev stack (scripts/mobile/dev.py, HTTP only). mobile-dev never resets a
 # running stack: it starts it only when backend-ot doesn't answer, and seeds only a missing site.
-MOBILE_DEV := uv run --no-project python scripts/mobile/dev.py --api $(E2E_API) --powerflow-api $(POWERFLOW_API)
+MOBILE_DEV := $(WITH_DEV_TOKEN) uv run --no-project python scripts/mobile/dev.py --api $(E2E_API) --powerflow-api $(POWERFLOW_API)
 mobile-dev:
 	@$(MOBILE_DEV) wait --timeout 3 2>/dev/null || { \
 		echo "==> dev stack isn't running: starting it (make up)"; \
@@ -253,6 +267,7 @@ contracts-check: contract
 	@untracked="$$(git ls-files --others --exclude-standard -- $(CONTRACT_FILES))"; \
 		if [ -n "$$untracked" ]; then echo "contracts-check: untracked contract files:" >&2; echo "$$untracked" >&2; exit 1; fi
 	@echo "contracts-check: contracts/ is current"
+	uv run --no-project python scripts/check_audit_shape.py
 
 # ---------------------------------------------------------------------------
 # Cloud environments: everything lives in deploy/cloud/Makefile.

@@ -5,7 +5,9 @@ from typing import Self
 
 from pydantic import BaseModel, Field, model_validator
 
+from constants.network import NETWORK_BLOCKED_HOST_MESSAGE
 from schemas.edge.device_status import EdgeDeviceHealth
+from utils.outbound_hosts import is_forbidden_outbound_host
 
 
 class EdgeMuxSettings(BaseModel):
@@ -26,6 +28,8 @@ class EdgeMuxSettings(BaseModel):
             raise ValueError("name must not be blank")
         if self.aggregator_host is not None and self.aggregator_host.strip() == "":
             raise ValueError("aggregator_host must not be blank (send null for none)")
+        if self.aggregator_host is not None and is_forbidden_outbound_host(self.aggregator_host):
+            raise ValueError(f"aggregator_host {NETWORK_BLOCKED_HOST_MESSAGE}")
         return self
 
 
@@ -43,6 +47,10 @@ class EdgeMuxResponse(BaseModel):
     current_fingerprint: str = Field(..., description="The site's plan fingerprint now")
     queue_depth: int | None = Field(None, description="Batches waiting in its queue, as last reported")
     last_reading_at: datetime | None = Field(None, description="Source time of the newest reading it delivered")
+    last_used_at: datetime | None = Field(
+        None, description="When the box's token was last accepted (updated at most once a minute)"
+    )
+    last_used_ip: str | None = Field(None, description="The address the box last called from")
     devices: list[EdgeDeviceHealth] = Field(
         default_factory=list, description="How the box last read each device of its plan, by device name"
     )

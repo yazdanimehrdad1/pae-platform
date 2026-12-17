@@ -45,6 +45,7 @@ from schemas.api_models.alarms import (
     AlarmSnapshotResponse,
     CommsStaleAlarm,
     ConditionAlarm,
+    SiteActiveAlarms,
     ThresholdAlarm,
 )
 from schemas.tests_models import ApiErrorDetail, ApiErrorResponse
@@ -433,3 +434,44 @@ class TestActiveSummary:
         assert ActiveAlarmsSummaryResponse.model_validate(response.json()) == ActiveAlarmsSummaryResponse(
             high_count=0, medium_count=0, low_count=0, sites=[]
         )
+
+
+class TestActiveSummaryPerCaller:
+    async def test_counts_only_the_callers_sites(self, client, client_for, db):
+        first_site, _, (power, *_) = await site_with_points(client, name="First")
+        second_site, _, (other, *_) = await site_with_points(client, name="Second")
+        first_alarm = await create_alarm(client, first_site, threshold_alarm("power_high", power.id))
+        second_alarm = await create_alarm(client, second_site, threshold_alarm("power_high", other.id))
+        now = datetime.now(UTC)
+        await insert_event(db, first_alarm.id, first_site, now - timedelta(minutes=5), None, severity="HIGH")
+        await insert_event(db, second_alarm.id, second_site, now - timedelta(minutes=2), None, severity="LOW")
+
+        async with client_for("engineer", site_ids=[second_site]) as engineer:
+            response = await engineer.get("/api/alarms/active-summary")
+        assert response.status_code == 200, response.text
+        assert ActiveAlarmsSummaryResponse.model_validate(response.json()) == ActiveAlarmsSummaryResponse(
+            high_count=0, medium_count=0, low_count=1,
+            sites=[SiteActiveAlarms(site_id=second_site, high_count=0, medium_count=0, low_count=1)],
+        )
+
+    async def test_an_engineer_edits_alarms_only_on_granted_sites(self, client, client_for):
+        first_site, _, (power, *_) = await site_with_points(client, name="First")
+        second_site, _, (other, *_) = await site_with_points(client, name="Second")
+        async with client_for("engineer", site_ids=[first_site]) as engineer:
+            created = await engineer.post(
+                f"/api/alarms/site/{first_site}/definitions",
+                json=threshold_alarm("power_high", power.id).model_dump(mode="json"),
+            )
+            assert created.status_code == 201, created.text
+            refused = await engineer.post(
+                f"/api/alarms/site/{second_site}/definitions",
+                json=threshold_alarm("power_high", other.id).model_dump(mode="json"),
+            )
+            assert refused.status_code == 403
+        async with client_for("service") as service:
+            assert (await service.get(f"/api/alarms/site/{second_site}/definitions")).status_code == 200
+            response = await service.post(
+                f"/api/alarms/site/{second_site}/definitions",
+                json=threshold_alarm("power_high", other.id).model_dump(mode="json"),
+            )
+            assert response.status_code == 403

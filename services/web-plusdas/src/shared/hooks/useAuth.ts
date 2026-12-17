@@ -11,13 +11,22 @@ export interface User {
   email: string;
   name: string;
   role: UserRole;
+  /** Works on every site (super admins always do); otherwise only `siteIds`. */
+  allSites: boolean;
+  siteIds: number[];
+  mfaEnabled: boolean;
+  /** An admin or super admin without two-factor sign-in yet: the app shows only its setup. */
+  mfaSetupRequired: boolean;
 }
 
 export interface AuthContextType {
   user: User | null;
-  /** Rejects with the API error (e.g. 401 "wrong email or password"). */
-  login: (email: string, password: string) => Promise<User>;
+  /** Rejects with the API error: 401 "wrong email or password", or 401 with code
+   * `mfa_required` when the account needs the authenticator app's `code` too. */
+  login: (email: string, password: string, code?: string) => Promise<User>;
   logout: () => Promise<void>;
+  /** Takes a fresh /me answer (after setting up two-factor sign-in, for example). */
+  setMe: (me: MeResponse) => void;
   isLoading: boolean;
 }
 
@@ -30,3 +39,7 @@ export const useAuth = () => {
   }
   return context;
 };
+
+/** Configures sites (devices, points, cloud links, edge boxes, AI profiles): admins on their
+ * sites, super admins everywhere. */
+export const isAdminRole = (role: UserRole | undefined): boolean => role === 'site_admin' || role === 'super_admin';

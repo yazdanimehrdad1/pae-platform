@@ -2,8 +2,9 @@
 
 from typing import Literal
 
-from fastapi import APIRouter, HTTPException, Query, status
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 
+from api.auth import authorize
 from api.controllers.devices import (
     create_device,
     delete_device,
@@ -18,6 +19,7 @@ from api.controllers.pv_arrays import (
     put_device_pv_array,
 )
 from api.error_handling import AppErrorRoute
+from constants.auth import AUTH_PERMISSION_CONFIGURE_SITE
 from schemas.api_models import (
     DeviceCreateRequest,
     DeviceDeleteResponse,
@@ -27,7 +29,10 @@ from schemas.api_models import (
     PvArrayConfigUpsertRequest,
 )
 
-router = APIRouter(prefix="/devices", tags=["devices"], route_class=AppErrorRoute)
+router = APIRouter(
+    prefix="/devices", tags=["devices"], route_class=AppErrorRoute,
+    dependencies=[Depends(authorize(AUTH_PERMISSION_CONFIGURE_SITE))],
+)
 
 
 @router.get(

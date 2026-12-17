@@ -12,7 +12,7 @@ import {
   AlertDialog, AlertDialogContent, AlertDialogHeader, AlertDialogTitle, AlertDialogDescription,
   AlertDialogFooter, AlertDialogCancel, AlertDialogAction,
 } from "@/components/ui/alert-dialog";
-import { useAuth } from "@/shared/hooks/useAuth";
+import { isAdminRole, useAuth } from "@/shared/hooks/useAuth";
 import { toast } from "@/shared/hooks/useToast";
 import { sitesApi } from "@/api";
 import { getErrorMessage } from "@/api/client";
@@ -26,7 +26,8 @@ import { ACQUISITION_MODE_LABELS } from "./lib/acquisitionModes";
 export default function ManageSitesPage() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const isAdmin = useAuth().user?.role === "admin";
+  // Choosing a site's load forecast source: admins (on their sites) and super admins.
+  const isAdmin = isAdminRole(useAuth().user?.role);
 
   const { data: sites = [], isLoading, isError } = useQuery({
     queryKey: ["sites", "manage"],

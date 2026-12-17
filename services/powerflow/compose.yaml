@@ -14,7 +14,7 @@ services:
   powerflow-postgres:
     image: postgres:16.15-alpine
     ports:
-      - "${POWERFLOW_POSTGRES_PORT:-5436}:5432"
+      - "127.0.0.1:${POWERFLOW_POSTGRES_PORT:-5436}:5432"
     environment:
       - POSTGRES_DB=powerflow
       - POSTGRES_USER=powerflow
@@ -33,9 +33,9 @@ services:
     image: powerflow:dev
     build: .
     ports:
-      - "${POWERFLOW_HTTP_PORT:-8020}:8000"
+      - "127.0.0.1:${POWERFLOW_HTTP_PORT:-8020}:8000"
       # Modbus TCP (when the active site enables interfaces.modbus).
-      - "${POWERFLOW_MODBUS_PORT:-1502}:502"
+      - "127.0.0.1:${POWERFLOW_MODBUS_PORT:-1502}:502"
     # Service settings; optional. See .env.example.
     env_file:
       - path: .env

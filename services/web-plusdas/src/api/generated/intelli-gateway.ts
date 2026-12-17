@@ -2,6 +2,40 @@
 // Do not edit: run `make api-types`. Import it as `@contracts/intelli-gateway`.
 
 export interface paths {
+    "/api/.well-known/jwks.json": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The public keys access tokens are signed with (JWK Set) */
+        get: operations["jwks_api__well_known_jwks_json_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/.well-known/openid-configuration": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** OIDC discovery: the issuer and where its keys are */
+        get: operations["discovery_api__well_known_openid_configuration_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/healthz": {
         parameters: {
             query?: never;
@@ -34,6 +68,45 @@ export interface paths {
          * @description Ready to serve: its own Postgres answers (when one is configured). The deploy waits on it.
          */
         get: operations["readyz_api_readyz_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/audit-events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Logins, logouts and account changes, newest first (super admins) */
+        get: operations["list_audit_events_api_v1_audit_events_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/introspect": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * nginx's login check: the session's access token, in the X-Auth-Token header
+         * @description For web-plusdas's nginx only (its auth_request; nginx serves this path to nobody else):
+         *     turns the session cookie into a short-lived signed JWT (header X-Auth-Token) that nginx
+         *     forwards to backend-ot as `Authorization: Bearer`, and the role (X-Auth-Role).
+         */
+        get: operations["introspect_api_v1_auth_introspect_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -187,10 +260,61 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** The logged-in user */
+        /** The logged-in user (also while two-factor sign-in still has to be set up) */
         get: operations["me_api_v1_me_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/mfa/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Finish setting up two-factor sign-in with a code from the app */
+        post: operations["confirm_mfa_setup_api_v1_me_mfa_confirm_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/mfa/disable": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Turn two-factor sign-in off (engineers only; needs a current code) */
+        post: operations["disable_mfa_api_v1_me_mfa_disable_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/mfa/setup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Start setting up two-factor sign-in: a new secret for your authenticator app */
+        post: operations["start_mfa_setup_api_v1_me_mfa_setup_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -281,6 +405,41 @@ export interface paths {
         post?: never;
         /** Remove a preference */
         delete: operations["delete_preference_api_v1_me_preferences__key__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/sessions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Your logged-in browsers, most recently used first */
+        get: operations["list_sessions_api_v1_me_sessions_get"];
+        put?: never;
+        post?: never;
+        /** Log out everywhere else (every session but this one) */
+        delete: operations["end_other_sessions_api_v1_me_sessions_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/sessions/{session_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Log one of your browsers out */
+        delete: operations["end_session_api_v1_me_sessions__session_id__delete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -866,6 +1025,23 @@ export interface paths {
         patch: operations["update_user_api_v1_users__user_id__patch"];
         trace?: never;
     };
+    "/api/v1/users/{user_id}/mfa": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Reset an account's two-factor sign-in (a lost phone); ends its sessions */
+        delete: operations["reset_mfa_api_v1_users__user_id__mfa_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/users/{user_id}/password": {
         parameters: {
             query?: never;
@@ -876,6 +1052,23 @@ export interface paths {
         get?: never;
         /** Set an account's password (ends its sessions) */
         put: operations["reset_password_api_v1_users__user_id__password_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/users/{user_id}/sites": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Set which sites an account works on (every site, or a list) */
+        put: operations["set_site_access_api_v1_users__user_id__sites_put"];
         post?: never;
         delete?: never;
         options?: never;
@@ -949,6 +1142,93 @@ export interface components {
              */
             turn_id: number;
             usage: components["schemas"]["UsageResponse"];
+        };
+        /**
+         * AuditEvent
+         * @description One audit event in the standard shape every service serves (the same as backend-ot's):
+         *     here, a login, logout or account change from the auth event log.
+         */
+        AuditEvent: {
+            /**
+             * Action
+             * @description What happened (login, login_failed, user_updated, ...).
+             */
+            action: string;
+            /**
+             * Actor
+             * @description The token subject of who did it; null when nobody was logged in.
+             */
+            actor: string | null;
+            /**
+             * Actor Roles
+             * @description The actor's roles when it happened; empty when unknown or no actor.
+             */
+            actor_roles: string[];
+            /**
+             * Client Ip
+             * @description The client's address; null when unknown.
+             */
+            client_ip: string | null;
+            /**
+             * Detail
+             * @description Short facts about it; never secrets.
+             */
+            detail: string;
+            /**
+             * Id
+             * @description Increasing per service; pass it as `before` for the next, older page.
+             */
+            id: number;
+            /**
+             * Occurred At
+             * Format: date-time
+             * @description When it happened (UTC).
+             */
+            occurred_at: string;
+            /**
+             * Outcome
+             * @description ok, refused (e.g. a failed login) or error.
+             * @enum {string}
+             */
+            outcome: "ok" | "refused" | "error";
+            /**
+             * Site Id
+             * @description The site it concerns; null when none.
+             */
+            site_id: number | null;
+            /**
+             * Source
+             * @description The service that recorded it.
+             */
+            source: string;
+            /**
+             * Target
+             * @description The kind of thing it was done to; empty when none.
+             */
+            target: string;
+            /**
+             * Target Params
+             * @description Which one it was done to (e.g. user_id); empty when no target.
+             */
+            target_params: {
+                [key: string]: string;
+            };
+        };
+        /**
+         * AuditEventsPage
+         * @description A page of audit events, newest first.
+         */
+        AuditEventsPage: {
+            /**
+             * Events
+             * @description Newest first.
+             */
+            events: components["schemas"]["AuditEvent"][];
+            /**
+             * Next Before
+             * @description Pass as `before` for the next, older page; null on the last page.
+             */
+            next_before: number | null;
         };
         /**
          * ChangeKind
@@ -1127,6 +1407,8 @@ export interface components {
         };
         /** ErrorResponse */
         ErrorResponse: {
+            /** Code */
+            code?: string | null;
             /** Detail */
             detail: string;
             /** Request Id */
@@ -1490,6 +1772,11 @@ export interface components {
         /** LoginRequest */
         LoginRequest: {
             /**
+             * Code
+             * @description The authenticator app's 6-digit code, once two-factor sign-in is set up (a login without it answers 401 with code mfa_required).
+             */
+            code?: string | null;
+            /**
              * Email
              * @description Case-insensitive.
              */
@@ -1502,6 +1789,12 @@ export interface components {
          * @description The logged-in user.
          */
         MeResponse: {
+            /**
+             * All Sites
+             * @description Works on every site.
+             * @default false
+             */
+            all_sites: boolean;
             /** Display Name */
             display_name: string;
             /** Email */
@@ -1509,10 +1802,27 @@ export interface components {
             /** Id */
             id: number;
             /**
+             * Mfa Enabled
+             * @description Two-factor sign-in is set up.
+             * @default false
+             */
+            mfa_enabled: boolean;
+            /**
+             * Mfa Setup Required
+             * @description The role needs two-factor sign-in and it isn't set up: until it is, only setting it up (and logging out) works.
+             * @default false
+             */
+            mfa_setup_required: boolean;
+            /**
              * Role
              * @enum {string}
              */
-            role: "engineer" | "admin" | "monitor";
+            role: "super_admin" | "site_admin" | "engineer";
+            /**
+             * Site Ids
+             * @description Else, these sites only.
+             */
+            site_ids?: number[];
         };
         /**
          * MissingGuide
@@ -1939,6 +2249,43 @@ export interface components {
             /** Width */
             width?: number | null;
         };
+        /**
+         * SessionResponse
+         * @description One of your logged-in browsers.
+         */
+        SessionResponse: {
+            /** Client Ip */
+            client_ip: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Current
+             * @description The session making this request.
+             */
+            current: boolean;
+            /**
+             * Expires At
+             * Format: date-time
+             */
+            expires_at: string;
+            /**
+             * Last Seen At
+             * Format: date-time
+             */
+            last_seen_at: string;
+            /** Session Id */
+            session_id: string;
+            /** User Agent */
+            user_agent: string;
+        };
+        /** SessionsEndedResponse */
+        SessionsEndedResponse: {
+            /** Ended */
+            ended: number;
+        };
         /** Site */
         Site: {
             /** Capacity Kw */
@@ -1958,6 +2305,19 @@ export interface components {
              * @default UTC
              */
             timezone: string;
+        };
+        /** SiteAccessRequest */
+        SiteAccessRequest: {
+            /**
+             * All Sites
+             * @description Every site, now and future.
+             */
+            all_sites: boolean;
+            /**
+             * Site Ids
+             * @description Without all_sites: the only sites it works on.
+             */
+            site_ids?: number[];
         };
         /**
          * SiteCatalog
@@ -2427,6 +2787,30 @@ export interface components {
             /** Type */
             type: string;
         };
+        /** TotpCodeRequest */
+        TotpCodeRequest: {
+            /**
+             * Code
+             * @description The authenticator app's code.
+             */
+            code: string;
+        };
+        /**
+         * TotpSetupResponse
+         * @description A second factor being set up: add it to an authenticator app, then confirm a code.
+         */
+        TotpSetupResponse: {
+            /**
+             * Secret
+             * @description To type into the app (base32).
+             */
+            secret: string;
+            /**
+             * Uri
+             * @description The otpauth:// URI (what a QR code holds).
+             */
+            uri: string;
+        };
         /** TrendDefinition */
         TrendDefinition: {
             /** Name */
@@ -2515,6 +2899,12 @@ export interface components {
         };
         /** UserCreateRequest */
         UserCreateRequest: {
+            /**
+             * All Sites
+             * @description Every site (super admins always are).
+             * @default false
+             */
+            all_sites: boolean;
             /** Display Name */
             display_name: string;
             /**
@@ -2528,13 +2918,23 @@ export interface components {
              * Role
              * @enum {string}
              */
-            role: "engineer" | "admin" | "monitor";
+            role: "super_admin" | "site_admin" | "engineer";
+            /**
+             * Site Ids
+             * @description The sites it works on.
+             */
+            site_ids?: number[];
         };
         /**
          * UserResponse
-         * @description An account, as an admin sees it (never its password).
+         * @description An account, as a super admin sees it (never its password or second-factor secret).
          */
         UserResponse: {
+            /**
+             * All Sites
+             * @default false
+             */
+            all_sites: boolean;
             /**
              * Created At
              * Format: date-time
@@ -2551,10 +2951,17 @@ export interface components {
             /** Last Login At */
             last_login_at: string | null;
             /**
+             * Mfa Enabled
+             * @default false
+             */
+            mfa_enabled: boolean;
+            /**
              * Role
              * @enum {string}
              */
-            role: "engineer" | "admin" | "monitor";
+            role: "super_admin" | "site_admin" | "engineer";
+            /** Site Ids */
+            site_ids?: number[];
         };
         /**
          * UserUpdateRequest
@@ -2568,8 +2975,11 @@ export interface components {
             disabled?: boolean | null;
             /** Display Name */
             display_name?: string | null;
-            /** Role */
-            role?: ("engineer" | "admin" | "monitor") | null;
+            /**
+             * Role
+             * @description A change also ends the user's sessions.
+             */
+            role?: ("super_admin" | "site_admin" | "engineer") | null;
         };
         /** ValidationError */
         ValidationError: {
@@ -2593,6 +3003,50 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    jwks_api__well_known_jwks_json_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+        };
+    };
+    discovery_api__well_known_openid_configuration_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+        };
+    };
     healthz_api_healthz_get: {
         parameters: {
             query?: never;
@@ -2642,6 +3096,95 @@ export interface operations {
             };
         };
     };
+    list_audit_events_api_v1_audit_events_get: {
+        parameters: {
+            query?: {
+                /** @description Only events older than this id (paging). */
+                before?: number | null;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuditEventsPage"];
+                };
+            };
+            /** @description Not logged in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not a super admin */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    introspect_api_v1_auth_introspect_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MeResponse"];
+                };
+            };
+            /** @description Not logged in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Two-factor sign-in must be set up first */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     login_api_v1_auth_login_post: {
         parameters: {
             query?: never;
@@ -2664,7 +3207,7 @@ export interface operations {
                     "application/json": components["schemas"]["MeResponse"];
                 };
             };
-            /** @description Wrong email or password */
+            /** @description Wrong email or password, or a wrong code; code `mfa_required`: the password was right, send it again with the authenticator code */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -2680,6 +3223,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Too many attempts for this account or from this address (Retry-After says when to try again) */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
         };
@@ -3178,6 +3730,135 @@ export interface operations {
             };
         };
     };
+    confirm_mfa_setup_api_v1_me_mfa_confirm_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TotpCodeRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MeResponse"];
+                };
+            };
+            /** @description Not logged in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Wrong code, or no setup started */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    disable_mfa_api_v1_me_mfa_disable_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TotpCodeRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not logged in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Your role requires it */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    start_mfa_setup_api_v1_me_mfa_setup_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TotpSetupResponse"];
+                };
+            };
+            /** @description Not logged in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Already set up */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     list_notes_api_v1_me_notes_get: {
         parameters: {
             query?: never;
@@ -3548,6 +4229,111 @@ export interface operations {
                 };
             };
             /** @description Not one of yours */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_sessions_api_v1_me_sessions_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionResponse"][];
+                };
+            };
+            /** @description Not logged in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    end_other_sessions_api_v1_me_sessions_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionsEndedResponse"];
+                };
+            };
+            /** @description Not logged in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    end_session_api_v1_me_sessions__session_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not logged in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not one of your sessions */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -6005,7 +6791,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description Not an admin */
+            /** @description Not a super admin */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -6047,7 +6833,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description Not an admin */
+            /** @description Not a super admin */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -6109,7 +6895,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description Not an admin */
+            /** @description Not a super admin */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -6134,6 +6920,62 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    reset_mfa_api_v1_users__user_id__mfa_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                user_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not logged in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not a super admin */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description No such user */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
@@ -6169,7 +7011,69 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description Not an admin */
+            /** @description Not a super admin */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description No such user */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_site_access_api_v1_users__user_id__sites_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                user_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SiteAccessRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserResponse"];
+                };
+            };
+            /** @description Not logged in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not a super admin */
             403: {
                 headers: {
                     [name: string]: unknown;

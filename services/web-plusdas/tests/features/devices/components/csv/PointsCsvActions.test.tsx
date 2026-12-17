@@ -8,7 +8,7 @@ import { PointsCsvActions } from '@/features/devices/components/csv/PointsCsvAct
 import * as download from '@/shared/lib/download';
 
 vi.mock('@/shared/hooks/useToast', () => ({ toast: vi.fn() }));
-const role = vi.hoisted(() => ({ current: 'engineer' }));
+const role = vi.hoisted(() => ({ current: 'site_admin' }));
 vi.mock('@/shared/hooks/useAuth', () => ({
   useAuth: () => ({ user: { id: 'u1', name: 'Test', email: 't@example.com', role: role.current } }),
 }));
@@ -28,7 +28,7 @@ function renderActions() {
 
 beforeEach(() => {
   vi.restoreAllMocks();
-  role.current = 'engineer';
+  role.current = 'site_admin';
 });
 
 describe('PointsCsvActions', () => {
@@ -46,8 +46,8 @@ describe('PointsCsvActions', () => {
     expect(devicesApi.exportPointsCsv).toHaveBeenCalledWith('1001', 4);
   });
 
-  it.each([['admin', true], ['engineer', true], ['monitor', false]])(
-    'import is for admins and engineers (%s: %s); everyone downloads',
+  it.each([['site_admin', true], ['super_admin', true], ['engineer', false]])(
+    'import is for admins (%s: %s); everyone downloads',
     (userRole, canImport) => {
       role.current = userRole;
       renderActions();

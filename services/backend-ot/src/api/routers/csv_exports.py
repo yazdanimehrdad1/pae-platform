@@ -3,12 +3,16 @@
 import csv
 import io
 
-from fastapi import APIRouter, HTTPException, Query, status
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 from fastapi.responses import Response
 
+from api.auth import authorize
 from logger import get_logger
 
-router = APIRouter(prefix="/csv-exports", tags=["csv-exports"])
+router = APIRouter(
+    prefix="/csv-exports", tags=["csv-exports"],
+    dependencies=[Depends(authorize())],
+)
 logger = get_logger(__name__)
 
 

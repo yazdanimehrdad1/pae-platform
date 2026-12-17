@@ -33,12 +33,22 @@ FIREWALL_HINT = (
 )
 
 
+# backend-ot needs an access token on every route but the health checks: `make e2e` puts a
+# 5-minute one for the dev stack's admin in BACKEND_OT_TOKEN (intelli-gateway's access-token).
+TOKEN_ENV = "BACKEND_OT_TOKEN"
+
+
+def _auth_headers() -> dict[str, str]:
+    token = os.environ.get(TOKEN_ENV, "").strip()
+    return {"Authorization": f"Bearer {token}"} if token else {}
+
+
 class DevError(Exception):
     """A problem with a message the developer can act on."""
 
 
 def request(method: str, url: str, timeout: float = 10) -> Any:
-    req = urllib.request.Request(url, method=method)
+    req = urllib.request.Request(url, method=method, headers=_auth_headers())
     try:
         with urllib.request.urlopen(req, timeout=timeout) as response:
             raw = response.read()

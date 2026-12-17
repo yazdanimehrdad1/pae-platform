@@ -81,12 +81,16 @@ async function main() {
     check("index.html references a hashed /assets/*.js bundle", false);
   }
 
-  // Health and readiness stay open: the deploy checks /api/readyz through this origin.
-  for (const openPath of ["/api/healthz", "/api/readyz"]) {
-    const health = await get(openPath);
-    const healthJson = (health.response.headers.get("content-type") ?? "").includes("application/json");
-    check(`${openPath} reaches backend-ot through ${baseUrl} without a login`,
-      health.response.status === 200 && healthJson, `status ${health.response.status}`);
+  // Liveness stays open (the deploy checks it through this origin); readiness, which reports the
+  // databases' state, is internal only.
+  const health = await get("/api/healthz");
+  const healthJson = (health.response.headers.get("content-type") ?? "").includes("application/json");
+  check(`/api/healthz reaches backend-ot through ${baseUrl} without a login`,
+    health.response.status === 200 && healthJson, `status ${health.response.status}`);
+  for (const internalPath of ["/api/readyz", "/intelli-gateway-api/readyz"]) {
+    const readiness = await get(internalPath);
+    check(`${internalPath} is not served through ${baseUrl}`, readiness.response.status === 404,
+      `status ${readiness.response.status}`);
   }
 
   // Everything else on /api and /powerflow-api needs a session (nginx asks intelli-gateway).

@@ -7,11 +7,12 @@ revision is a 409, a secret or an unapproved point a 422, a site that isn't onbo
 
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any
 
 import httpx
 import pytest
+from doubles.accounts import Authenticator, create_admin
 from doubles.fakes import ScriptedLLMClient, as_dict, make_ctx, make_settings
 from doubles.services import build_test_services
 from doubles.site_profile_fakes import SITE_ID, backend, mesa
@@ -46,13 +47,20 @@ FAULT_GUIDE: dict[str, Any] = {
 class Setup:
     services: Services
     transport: httpx.ASGITransport
+    authenticators: dict[str, Authenticator] = field(default_factory=dict[str, Authenticator])
+
+    def login_body(self, email: str, password: str) -> dict[str, str]:
+        body = {"email": email, "password": password}
+        if email in self.authenticators:
+            body["code"] = self.authenticators[email].code()
+        return body
 
     @asynccontextmanager
     async def client(self, email: str | None = None) -> AsyncIterator[httpx.AsyncClient]:
         async with httpx.AsyncClient(transport=self.transport, base_url="http://test") as client:
             if email:
                 response = await client.post(
-                    "/api/v1/auth/login", json={"email": email, "password": PASSWORD}
+                    "/api/v1/auth/login", json=self.login_body(email, PASSWORD)
                 )
                 assert response.status_code == 200, response.text
             yield client
@@ -83,9 +91,15 @@ async def setup() -> Setup:
         site_data=backend(mesa()),
         knowledge_store=None,  # the production reader: published knowledge only
     )
-    await services.auth.create_user(ADMIN, "Root", "admin", PASSWORD)
-    await services.auth.create_user(ENGINEER, "Ana", "engineer", PASSWORD)
-    return Setup(services, httpx.ASGITransport(app=create_app(settings, services)))
+    _, authenticator = await create_admin(
+        services.auth, ADMIN, "Root", PASSWORD, "site_admin", site_ids=[SITE_ID]
+    )
+    await services.auth.create_user(ENGINEER, "Ana", "engineer", PASSWORD, all_sites=True)
+    return Setup(
+        services,
+        httpx.ASGITransport(app=create_app(settings, services)),
+        {ADMIN: authenticator},
+    )
 
 
 async def test_only_admins_reach_knowledge(setup: Setup) -> None:
@@ -163,7 +177,8 @@ async def test_bad_edits_are_refused(setup: Setup) -> None:
         assert unknown.status_code == 422
         nothing = await admin.post(f"{BASE}/publish", json={})
         assert nothing.status_code == 422
-        assert (await admin.get("/api/v1/sites/999/knowledge")).status_code == 404
+        # Not one of this admin's sites (unknown or not): refused before anything is looked up.
+        assert (await admin.get("/api/v1/sites/999/knowledge")).status_code == 403
 
 
 async def test_revert_discard_and_restore(setup: Setup) -> None:

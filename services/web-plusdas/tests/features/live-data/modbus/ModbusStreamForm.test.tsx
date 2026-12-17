@@ -2,10 +2,12 @@
 import { describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { devicesApi } from '@/api';
 import type { ModbusLiveStreamRequest } from '@/api/types/modbusStream';
 import { ModbusStreamForm } from '@/features/live-data/modbus/ModbusStreamForm';
 
 const request = {
+  site_id: 1,
   host: 'mock-modbus',
   port: 502,
   server_address: 1,
@@ -35,9 +37,10 @@ function editCell(rowIndex: number, key: string, value: string) {
 
 function renderForm() {
   const onSubmit = vi.fn().mockResolvedValue(undefined);
+  vi.spyOn(devicesApi, 'getBySite').mockResolvedValue([]);
   render(
     <QueryClientProvider client={new QueryClient()}>
-      <ModbusStreamForm siteId={null} initialValues={request} initialAlias="" onSubmit={onSubmit} />
+      <ModbusStreamForm siteId="1" initialValues={request} initialAlias="" onSubmit={onSubmit} />
     </QueryClientProvider>,
   );
   return onSubmit;

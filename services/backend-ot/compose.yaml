@@ -14,7 +14,7 @@ services:
   backend-ot-redis:
     image: redis:7-alpine
     ports:
-      - "${BACKEND_OT_REDIS_PORT:-6380}:6379"
+      - "127.0.0.1:${BACKEND_OT_REDIS_PORT:-6380}:6379"
     volumes:
       - backend-ot-redis-data:/data
     command: redis-server --appendonly yes
@@ -28,7 +28,7 @@ services:
   backend-ot-postgres:
     image: postgres:16.15-alpine
     ports:
-      - "${BACKEND_OT_POSTGRES_PORT:-5435}:5432"
+      - "127.0.0.1:${BACKEND_OT_POSTGRES_PORT:-5435}:5432"
     environment:
       - POSTGRES_DB=${POSTGRES_DB:-pae_backend_ot}
       - POSTGRES_USER=${POSTGRES_USER:-pae_backend_ot_user}
@@ -48,7 +48,9 @@ services:
       context: .
       dockerfile: docker/Dockerfile
     ports:
-      - "${BACKEND_OT_HTTP_PORT:-8000}:8000"
+      # All interfaces by default: the phone app (mobile-plusdas) calls it on this machine's LAN IP.
+      # BACKEND_OT_HTTP_BIND=127.0.0.1 keeps it on this machine.
+      - "${BACKEND_OT_HTTP_BIND:-0.0.0.0}:${BACKEND_OT_HTTP_PORT:-8000}:8000"
     # Service settings for host runs live in .env (see .env.example); optional here.
     env_file:
       - path: .env

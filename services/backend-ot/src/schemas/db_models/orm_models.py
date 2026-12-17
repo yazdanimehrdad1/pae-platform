@@ -22,6 +22,7 @@ from sqlalchemy import (
     func,
 )
 from sqlalchemy import Enum as SAEnum
+from sqlalchemy.dialects.postgresql import ARRAY, JSONB
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 
 from schemas.api_models.alarms import UserAlarmRule
@@ -719,6 +720,8 @@ class EdgeMuxRecord(Base):
     last_fingerprint: Mapped[str | None] = mapped_column(String(64), nullable=True)
     queue_depth: Mapped[int | None] = mapped_column(Integer, nullable=True)
     last_reading_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    last_used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    last_used_ip: Mapped[str | None] = mapped_column(String(64), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
 
@@ -851,3 +854,21 @@ class SiteDashboard(Base):
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, server_default=func.now(), onupdate=func.now()
     )
+
+
+class AuditEventRecord(Base):
+    """One authenticated change request to the API (see migrations 034, 036). Kept 30 days,
+    pruned daily by the audit_events_prune job."""
+
+    __tablename__ = "audit_events"
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+    occurred_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
+    subject: Mapped[str] = mapped_column(String(255), nullable=False)
+    roles: Mapped[list[str]] = mapped_column(ARRAY(Text), nullable=False)
+    method: Mapped[str] = mapped_column(String(10), nullable=False)
+    route: Mapped[str] = mapped_column(String(255), nullable=False)
+    path_params: Mapped[dict[str, str]] = mapped_column(JSONB, nullable=False)
+    site_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    status_code: Mapped[int] = mapped_column(SmallInteger, nullable=False)
+    client_ip: Mapped[str | None] = mapped_column(String(64), nullable=True)

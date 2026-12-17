@@ -152,16 +152,33 @@ too, which `md:` alone can't see: phone-only behaviour that must hold sideways u
   guard (`devicePointGroups`, `panelsOf`, `isStoredDocument`/`isStoredPrompt`) rather than `!`.
 - Login is real: PlusDAS users live in intelli-gateway (`shared/contexts/auth.tsx` = `AuthProvider`, `shared/hooks/useAuth.ts` = the context and `useAuth`, `src/api/me.ts`). The
   session is an HttpOnly cookie (code never sees a token); any 401 sends the user to `/login`. nginx
-  checks the session before `/api` and `/powerflow-api` (`auth_request` to the gateway's `/api/v1/me`,
-  60 s cache; `/api/healthz` and `/powerflow-api/health` stay open, and so does `/api/edge/`, where
-  edge muxes (boxes on site) call backend-ot with their own token, which backend-ot checks). The Vite dev server (`make run`)
-  has no such check.
+  checks the session before `/api` and `/powerflow-api` (`auth_request` to the gateway's
+  `/api/v1/auth/introspect`, which answers a 5-minute access token that nginx sends to backend-ot as
+  `Authorization: Bearer`, replacing the client's; 10 s cache, no stale answers while the gateway is
+  down; the exchange itself is 404 from outside; `/api/healthz` and `/powerflow-api/health` stay open, and so does `/api/edge/`, where
+  edge muxes (boxes on site) call backend-ot with their own token, which backend-ot checks; the
+  `readyz` checks are 404 here, internal only). Login, logout and password change are rate-limited per
+  client address (10 a minute, JSON 429). The client address (`$client_ip`, sent as `X-Real-IP`) is
+  the TCP peer, or behind prod's Google load balancer the address it appended to X-Forwarded-For.
+  POST/PUT/PATCH/DELETE from another site (Sec-Fetch-Site, else Origin vs Host) get 403 `cross_site`
+  (`$cross_site` map). `/api/edge/` is rate-limited per address (10/s, burst 100). The Vite dev
+  server (`make run`) forwards `/api` to the dev stack's nginx (5173), so it needs the stack up.
+- Roles (intelli-gateway): `super_admin` (accounts, every site), `site_admin` (configures its
+  granted sites), `engineer` (works on its granted sites); `isAdminRole()` in `shared/hooks/useAuth.ts`.
+  The `User` carries `allSites`/`siteIds` and the two-factor state: an admin without it set up sees
+  only `features/settings/MfaSetupRequiredPage.tsx` (DashboardLayout). Login asks for the
+  authenticator code when the gateway answers 401 `mfa_required` (`errorCode()` in `api/client.ts`).
+  Settings has two-factor sign-in and the logged-in sessions; Users (super admins) has site grants
+  and two-factor reset. Audit log (`features/audit/`, admins) merges every service's audit log
+  (`auditEventsApi`, the shared `AuditEvent` shape, kept 30 days) newest first
+  (`lib/mergeAuditEvents.ts`): backend-ot's site changes (admins: their sites) and
+  intelli-gateway's logins and account changes (super admins only).
 - The user's data is on the server, not in localStorage: trends (`features/historian/hooks/useSavedTrends.ts`),
   notes (`features/notes/hooks/useNotes.ts`) and preferences (`shared/hooks/usePreference.ts`: time zone
   mode, last site, discrete mode, Live Data configs, the Sites page order `sites.order`). Only per-browser things stay in localStorage
   (theme, sidebar and notes panel collapsed). The first login in a browser imports its old
   localStorage data once (`app/useBrowserDataImport.ts`).
-- Accounts: admins manage them on the Users page (`features/users/`, `usersApi`); everyone changes
+- Accounts: super admins manage them on the Users page (`features/users/`, `usersApi`); everyone changes
   their own password in Settings. No self-signup.
 - AI Site Profiles (`features/site-profiles/`, `siteProfilesApi`, admins only): what intelli-gateway's AI
   may see of each site. Review the changes it read from backend-ot and approve them; the first approval

@@ -13,6 +13,9 @@ One module per category, imported as `from constants.<category> import <NAME>`:
 - points_csv: a device's points as CSV (import and export)
 - sites: site health, the single line diagram, unit conversion
 - alarms, virtual_points, dashboards, reports, edge: those features
+- auth: verifying bearer tokens, roles and permissions
+- audit: the audit log of API changes
+- network: hosts a user may point Modbus connections at
 
 Rules:
 - Never define a module-level constant anywhere else in src/. Values set per environment live in

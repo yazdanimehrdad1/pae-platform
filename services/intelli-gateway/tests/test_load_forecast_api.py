@@ -29,7 +29,7 @@ from intelli_gateway.tools.load_forecast_tools import build_load_forecast_tools
 from intelli_gateway.tools.local_provider import LocalToolProvider
 
 NOW = datetime(2026, 6, 15, 10, 7, tzinfo=UTC)
-ADMIN = {"X-Roles": "admin", "X-User-Id": "7"}
+ADMIN = {"X-Roles": "site_admin", "X-User-Id": "7"}
 BASE = f"/api/v1/sites/{LOAD_SITE_ID}/load-forecast"
 SOURCE = {"device_id": LOAD_DEVICE_ID, "point_id": LOAD_POINT_ID}
 
@@ -116,12 +116,16 @@ class TestRefresh:
     async def test_admin_refreshes_every_site_with_a_source(self) -> None:
         async with make_client() as client:
             await client.put(f"{BASE}/source", json=SOURCE, headers=ADMIN)
-            response = await client.post("/api/v1/load-forecast/refresh", headers=ADMIN)
+            response = await client.post(
+                "/api/v1/load-forecast/refresh", headers={**ADMIN, "X-Roles": "super_admin"}
+            )
+            every_site_as_admin = await client.post("/api/v1/load-forecast/refresh", headers=ADMIN)
             denied = await client.post("/api/v1/load-forecast/refresh")
         assert response.status_code == 200, response.text
         (site,) = LoadRefreshResponse.model_validate(response.json()).sites
         assert site.site_id == LOAD_SITE_ID and site.ok
         assert denied.status_code == 403
+        assert every_site_as_admin.status_code == 403
 
 
 class TestTool:

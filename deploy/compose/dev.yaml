@@ -5,7 +5,9 @@
 # files resolve paths (build context, env_file) relative to their own directory.
 #
 # DEV-ONLY: mock-modbus is included here and must never appear in any production manifest.
-# Host ports: see the port registry in the root CLAUDE.md; override them in the root .env.
+# Host ports: see the port registry in the root CLAUDE.md; override them in the root .env. They are
+# published on 127.0.0.1 only (not the local network), except backend-ot's HTTP port for the phone
+# app (BACKEND_OT_HTTP_BIND).
 name: pae-dev
 
 include:

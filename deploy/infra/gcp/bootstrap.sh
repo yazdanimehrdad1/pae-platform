@@ -98,6 +98,10 @@ DEMO_SECRET=""
 [ "$ENV" = dev ] && DEMO_SECRET=intelli-gateway-demo-user-password
 DEMO_PASSWORD="demo-password"
 OWNER_SECRETS=(intelli-gateway-anthropic-api-key intelli-gateway-open-meteo-api-key)
+# The RSA key intelli-gateway signs access tokens with (base64 PEM, generated here, never shown);
+# the previous one is empty until a rotation (services/intelli-gateway/docs/IDENTITY.md).
+JWT_KEY_SECRET=intelli-gateway-jwt-signing-key
+JWT_PREVIOUS_KEY_SECRET=intelli-gateway-jwt-previous-signing-key
 
 gc() { gcloud --project "$PROJECT" --quiet "$@"; }
 # A gcloud value to use in the script: on Windows gcloud ends its lines with CRLF, so drop the CR.
@@ -234,13 +238,18 @@ if [ -n "$DEMO_SECRET" ]; then
 		echo "    created $DEMO_SECRET (the shared demo password, $DEMO_PASSWORD)"
 	fi
 fi
-for secret in "${OWNER_SECRETS[@]}"; do
+for secret in "${OWNER_SECRETS[@]}" "$JWT_PREVIOUS_KEY_SECRET"; do
 	if exists gc secrets describe "$secret"; then skip "$secret"; else
 		gc secrets create "$secret" --replication-policy automatic >/dev/null
 		echo "    created $secret (empty: the owner adds its value)"
 	fi
 done
-for secret in "${GENERATED_SECRETS[@]}" $DEMO_SECRET "${OWNER_SECRETS[@]}"; do
+if exists gc secrets describe "$JWT_KEY_SECRET"; then skip "$JWT_KEY_SECRET"; else
+	openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 2>/dev/null | base64 | tr -d '\n' |
+		gc secrets create "$JWT_KEY_SECRET" --replication-policy automatic --data-file=- >/dev/null
+	echo "    created $JWT_KEY_SECRET (an RSA key, never shown)"
+fi
+for secret in "${GENERATED_SECRETS[@]}" $DEMO_SECRET "${OWNER_SECRETS[@]}" "$JWT_KEY_SECRET" "$JWT_PREVIOUS_KEY_SECRET"; do
 	gc secrets add-iam-policy-binding "$secret" --member "serviceAccount:${VM_SA_EMAIL}" \
 		--role roles/secretmanager.secretAccessor >/dev/null
 done

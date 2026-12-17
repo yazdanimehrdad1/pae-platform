@@ -8,12 +8,15 @@ from datetime import datetime
 from typing import Any
 
 from doubles.ask_limiter import InMemoryAskLimiter
+from doubles.auth_event_log import InMemoryAuthEventLog
 from doubles.conversation_store import InMemoryConversationStore
 from doubles.fakes import fixed_clock
 from doubles.forecast import FakeSiteConfigSource, InMemoryForecastRepository
+from doubles.identity import fixed_identity
 from doubles.knowledge_authoring_store import InMemoryKnowledgeAuthoringStore
 from doubles.knowledge_store import InMemoryKnowledgeStore
 from doubles.load_forecast import FakeLoadHistorySource, InMemoryLoadForecastRepository
+from doubles.login_limiter import InMemoryLoginLimiter
 from doubles.models import FakeSite
 from doubles.site_data import FakeSiteDataConnector
 from doubles.site_profile_store import InMemorySiteProfileStore
@@ -43,5 +46,8 @@ def build_test_services(
         "knowledge_authoring_store": InMemoryKnowledgeAuthoringStore(),
         "conversation_store": InMemoryConversationStore(),
         "ask_limiter": InMemoryAskLimiter(),
+        "login_limiter": InMemoryLoginLimiter(),
+        "identity": fixed_identity(clock),
+        "auth_events": InMemoryAuthEventLog(),
     }
     return build_services(settings, clock=clock, **(defaults | overrides))

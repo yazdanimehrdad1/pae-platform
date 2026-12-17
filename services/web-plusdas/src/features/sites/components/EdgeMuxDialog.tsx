@@ -171,6 +171,9 @@ function MuxStatus({ mux }: { mux: EdgeMux }) {
   const rows: [string, string][] = [
     ["Status", EDGE_CONNECTION_LABELS[connection]],
     ["Last contact", formatDateTimeOrNever(mux.last_seen_at ?? null)],
+    ["Token last used", mux.last_used_at
+      ? `${formatDateTimeOrNever(mux.last_used_at)}${mux.last_used_ip ? ` from ${mux.last_used_ip}` : ""}`
+      : "Never"],
     ["Newest reading", formatDateTimeOrNever(mux.last_reading_at ?? null)],
     ["Waiting on the box", mux.queue_depth == null ? "Unknown" : `${mux.queue_depth} batch(es)`],
     ["Point list", mux.last_seen_at ? (isPlanCurrent(mux) ? "Current" : "Update pending") : "Not fetched yet"],

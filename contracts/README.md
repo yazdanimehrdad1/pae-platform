@@ -41,4 +41,9 @@ depend on each other through the machine-readable contracts published here.
   `src/api/generated/backend-ot.ts`, imported only as `@contracts/backend-ot`. The consumer's
   build never reads `contracts/`, only the committed output. A Python consumer would follow the
   same pattern with its own generator (decided when one exists; it adds a dependency).
+- **One audit log shape.** Every service with an audit log serves `GET .../audit-events` as the
+  same `AuditEventsPage` of `AuditEvent` (same fields, order and types; descriptions may differ),
+  so web-plusdas merges them into one page. `make contracts-check` runs
+  `scripts/check_audit_shape.py`, which fails when they drift. Change the shape in every such
+  service in the same change. Each service keeps its events 30 days.
 - The `contracts` skill (`.claude/skills/contracts/`) is the step-by-step for changing one.

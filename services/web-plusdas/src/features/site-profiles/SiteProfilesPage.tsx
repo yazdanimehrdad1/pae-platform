@@ -7,7 +7,7 @@ import type { SiteProfileStatus } from "@/api/types/siteProfiles";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { useAuth } from "@/shared/hooks/useAuth";
+import { isAdminRole, useAuth } from "@/shared/hooks/useAuth";
 import { toast } from "@/shared/hooks/useToast";
 import { BROWSER_TIME_ZONE, useDisplayTimeZone } from "@/shared/hooks/useDisplayTimeZone";
 import { SITE_PROFILES_QUERY_KEY, formatDateTime } from "./lib/changes";
@@ -20,7 +20,7 @@ import { SITE_PROFILES_QUERY_KEY, formatDateTime } from "./lib/changes";
 export default function SiteProfilesPage() {
   const { user } = useAuth();
   const queryClient = useQueryClient();
-  const isAdmin = user?.role === "admin";
+  const isAdmin = isAdminRole(user?.role);
   const { data: statuses = [], isLoading, isError, error } = useQuery({
     queryKey: SITE_PROFILES_QUERY_KEY,
     queryFn: siteProfilesApi.list,

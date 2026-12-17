@@ -7,3 +7,5 @@ SCHEDULER_START_RETRY_MAX_DELAY_SECONDS = 60.0
 SCHEDULER_JOB_ID_REPORT_WORKER = "report_worker"
 # Turns due report schedules into queued reports and prunes each schedule's old reports.
 SCHEDULER_JOB_ID_REPORT_SCHEDULE_DISPATCH = "report_schedule_dispatch"
+# Deletes audit events older than AUDIT_EVENTS_RETENTION_DAYS (constants/audit.py).
+SCHEDULER_JOB_ID_AUDIT_EVENTS_PRUNE = "audit_events_prune"

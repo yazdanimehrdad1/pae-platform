@@ -15,13 +15,16 @@ from intelli_gateway.agent.service import GatewayService
 from intelli_gateway.auth.service import AuthService, SessionSettings
 from intelli_gateway.config import Settings
 from intelli_gateway.interfaces.ask_limiter import AskLimiter
+from intelli_gateway.interfaces.auth_event_log import AuthEventLog
 from intelli_gateway.interfaces.conversation_store import ConversationStore
 from intelli_gateway.interfaces.forecast_repository import ForecastRepository
+from intelli_gateway.interfaces.identity_provider import IdentityProvider
 from intelli_gateway.interfaces.knowledge_authoring_store import KnowledgeAuthoringStore
 from intelli_gateway.interfaces.knowledge_store import KnowledgeStore
 from intelli_gateway.interfaces.llm_client import LLMClient
 from intelli_gateway.interfaces.load_forecast_repository import LoadForecastRepository
 from intelli_gateway.interfaces.load_history_source import LoadHistorySource
+from intelli_gateway.interfaces.login_limiter import LoginLimiter
 from intelli_gateway.interfaces.pv_forecast_source import PvForecastSource
 from intelli_gateway.interfaces.site_config_source import SiteConfigSource
 from intelli_gateway.interfaces.site_data import SiteDataConnector
@@ -38,7 +41,10 @@ from intelli_gateway.services.backend_ot.load_history import BackendOtLoadHistor
 from intelli_gateway.services.backend_ot.site_config import BackendOtSiteConfigSource
 from intelli_gateway.services.backend_ot.site_data import BackendOtSiteDataConnector
 from intelli_gateway.services.claude.client import AnthropicLLMClient
+from intelli_gateway.services.identity.local_provider import LocalIdentityProvider
+from intelli_gateway.services.identity.signing_keys import load_signing_key, local_signing_key
 from intelli_gateway.services.postgres.ask_limiter import PostgresAskLimiter
+from intelli_gateway.services.postgres.auth_event_log import PostgresAuthEventLog
 from intelli_gateway.services.postgres.conversation_store import PostgresConversationStore
 from intelli_gateway.services.postgres.database import create_database_engine
 from intelli_gateway.services.postgres.forecast_repository import PostgresForecastRepository
@@ -48,6 +54,7 @@ from intelli_gateway.services.postgres.knowledge_authoring_store import (
 from intelli_gateway.services.postgres.load_forecast_repository import (
     PostgresLoadForecastRepository,
 )
+from intelli_gateway.services.postgres.login_limiter import PostgresLoginLimiter
 from intelli_gateway.services.postgres.site_profile_store import PostgresSiteProfileStore
 from intelli_gateway.services.postgres.user_data_store import PostgresUserDataStore
 from intelli_gateway.services.postgres.user_store import PostgresUserStore
@@ -65,6 +72,7 @@ from intelli_gateway.user_data.service import UserDataService
 from intelli_gateway.utils.exceptions import ConfigurationError
 from intelli_gateway.utils.refresh_job import (
     RefreshJob,
+    audit_events_prune_job,
     forecast_refresh_job,
     site_profile_sync_job,
 )
@@ -83,6 +91,9 @@ class Services:
     load_forecast: LoadForecastService
     load_forecast_job: RefreshJob
     auth: AuthService
+    # Deletes auth events past their retention (30 days), daily.
+    audit_events_job: RefreshJob
+    identity: IdentityProvider
     user_data: UserDataService
     site_profiles: SiteProfileService
     site_profile_job: RefreshJob
@@ -95,6 +106,7 @@ class Services:
         await self.forecast_job.stop()
         await self.load_forecast_job.stop()
         await self.site_profile_job.stop()
+        await self.audit_events_job.stop()
         await self.llm.aclose()
         await self.site_data.aclose()
         await self.forecast.aclose()
@@ -105,12 +117,29 @@ class Services:
             await self.backend_ot_client.aclose()
 
 
-def _backend_ot_client(settings: Settings) -> BackendOtClient:
+def _backend_ot_client(settings: Settings, identity: IdentityProvider) -> BackendOtClient:
     return BackendOtClient(
         base_url=settings.backend_ot_url,
         timeout_s=settings.backend_ot_timeout_s,
         attempts=settings.backend_ot_retries,
+        access_token=identity.service_token,
     )
+
+
+def build_identity(settings: Settings, clock: Callable[[], datetime]) -> IdentityProvider:
+    """The token issuer: signs with JWT_SIGNING_KEY (required outside local; locally, when
+    unset, a key generated once into LOCAL_JWT_KEY_FILE) and still publishes
+    JWT_PREVIOUS_SIGNING_KEY."""
+    if settings.jwt_signing_key is None:
+        if settings.deploy_env != "local":
+            raise ConfigurationError("JWT_SIGNING_KEY is required outside local")
+        key = local_signing_key(settings.local_jwt_key_file)
+    else:
+        key = load_signing_key(settings.jwt_signing_key.get_secret_value())
+    previous = []
+    if settings.jwt_previous_signing_key is not None:
+        previous.append(load_signing_key(settings.jwt_previous_signing_key.get_secret_value()))
+    return LocalIdentityProvider(settings.auth_token_issuer, key, clock, previous_keys=previous)
 
 
 def _database(settings: Settings) -> AsyncEngine:
@@ -139,11 +168,15 @@ def build_services(
     knowledge_authoring_store: KnowledgeAuthoringStore | None = None,
     conversation_store: ConversationStore | None = None,
     ask_limiter: AskLimiter | None = None,
+    login_limiter: LoginLimiter | None = None,
+    identity: IdentityProvider | None = None,
+    auth_events: AuthEventLog | None = None,
 ) -> Services:
+    identity = identity or build_identity(settings, clock)
     # One backend-ot client for every backend-ot reader (none when tests passed both readers).
     backend_ot = None
     if site_data is None or site_configs is None or load_history is None:
-        backend_ot = _backend_ot_client(settings)
+        backend_ot = _backend_ot_client(settings, identity)
     # The ungated connector: only the site profile service reads it directly.
     source_data = site_data
     if source_data is None:
@@ -172,6 +205,8 @@ def build_services(
         or knowledge_authoring_store is None
         or conversation_store is None
         or ask_limiter is None
+        or login_limiter is None
+        or auth_events is None
     ):
         database = _database(settings)
         forecast_repository = forecast_repository or PostgresForecastRepository(database)
@@ -186,6 +221,8 @@ def build_services(
         )
         conversation_store = conversation_store or PostgresConversationStore(database)
         ask_limiter = ask_limiter or PostgresAskLimiter(database)
+        login_limiter = login_limiter or PostgresLoginLimiter(database)
+        auth_events = auth_events or PostgresAuthEventLog(database)
     user_data = UserDataService(user_data_store, clock)
     site_profiles = SiteProfileService(
         site_profile_store, source_data, clock, cache_ttl_s=settings.site_profile_cache_ttl_s
@@ -206,8 +243,10 @@ def build_services(
     auth = AuthService(
         user_store,
         clock,
-        SessionSettings(ttl=timedelta(days=settings.session_ttl_days)),
+        SessionSettings(),
         demo_email=settings.demo_user_email,
+        login_limiter=login_limiter,
+        events=auth_events,
     )
     forecast = ForecastService(
         sites=site_configs,
@@ -293,6 +332,8 @@ def build_services(
         load_forecast=load_forecast,
         load_forecast_job=load_forecast_job,
         auth=auth,
+        audit_events_job=audit_events_prune_job(auth),
+        identity=identity,
         user_data=user_data,
         site_profiles=site_profiles,
         site_profile_job=site_profile_job,

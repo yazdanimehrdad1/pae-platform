@@ -124,7 +124,9 @@ const defaultValues: FormValues = {
   registerConfigs: [],
 };
 
-function toRequest(values: FormValues): ModbusLiveStreamRequest {
+// backend-ot streams only from a device registered on the site (or the aggregator its devices read
+// through), so the request names the site.
+function toRequest(values: FormValues, siteId: number): ModbusLiveStreamRequest {
   const register_configs: ModbusLiveStreamRequest['register_configs'] = {};
   for (const row of values.registerConfigs) {
     // A row with nothing set is not sent; otherwise data_type is always included.
@@ -137,11 +139,11 @@ function toRequest(values: FormValues): ModbusLiveStreamRequest {
     };
   }
   const { registerConfigs, alias, viewMode, ...rest } = values;
-  return { ...rest, register_configs };
+  return { ...rest, site_id: siteId, register_configs };
 }
 
 function fromRequest(request: ModbusLiveStreamRequest, alias: string, viewMode: ModbusViewMode): FormValues {
-  const { register_configs, ...rest } = request;
+  const { register_configs, site_id, ...rest } = request;
   const registerConfigs: FormValues['registerConfigs'] = [];
   for (let addr = rest.start_address; addr <= rest.end_address; addr++) {
     const key = String(addr);
@@ -233,8 +235,12 @@ export function ModbusStreamForm({ siteId, initialValues, initialAlias, initialV
 
   const onValid = async (values: FormValues) => {
     setSubmitError(null);
+    if (!siteId) {
+      setSubmitError('Pick a site first');
+      return;
+    }
     try {
-      await onSubmit(toRequest(values), values.alias.trim(), values.viewMode);
+      await onSubmit(toRequest(values, Number(siteId)), values.alias.trim(), values.viewMode);
     } catch (err) {
       setSubmitError(err instanceof Error ? err.message : 'Failed to start session');
     }

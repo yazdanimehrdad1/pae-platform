@@ -26,6 +26,7 @@ const Settings = lazy(() => import("@/features/settings/SettingsPage"));
 const Users = lazy(() => import("@/features/users/UsersPage"));
 const SiteProfiles = lazy(() => import("@/features/site-profiles/SiteProfilesPage"));
 const SiteProfileDetail = lazy(() => import("@/features/site-profiles/SiteProfileDetailPage"));
+const AuditLog = lazy(() => import("@/features/audit/AuditLogPage"));
 const NotFound = lazy(() => import("./NotFoundPage"));
 
 const PageLoader = () => (
@@ -62,6 +63,7 @@ export const AppRoutes = () => {
           <Route path="/users" element={<DashboardLayout><Users /></DashboardLayout>} />
           <Route path="/site-profiles" element={<DashboardLayout><SiteProfiles /></DashboardLayout>} />
           <Route path="/site-profiles/:siteId" element={<DashboardLayout><SiteProfileDetail /></DashboardLayout>} />
+          <Route path="/audit" element={<DashboardLayout><AuditLog /></DashboardLayout>} />
           <Route path="/settings" element={<DashboardLayout><Settings /></DashboardLayout>} />
           <Route path="/notes" element={<DashboardLayout><NotesPage /></DashboardLayout>} />
           <Route path="/assistant" element={<DashboardLayout><Assistant /></DashboardLayout>} />

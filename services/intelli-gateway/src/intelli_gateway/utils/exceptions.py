@@ -12,6 +12,8 @@ class GatewayError(Exception):
     """Base class for errors this service raises on purpose."""
 
     public_message: str | None = None
+    # A machine-readable reason clients may act on (sent as the error body's `code`).
+    code: str | None = None
 
     def __init__(self, message: str, *, public_message: str | None = None) -> None:
         super().__init__(message)
@@ -27,8 +29,20 @@ class ForbiddenError(GatewayError):
     pass
 
 
+class MfaSetupRequiredError(ForbiddenError):
+    """The account's role needs a second factor that isn't set up yet."""
+
+    code = "mfa_setup_required"
+
+
 class UnauthorizedError(GatewayError):
     """No valid session (or wrong login): the API maps it to 401."""
+
+
+class MfaRequiredError(UnauthorizedError):
+    """The password was right; the account's second factor (a TOTP code) is still needed."""
+
+    code = "mfa_required"
 
 
 class ConflictError(GatewayError):

@@ -148,6 +148,151 @@
         "title": "AskResponse",
         "type": "object"
       },
+      "AuditEvent": {
+        "description": "One audit event in the standard shape every service serves (the same as backend-ot's):\nhere, a login, logout or account change from the auth event log.",
+        "properties": {
+          "action": {
+            "description": "What happened (login, login_failed, user_updated, ...).",
+            "title": "Action",
+            "type": "string"
+          },
+          "actor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The token subject of who did it; null when nobody was logged in.",
+            "title": "Actor"
+          },
+          "actor_roles": {
+            "description": "The actor's roles when it happened; empty when unknown or no actor.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Actor Roles",
+            "type": "array"
+          },
+          "client_ip": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The client's address; null when unknown.",
+            "title": "Client Ip"
+          },
+          "detail": {
+            "description": "Short facts about it; never secrets.",
+            "title": "Detail",
+            "type": "string"
+          },
+          "id": {
+            "description": "Increasing per service; pass it as `before` for the next, older page.",
+            "title": "Id",
+            "type": "integer"
+          },
+          "occurred_at": {
+            "description": "When it happened (UTC).",
+            "format": "date-time",
+            "title": "Occurred At",
+            "type": "string"
+          },
+          "outcome": {
+            "description": "ok, refused (e.g. a failed login) or error.",
+            "enum": [
+              "ok",
+              "refused",
+              "error"
+            ],
+            "title": "Outcome",
+            "type": "string"
+          },
+          "site_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The site it concerns; null when none.",
+            "title": "Site Id"
+          },
+          "source": {
+            "description": "The service that recorded it.",
+            "title": "Source",
+            "type": "string"
+          },
+          "target": {
+            "description": "The kind of thing it was done to; empty when none.",
+            "title": "Target",
+            "type": "string"
+          },
+          "target_params": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Which one it was done to (e.g. user_id); empty when no target.",
+            "title": "Target Params",
+            "type": "object"
+          }
+        },
+        "required": [
+          "id",
+          "occurred_at",
+          "source",
+          "actor",
+          "actor_roles",
+          "action",
+          "target",
+          "target_params",
+          "site_id",
+          "outcome",
+          "detail",
+          "client_ip"
+        ],
+        "title": "AuditEvent",
+        "type": "object"
+      },
+      "AuditEventsPage": {
+        "description": "A page of audit events, newest first.",
+        "properties": {
+          "events": {
+            "description": "Newest first.",
+            "items": {
+              "$ref": "#/components/schemas/AuditEvent"
+            },
+            "title": "Events",
+            "type": "array"
+          },
+          "next_before": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Pass as `before` for the next, older page; null on the last page.",
+            "title": "Next Before"
+          }
+        },
+        "required": [
+          "events",
+          "next_before"
+        ],
+        "title": "AuditEventsPage",
+        "type": "object"
+      },
       "ChangeKind": {
         "enum": [
           "added",
@@ -605,6 +750,17 @@
       },
       "ErrorResponse": {
         "properties": {
+          "code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Code"
+          },
           "detail": {
             "title": "Detail",
             "type": "string"
@@ -1438,6 +1594,19 @@
       "LoginRequest": {
         "additionalProperties": false,
         "properties": {
+          "code": {
+            "anyOf": [
+              {
+                "maxLength": 16,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The authenticator app's 6-digit code, once two-factor sign-in is set up (a login without it answers 401 with code mfa_required).",
+            "title": "Code"
+          },
           "email": {
             "description": "Case-insensitive.",
             "maxLength": 254,
@@ -1462,6 +1631,12 @@
       "MeResponse": {
         "description": "The logged-in user.",
         "properties": {
+          "all_sites": {
+            "default": false,
+            "description": "Works on every site.",
+            "title": "All Sites",
+            "type": "boolean"
+          },
           "display_name": {
             "title": "Display Name",
             "type": "string"
@@ -1474,14 +1649,34 @@
             "title": "Id",
             "type": "integer"
           },
+          "mfa_enabled": {
+            "default": false,
+            "description": "Two-factor sign-in is set up.",
+            "title": "Mfa Enabled",
+            "type": "boolean"
+          },
+          "mfa_setup_required": {
+            "default": false,
+            "description": "The role needs two-factor sign-in and it isn't set up: until it is, only setting it up (and logging out) works.",
+            "title": "Mfa Setup Required",
+            "type": "boolean"
+          },
           "role": {
             "enum": [
-              "engineer",
-              "admin",
-              "monitor"
+              "super_admin",
+              "site_admin",
+              "engineer"
             ],
             "title": "Role",
             "type": "string"
+          },
+          "site_ids": {
+            "description": "Else, these sites only.",
+            "items": {
+              "type": "integer"
+            },
+            "title": "Site Ids",
+            "type": "array"
           }
         },
         "required": [
@@ -1676,7 +1871,7 @@
           },
           "new_password": {
             "maxLength": 1024,
-            "minLength": 10,
+            "minLength": 12,
             "title": "New Password",
             "type": "string"
           }
@@ -1693,7 +1888,7 @@
         "properties": {
           "password": {
             "maxLength": 1024,
-            "minLength": 10,
+            "minLength": 12,
             "title": "Password",
             "type": "string"
           }
@@ -2520,6 +2715,67 @@
         "title": "SeriesStyle",
         "type": "object"
       },
+      "SessionResponse": {
+        "description": "One of your logged-in browsers.",
+        "properties": {
+          "client_ip": {
+            "title": "Client Ip",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "current": {
+            "description": "The session making this request.",
+            "title": "Current",
+            "type": "boolean"
+          },
+          "expires_at": {
+            "format": "date-time",
+            "title": "Expires At",
+            "type": "string"
+          },
+          "last_seen_at": {
+            "format": "date-time",
+            "title": "Last Seen At",
+            "type": "string"
+          },
+          "session_id": {
+            "title": "Session Id",
+            "type": "string"
+          },
+          "user_agent": {
+            "title": "User Agent",
+            "type": "string"
+          }
+        },
+        "required": [
+          "session_id",
+          "created_at",
+          "last_seen_at",
+          "expires_at",
+          "user_agent",
+          "client_ip",
+          "current"
+        ],
+        "title": "SessionResponse",
+        "type": "object"
+      },
+      "SessionsEndedResponse": {
+        "properties": {
+          "ended": {
+            "title": "Ended",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "ended"
+        ],
+        "title": "SessionsEndedResponse",
+        "type": "object"
+      },
       "Site": {
         "properties": {
           "capacity_kw": {
@@ -2585,6 +2841,29 @@
           "name"
         ],
         "title": "Site",
+        "type": "object"
+      },
+      "SiteAccessRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "all_sites": {
+            "description": "Every site, now and future.",
+            "title": "All Sites",
+            "type": "boolean"
+          },
+          "site_ids": {
+            "description": "Without all_sites: the only sites it works on.",
+            "items": {
+              "type": "integer"
+            },
+            "title": "Site Ids",
+            "type": "array"
+          }
+        },
+        "required": [
+          "all_sites"
+        ],
+        "title": "SiteAccessRequest",
         "type": "object"
       },
       "SiteCatalog": {
@@ -3652,6 +3931,44 @@
         "title": "TopologyNode",
         "type": "object"
       },
+      "TotpCodeRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "description": "The authenticator app's code.",
+            "maxLength": 16,
+            "minLength": 6,
+            "title": "Code",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code"
+        ],
+        "title": "TotpCodeRequest",
+        "type": "object"
+      },
+      "TotpSetupResponse": {
+        "description": "A second factor being set up: add it to an authenticator app, then confirm a code.",
+        "properties": {
+          "secret": {
+            "description": "To type into the app (base32).",
+            "title": "Secret",
+            "type": "string"
+          },
+          "uri": {
+            "description": "The otpauth:// URI (what a QR code holds).",
+            "title": "Uri",
+            "type": "string"
+          }
+        },
+        "required": [
+          "secret",
+          "uri"
+        ],
+        "title": "TotpSetupResponse",
+        "type": "object"
+      },
       "TrendDefinition": {
         "additionalProperties": false,
         "properties": {
@@ -3876,6 +4193,12 @@
       "UserCreateRequest": {
         "additionalProperties": false,
         "properties": {
+          "all_sites": {
+            "default": false,
+            "description": "Every site (super admins always are).",
+            "title": "All Sites",
+            "type": "boolean"
+          },
           "display_name": {
             "maxLength": 200,
             "minLength": 1,
@@ -3891,18 +4214,26 @@
           },
           "password": {
             "maxLength": 1024,
-            "minLength": 10,
+            "minLength": 12,
             "title": "Password",
             "type": "string"
           },
           "role": {
             "enum": [
-              "engineer",
-              "admin",
-              "monitor"
+              "super_admin",
+              "site_admin",
+              "engineer"
             ],
             "title": "Role",
             "type": "string"
+          },
+          "site_ids": {
+            "description": "The sites it works on.",
+            "items": {
+              "type": "integer"
+            },
+            "title": "Site Ids",
+            "type": "array"
           }
         },
         "required": [
@@ -3915,8 +4246,13 @@
         "type": "object"
       },
       "UserResponse": {
-        "description": "An account, as an admin sees it (never its password).",
+        "description": "An account, as a super admin sees it (never its password or second-factor secret).",
         "properties": {
+          "all_sites": {
+            "default": false,
+            "title": "All Sites",
+            "type": "boolean"
+          },
           "created_at": {
             "format": "date-time",
             "title": "Created At",
@@ -3950,14 +4286,26 @@
             ],
             "title": "Last Login At"
           },
+          "mfa_enabled": {
+            "default": false,
+            "title": "Mfa Enabled",
+            "type": "boolean"
+          },
           "role": {
             "enum": [
-              "engineer",
-              "admin",
-              "monitor"
+              "super_admin",
+              "site_admin",
+              "engineer"
             ],
             "title": "Role",
             "type": "string"
+          },
+          "site_ids": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Site Ids",
+            "type": "array"
           }
         },
         "required": [
@@ -4005,9 +4353,9 @@
             "anyOf": [
               {
                 "enum": [
-                  "engineer",
-                  "admin",
-                  "monitor"
+                  "super_admin",
+                  "site_admin",
+                  "engineer"
                 ],
                 "type": "string"
               },
@@ -4015,6 +4363,7 @@
                 "type": "null"
               }
             ],
+            "description": "A change also ends the user's sessions.",
             "title": "Role"
           }
         },
@@ -4066,10 +4415,56 @@
   "info": {
     "description": "AI helper for site engineers: Claude answers questions about a generation site using read-only tools",
     "title": "intelli-gateway",
-    "version": "0.7.0"
+    "version": "0.8.0"
   },
   "openapi": "3.1.0",
   "paths": {
+    "/api/.well-known/jwks.json": {
+      "get": {
+        "operationId": "jwks_api__well_known_jwks_json_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Jwks Api  Well Known Jwks Json Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "The public keys access tokens are signed with (JWK Set)",
+        "tags": [
+          "oidc"
+        ]
+      }
+    },
+    "/api/.well-known/openid-configuration": {
+      "get": {
+        "operationId": "discovery_api__well_known_openid_configuration_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Discovery Api  Well Known Openid Configuration Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "OIDC discovery: the issuer and where its keys are",
+        "tags": [
+          "oidc"
+        ]
+      }
+    },
     "/api/healthz": {
       "get": {
         "description": "Dependency-free liveness check (the Docker HEALTHCHECK hits it).",
@@ -4124,6 +4519,131 @@
         ]
       }
     },
+    "/api/v1/audit-events": {
+      "get": {
+        "operationId": "list_audit_events_api_v1_audit_events_get",
+        "parameters": [
+          {
+            "description": "Only events older than this id (paging).",
+            "in": "query",
+            "name": "before",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Only events older than this id (paging).",
+              "title": "Before"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 100,
+              "maximum": 500,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuditEventsPage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not logged in"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not a super admin"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Logins, logouts and account changes, newest first (super admins)",
+        "tags": [
+          "security"
+        ]
+      }
+    },
+    "/api/v1/auth/introspect": {
+      "get": {
+        "description": "For web-plusdas's nginx only (its auth_request; nginx serves this path to nobody else):\nturns the session cookie into a short-lived signed JWT (header X-Auth-Token) that nginx\nforwards to backend-ot as `Authorization: Bearer`, and the role (X-Auth-Role).",
+        "operationId": "introspect_api_v1_auth_introspect_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MeResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not logged in"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Two-factor sign-in must be set up first"
+          }
+        },
+        "summary": "nginx's login check: the session's access token, in the X-Auth-Token header",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
     "/api/v1/auth/login": {
       "post": {
         "operationId": "login_api_v1_auth_login_post",
@@ -4156,7 +4676,7 @@
                 }
               }
             },
-            "description": "Wrong email or password"
+            "description": "Wrong email or password, or a wrong code; code `mfa_required`: the password was right, send it again with the authenticator code"
           },
           "422": {
             "content": {
@@ -4167,6 +4687,16 @@
               }
             },
             "description": "Validation Error"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Too many attempts for this account or from this address (Retry-After says when to try again)"
           }
         },
         "summary": "Log in: sets the session cookie",
@@ -5172,9 +5702,155 @@
             "description": "Not logged in"
           }
         },
-        "summary": "The logged-in user",
+        "summary": "The logged-in user (also while two-factor sign-in still has to be set up)",
         "tags": [
           "auth"
+        ]
+      }
+    },
+    "/api/v1/me/mfa/confirm": {
+      "post": {
+        "operationId": "confirm_mfa_setup_api_v1_me_mfa_confirm_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TotpCodeRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MeResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not logged in"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Wrong code, or no setup started"
+          }
+        },
+        "summary": "Finish setting up two-factor sign-in with a code from the app",
+        "tags": [
+          "security"
+        ]
+      }
+    },
+    "/api/v1/me/mfa/disable": {
+      "post": {
+        "operationId": "disable_mfa_api_v1_me_mfa_disable_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TotpCodeRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not logged in"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Your role requires it"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Turn two-factor sign-in off (engineers only; needs a current code)",
+        "tags": [
+          "security"
+        ]
+      }
+    },
+    "/api/v1/me/mfa/setup": {
+      "post": {
+        "operationId": "start_mfa_setup_api_v1_me_mfa_setup_post",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TotpSetupResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not logged in"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Already set up"
+          }
+        },
+        "summary": "Start setting up two-factor sign-in: a new secret for your authenticator app",
+        "tags": [
+          "security"
         ]
       }
     },
@@ -5651,6 +6327,125 @@
         "summary": "Set a preference (any JSON value)",
         "tags": [
           "me"
+        ]
+      }
+    },
+    "/api/v1/me/sessions": {
+      "delete": {
+        "operationId": "end_other_sessions_api_v1_me_sessions_delete",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionsEndedResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not logged in"
+          }
+        },
+        "summary": "Log out everywhere else (every session but this one)",
+        "tags": [
+          "security"
+        ]
+      },
+      "get": {
+        "operationId": "list_sessions_api_v1_me_sessions_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/SessionResponse"
+                  },
+                  "title": "Response List Sessions Api V1 Me Sessions Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not logged in"
+          }
+        },
+        "summary": "Your logged-in browsers, most recently used first",
+        "tags": [
+          "security"
+        ]
+      }
+    },
+    "/api/v1/me/sessions/{session_id}": {
+      "delete": {
+        "operationId": "end_session_api_v1_me_sessions__session_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "session_id",
+            "required": true,
+            "schema": {
+              "title": "Session Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not logged in"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not one of your sessions"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Log one of your browsers out",
+        "tags": [
+          "security"
         ]
       }
     },
@@ -9291,7 +10086,7 @@
                 }
               }
             },
-            "description": "Not an admin"
+            "description": "Not a super admin"
           }
         },
         "summary": "Every account, by email",
@@ -9340,7 +10135,7 @@
                 }
               }
             },
-            "description": "Not an admin"
+            "description": "Not a super admin"
           },
           "409": {
             "content": {
@@ -9422,7 +10217,7 @@
                 }
               }
             },
-            "description": "Not an admin"
+            "description": "Not a super admin"
           },
           "404": {
             "content": {
@@ -9446,6 +10241,71 @@
           }
         },
         "summary": "Change an account's name, role, or disabled state",
+        "tags": [
+          "users"
+        ]
+      }
+    },
+    "/api/v1/users/{user_id}/mfa": {
+      "delete": {
+        "operationId": "reset_mfa_api_v1_users__user_id__mfa_delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "user_id",
+            "required": true,
+            "schema": {
+              "title": "User Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not logged in"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not a super admin"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "No such user"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Reset an account's two-factor sign-in (a lost phone); ends its sessions",
         "tags": [
           "users"
         ]
@@ -9497,7 +10357,7 @@
                 }
               }
             },
-            "description": "Not an admin"
+            "description": "Not a super admin"
           },
           "404": {
             "content": {
@@ -9521,6 +10381,88 @@
           }
         },
         "summary": "Set an account's password (ends its sessions)",
+        "tags": [
+          "users"
+        ]
+      }
+    },
+    "/api/v1/users/{user_id}/sites": {
+      "put": {
+        "operationId": "set_site_access_api_v1_users__user_id__sites_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "user_id",
+            "required": true,
+            "schema": {
+              "title": "User Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SiteAccessRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not logged in"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not a super admin"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "No such user"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Set which sites an account works on (every site, or a list)",
         "tags": [
           "users"
         ]

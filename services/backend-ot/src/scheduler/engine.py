@@ -7,6 +7,7 @@ the process; /readyz reports it as not running until it starts.
 
 import asyncio
 from collections.abc import Callable
+from datetime import UTC, datetime
 from typing import Any
 
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
@@ -14,13 +15,18 @@ from apscheduler.triggers.interval import IntervalTrigger
 
 from cache.connection import check_redis_health
 from config import settings
-from constants.scheduler import SCHEDULER_START_RETRY_MAX_DELAY_SECONDS
+from constants.audit import AUDIT_EVENTS_PRUNE_INTERVAL_HOURS
+from constants.scheduler import (
+    SCHEDULER_JOB_ID_AUDIT_EVENTS_PRUNE,
+    SCHEDULER_START_RETRY_MAX_DELAY_SECONDS,
+)
 from logger import get_logger
 from reports.jobs import register_report_jobs
 from scheduler.jobs import (
     cron_job_compute_profile_points_all_sites,
     cron_job_evaluate_alarms_all_sites,
     cron_job_poll_modbus_registers_all_sites,
+    cron_job_prune_audit_events,
 )
 from scheduler.locks import lock_manager
 
@@ -72,7 +78,9 @@ async def _start_when_redis_is_reachable() -> None:
             _start_retry_task = None
             return
         retry_delay_s = min(retry_delay_s * 2, SCHEDULER_START_RETRY_MAX_DELAY_SECONDS)
-        logger.warning(f"Redis still unavailable, retrying the scheduler start in {retry_delay_s:.0f}s")
+        logger.warning(
+            f"Redis still unavailable, retrying the scheduler start in {retry_delay_s:.0f}s"
+        )
 
 
 async def _start() -> None:
@@ -146,6 +154,7 @@ def _wrap_job_with_locks(job_func: Callable, job_id: str) -> Callable:
     Returns:
         Async function that wraps the original with lock checks
     """
+
     async def wrapped_job():
         """Wrapped job with lock verification."""
         # Check if we're the leader
@@ -170,11 +179,7 @@ def _wrap_job_with_locks(job_func: Callable, job_id: str) -> Callable:
 
 
 def add_job(
-    job_func: Callable,
-    trigger: Any,
-    job_id: str,
-    name: str | None = None,
-    **kwargs
+    job_func: Callable, trigger: Any, job_id: str, name: str | None = None, **kwargs
 ) -> None:
     """
     Add a job to the scheduler with automatic lock wrapping.
@@ -203,7 +208,7 @@ def add_job(
         id=job_id,
         name=name or job_id,
         replace_existing=True,
-        **kwargs
+        **kwargs,
     )
     logger.info(f"Registered scheduled job: {job_id} ({name or job_id})")
 
@@ -224,6 +229,7 @@ def register_jobs() -> None:
     _register_alarm_evaluation_job()
     _register_profile_point_job()
     register_report_jobs(add_job)
+    _register_audit_events_prune_job()
 
     logger.info("All scheduled jobs registered")
 
@@ -238,7 +244,7 @@ def _register_modbus_polling_job() -> None:
         job_func=cron_job_poll_modbus_registers_all_sites,
         trigger=IntervalTrigger(seconds=settings.poll_interval_seconds),
         job_id="modbus_poll",
-        name="Modbus Register Polling"
+        name="Modbus Register Polling",
     )
 
 
@@ -252,7 +258,7 @@ def _register_alarm_evaluation_job() -> None:
         job_func=cron_job_evaluate_alarms_all_sites,
         trigger=IntervalTrigger(seconds=settings.alarm_evaluation_interval_seconds),
         job_id="alarm_evaluation",
-        name="Alarm Evaluation"
+        name="Alarm Evaluation",
     )
 
 
@@ -266,5 +272,20 @@ def _register_profile_point_job() -> None:
         job_func=cron_job_compute_profile_points_all_sites,
         trigger=IntervalTrigger(seconds=settings.poll_interval_seconds),
         job_id="profile_point_compute",
-        name="Profile Virtual Points"
+        name="Profile Virtual Points",
+    )
+
+
+def _register_audit_events_prune_job() -> None:
+    """
+    Register the audit log retention job: deletes audit events older than
+    AUDIT_EVENTS_RETENTION_DAYS every AUDIT_EVENTS_PRUNE_INTERVAL_HOURS, and once soon after the
+    scheduler starts (a process restarted more often than daily still prunes).
+    """
+    add_job(
+        job_func=cron_job_prune_audit_events,
+        trigger=IntervalTrigger(hours=AUDIT_EVENTS_PRUNE_INTERVAL_HOURS),
+        job_id=SCHEDULER_JOB_ID_AUDIT_EVENTS_PRUNE,
+        name="Audit Events Retention",
+        next_run_time=datetime.now(UTC),
     )

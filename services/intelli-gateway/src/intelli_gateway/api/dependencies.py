@@ -7,8 +7,10 @@ from fastapi import Depends, Header, HTTPException, Request, Response
 from sqlalchemy.ext.asyncio import AsyncEngine
 
 from intelli_gateway.agent.service import GatewayService
-from intelli_gateway.auth.service import AuthService
+from intelli_gateway.auth.service import MFA_SETUP_REQUIRED, Authenticated, AuthService
 from intelli_gateway.config import Settings
+from intelli_gateway.constants.auth import AUTH_CLIENT_IP_HEADER
+from intelli_gateway.interfaces.identity_provider import IdentityProvider
 from intelli_gateway.interfaces.site_data import SiteDataConnector
 from intelli_gateway.knowledge.service import SiteKnowledgeService
 from intelli_gateway.load_forecast.service import LoadForecastService
@@ -16,7 +18,11 @@ from intelli_gateway.schemas.context import RequestContext
 from intelli_gateway.schemas.users import User
 from intelli_gateway.site_profile.service import SiteProfileService
 from intelli_gateway.solar_forecast.service import ForecastService
-from intelli_gateway.utils.exceptions import ForbiddenError, UnauthorizedError
+from intelli_gateway.utils.exceptions import (
+    ForbiddenError,
+    MfaSetupRequiredError,
+    UnauthorizedError,
+)
 from intelli_gateway.utils.logger import request_id_var
 
 DEV_USER_ID = "dev-user"
@@ -32,6 +38,15 @@ def get_settings(request: Request) -> Settings:
 def get_auth_service(request: Request) -> AuthService:
     service: AuthService = request.app.state.services.auth
     return service
+
+
+def get_client_ip(request: Request) -> str:
+    """The client's address for the login limits: nginx's X-Real-IP (it overwrites whatever a
+    client sends), else the TCP peer (the service reached directly, local only)."""
+    forwarded = request.headers.get(AUTH_CLIENT_IP_HEADER, "").strip()
+    if forwarded:
+        return forwarded
+    return request.client.host if request.client else ""
 
 
 def set_session_cookie(
@@ -60,24 +75,59 @@ def clear_session_cookie(response: Response, settings: Settings) -> None:
     )
 
 
-async def get_current_user(request: Request, response: Response) -> User:
-    """The user of the session cookie; 401 without a valid session. Re-issues the cookie when the
-    request slid the session's expiry forward. Never falls back to the dev headers: per-user
-    routes always need a real login."""
+async def get_session_for_setup(request: Request, response: Response) -> Authenticated:
+    """The session of the cookie, even while its account still has to set up its second factor
+    (the routes that set it up, /me, logout). 401 without a valid session. Re-issues the cookie
+    when the request slid the session's expiry forward. Never falls back to the dev headers:
+    per-user routes always need a real login."""
     settings = get_settings(request)
     token = request.cookies.get(SESSION_COOKIE)
     if not token:
         raise UnauthorizedError("not logged in")
     authenticated = await get_auth_service(request).authenticate(token)
-    if authenticated.renewed_until is not None:
-        set_session_cookie(response, settings, token, get_auth_service(request).session_ttl)
+    if authenticated.renewed_until is not None and authenticated.ends_at is not None:
+        remaining = authenticated.ends_at - get_auth_service(request).now()
+        set_session_cookie(response, settings, token, remaining)
+    return authenticated
+
+
+async def get_authenticated(
+    authenticated: Annotated[Authenticated, Depends(get_session_for_setup)],
+) -> Authenticated:
+    """The session of the cookie; 401 without one, 403 (code mfa_setup_required) while its
+    account still has to set up its second factor."""
+    if authenticated.user.must_enroll_mfa():
+        raise MfaSetupRequiredError(MFA_SETUP_REQUIRED)
+    return authenticated
+
+
+async def get_current_user(
+    authenticated: Annotated[Authenticated, Depends(get_authenticated)],
+) -> User:
+    """The logged-in user (see get_authenticated)."""
     return authenticated.user
 
 
-async def require_admin(user: Annotated[User, Depends(get_current_user)]) -> User:
-    """The logged-in admin (session only, never the dev headers); 401/403 otherwise."""
-    if user.role != "admin":
-        raise ForbiddenError("requires the admin role")
+def get_identity(request: Request) -> IdentityProvider:
+    identity: IdentityProvider = request.app.state.services.identity
+    return identity
+
+
+async def require_admin(request: Request, user: Annotated[User, Depends(get_current_user)]) -> User:
+    """A logged-in site admin or super admin (session only, never the dev headers), with access
+    to the route's site when it has a `site_id`; 401/403 otherwise."""
+    if user.role not in ("site_admin", "super_admin"):
+        raise ForbiddenError("requires the site admin role")
+    site_id = request.path_params.get("site_id")
+    if site_id is not None and not user.can_access_site(int(site_id)):
+        raise ForbiddenError("no access to this site")
+    return user
+
+
+async def require_super_admin(user: Annotated[User, Depends(get_current_user)]) -> User:
+    """The logged-in super admin (accounts, roles, site grants, the auth event log)."""
+    if user.role != "super_admin":
+        raise ForbiddenError("requires the super admin role")
     return user
 
 
@@ -99,12 +149,11 @@ async def get_request_context(
     see RequestContext."""
     settings = get_settings(request)
     if request.cookies.get(SESSION_COOKIE) or not settings.auth_dev_headers:
-        user = await get_current_user(request, response)
-        # TODO(auth): per-site grants; until then a user may access every site.
+        user = (await get_authenticated(await get_session_for_setup(request, response))).user
         return RequestContext(
             user_id=str(user.id),
             roles=frozenset({user.role}),
-            site_ids=None,
+            site_ids=None if user.sees_all_sites() else frozenset(user.site_ids),
             request_id=request_id_var.get() or "-",
         )
     site_ids: frozenset[int] | None = None
@@ -162,9 +211,14 @@ def require_site_access(ctx: RequestContext, site_id: int) -> None:
         raise ForbiddenError("no access to this site")
 
 
-def require_role(ctx: RequestContext, role: str) -> None:
-    if role not in ctx.roles:
-        raise ForbiddenError(f"requires the {role} role")
+def require_site_admin(ctx: RequestContext, site_id: int | None) -> None:
+    """Configuring one site needs a site admin with access to it (or a super admin); every site at
+    once needs a super admin."""
+    if site_id is None:
+        if not ctx.is_super_admin:
+            raise ForbiddenError("requires the super admin role")
+    elif not ctx.can_administer_site(site_id):
+        raise ForbiddenError("requires the site admin role on this site")
 
 
 def get_site_data(request: Request) -> SiteDataConnector:

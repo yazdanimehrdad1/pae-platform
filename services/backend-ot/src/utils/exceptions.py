@@ -12,6 +12,8 @@ from fastapi import status
 class AppError(Exception):
     """Base class for all application errors."""
     http_status_code = status.HTTP_500_INTERNAL_SERVER_ERROR
+    # Response headers the error answers with (e.g. WWW-Authenticate on a 401).
+    http_headers: dict[str, str] = {}
 
     def __init__(self, message: str, payload: dict[str, Any] | None = None):
         super().__init__(message)
@@ -52,3 +54,18 @@ class SiteSldNotFoundError(NotFoundError):
 class UnauthorizedError(AppError):
     """Raised when a caller's credentials are missing or wrong (an edge mux's token)."""
     http_status_code = status.HTTP_401_UNAUTHORIZED
+
+
+class AuthenticationError(UnauthorizedError):
+    """Raised when a user's bearer token is missing, malformed, expired or not trusted."""
+    http_headers = {"WWW-Authenticate": "Bearer"}
+
+
+class ForbiddenError(AppError):
+    """Raised when the authenticated caller may not do this (role or site access)."""
+    http_status_code = status.HTTP_403_FORBIDDEN
+
+
+class ServiceUnavailableError(AppError):
+    """Raised when a dependency needed to answer (e.g. the token issuer's keys) can't be reached."""
+    http_status_code = status.HTTP_503_SERVICE_UNAVAILABLE

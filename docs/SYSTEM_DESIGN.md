@@ -293,7 +293,7 @@ stateDiagram-v2
 
 ### 7.1 Users and sessions
 
-- **Accounts:** sign in by e-mail. Roles are `admin`, `engineer` and `monitor`. Admins create
+- **Accounts:** sign in by e-mail. Roles are `super_admin`, `site_admin` and `engineer`. Super admins create
   accounts; there is no self-signup.
 - **Passwords:** scrypt (N=2¹⁴, r=8, p=1) with a per-user salt. Minimum 10 characters.
 - **Sessions:**

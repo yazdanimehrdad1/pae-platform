@@ -16,7 +16,7 @@ afterEach(() => vi.unstubAllGlobals());
 
 describe('authApi (intelli-gateway, same origin; the session is a cookie, never in the body)', () => {
   it('logs in, out, and asks who is logged in', async () => {
-    const fetchMock = stubFetch(200, { id: 1, email: 'ana@example.com', display_name: 'Ana', role: 'admin' });
+    const fetchMock = stubFetch(200, { id: 1, email: 'ana@example.com', display_name: 'Ana', role: 'site_admin' });
     await authApi.login({ email: 'ana@example.com', password: 'secret' });
     await authApi.me();
     expect(call(fetchMock, 0)).toEqual({ url: '/intelli-gateway-api/v1/auth/login', method: 'POST', body: { email: 'ana@example.com', password: 'secret' } });
@@ -64,7 +64,7 @@ describe('usersApi (admins) and changing your own password', () => {
   it('lists, adds, edits and resets passwords on /v1/users', async () => {
     const fetchMock = stubFetch(200, {});
     await usersApi.list();
-    await usersApi.create({ email: 'bob@example.com', display_name: 'Bob', role: 'monitor', password: 'long enough password' });
+    await usersApi.create({ email: 'bob@example.com', display_name: 'Bob', role: 'engineer', password: 'long enough password', all_sites: true });
     await usersApi.update(3, { role: 'engineer', disabled: true });
     expect(call(fetchMock, 0)).toEqual({ url: '/intelli-gateway-api/v1/users', method: 'GET', body: undefined });
     expect(call(fetchMock, 1).method).toBe('POST');

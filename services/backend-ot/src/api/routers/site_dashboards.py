@@ -4,9 +4,11 @@ Every change to dashboards (create, update, delete, reorder, ranking) goes throu
 permission check added later belongs here, in one place."""
 
 
-from fastapi import APIRouter, status
+from fastapi import APIRouter, Depends, status
 
+from api.auth import authorize
 from api.error_handling import AppErrorRoute
+from constants.auth import AUTH_PERMISSION_EDIT_DASHBOARDS
 from dashboards import service
 from dashboards.panel_types import panel_type_specs
 from schemas.dashboards.api import (
@@ -18,7 +20,10 @@ from schemas.dashboards.api import (
     SiteDashboardUpdateRequest,
 )
 
-router = APIRouter(prefix="/site-dashboards", tags=["site-dashboards"], route_class=AppErrorRoute)
+router = APIRouter(
+    prefix="/site-dashboards", tags=["site-dashboards"], route_class=AppErrorRoute,
+    dependencies=[Depends(authorize(AUTH_PERMISSION_EDIT_DASHBOARDS))],
+)
 
 
 @router.get(

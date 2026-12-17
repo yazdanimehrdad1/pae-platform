@@ -26,6 +26,8 @@ class EdgeMux(BaseModel):
     last_fingerprint: str | None
     queue_depth: int | None
     last_reading_at: datetime | None
+    last_used_at: datetime | None
+    last_used_ip: str | None
     created_at: datetime
     updated_at: datetime
 

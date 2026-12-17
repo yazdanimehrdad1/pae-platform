@@ -21,8 +21,20 @@ the DAS data-acquisition API (`pae-das-api`), or any downstream dashboard/analyt
   NOT a package. pytest gets `src` via `pythonpath` in pyproject, so plain `uv run pytest` works;
   other entry points (`scripts/*.py`, the dev-only `tools/*.py` (contract + Postman export, not in the
   image), the image) put `src` on the path themselves.
-- There is no auth layer at all yet; every endpoint is unauthenticated. `/api/healthz`
-  must stay that way — the Docker HEALTHCHECK and the production health checks hit it.
+- **Auth (`api/auth.py`):** every `/api` route needs `Authorization: Bearer <jwt>` from the OIDC issuer
+  `AUTH_ISSUER` (RS256/ES256, checked against its JWKS by `services/auth/token_verifier.py`; audience
+  `AUTH_AUDIENCE`), except `/api/healthz`, `/api/readyz` (Docker and deploy health checks) and `/api/edge/*`
+  (the box's own token). Each router declares `dependencies=[Depends(authorize(<write permission>))]`:
+  GET needs `read`, changes the router's permission (roles -> permissions in `constants/auth.py`), and a
+  `site_id` path/query param must be a site the caller can access (403). Cross-site lists filter to the
+  caller's sites. A new router without `authorize` fails `tests/unit/api/test_auth.py`. Tests: unit tests
+  build `create_app(token_verifier=FakeIssuer().verifier())` (`tests/unit/auth_tokens.py`); the integration
+  `client` sends a super_admin token, `client_for(role, site_ids=[...])` any other caller.
+- Audit (`api/middleware/audit.py`, table `audit_events`, `GET /api/audit-events`): every authenticated
+  POST/PUT/PATCH/DELETE is recorded (never bodies or tokens) and kept 30 days, pruned daily by the
+  audit_events_prune job. The API serves the standard audit shape shared with intelli-gateway
+  (`AuditEvent` / `AuditEventsPage`, mapped from the stored rows by `helpers/audit/events.py`): keep
+  field names, types and order identical in both services.
 
 ## Commands
 Run from the repo root as `make -C services/backend-ot <target>` (or `make <target>` in this
@@ -210,8 +222,8 @@ Concretely, write code that already satisfies these:
   site function not on the site is 400, a read returns what stopped fitting as `problems`. Saves name
   the `version` they replace (409 otherwise). Up to 5 per site carry a `rank` (1-5, unique per site,
   partial unique index): the Sites page shows them in that order. The first created gets rank 1;
-  `PUT .../ranking` sets them all at once and doesn't bump versions. Anyone logged in may edit them for now; role-based
-  permissions come later, as one dependency on that router (every write goes through it).
+  `PUT .../ranking` sets them all at once and doesn't bump versions. Writes need the `edit_dashboards` permission
+  (engineer and up), one dependency on that router.
 - Data acquisition (`src/acquisition/`, models in `src/schemas/acquisition/`): `store_readings(ReadingBatch)` is
   the ONE way readings enter `device_points_readings`. Each site picks `acquisition_mode` at onboarding:
   `cloud` (the `modbus_poll` job reads it) or `edge` (an edge mux on site will push batches; the poller

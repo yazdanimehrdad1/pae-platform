@@ -1,13 +1,18 @@
-"""Unit tests for the Modbus poll job (scheduler.jobs).
+"""Unit tests for the scheduler jobs (scheduler.jobs): the Modbus poll and the audit log retention.
 
 Invariant guarded: the cloud poller reads only sites in cloud mode; an edge site's readings come
 from its edge mux, so the job never polls it. All cloud sites go to one poll cycle (one lane per
 endpoint, across sites). The site list and the poll cycle are fakes.
+The audit prune job deletes events older than AUDIT_EVENTS_RETENTION_DAYS before now and never
+raises (the delete and the clock are fakes).
 """
+
+from datetime import UTC, datetime, timedelta
 
 import pytest
 
 import scheduler.jobs as jobs
+from constants.audit import AUDIT_EVENTS_RETENTION_DAYS
 from schemas.api_models import AcquisitionMode, SiteResponse
 from unit.site_fixtures import make_site
 
@@ -44,3 +49,38 @@ class TestPollJob:
         await jobs.cron_job_poll_modbus_registers_all_sites()
 
         assert polled == []
+
+
+FIXED_NOW = datetime(2026, 12, 15, 3, 0, tzinfo=UTC)
+
+
+class FixedClock(datetime):
+    @classmethod
+    def now(cls, tz=None):  # type: ignore[no-untyped-def, override]
+        return FIXED_NOW
+
+
+class TestAuditPruneJob:
+    async def test_deletes_events_older_than_the_retention(self, monkeypatch: pytest.MonkeyPatch):
+        cutoffs: list[datetime] = []
+
+        async def fake_delete(cutoff: datetime) -> int:
+            cutoffs.append(cutoff)
+            return 3
+
+        monkeypatch.setattr(jobs, "datetime", FixedClock)
+        monkeypatch.setattr(jobs, "delete_audit_events_older_than", fake_delete)
+
+        await jobs.cron_job_prune_audit_events()
+
+        assert AUDIT_EVENTS_RETENTION_DAYS == 30
+        assert cutoffs == [FIXED_NOW - timedelta(days=30)]
+
+    async def test_a_failing_delete_does_not_raise(self, monkeypatch: pytest.MonkeyPatch):
+        async def failing_delete(cutoff: datetime) -> int:
+            raise RuntimeError("database down")
+
+        monkeypatch.setattr(jobs, "datetime", FixedClock)
+        monkeypatch.setattr(jobs, "delete_audit_events_older_than", failing_delete)
+
+        await jobs.cron_job_prune_audit_events()

@@ -15,6 +15,7 @@ export class ApiError extends Error {
   readonly status: number;
   readonly detail: ApiErrorBody['detail'];
   readonly request_id?: string;
+  readonly code?: string;
 
   constructor(status: number, body: ApiErrorBody, message?: string) {
     super(message ?? (typeof body.detail === 'string' ? body.detail : `Request failed with status ${status}`));
@@ -22,6 +23,7 @@ export class ApiError extends Error {
     this.status = status;
     this.detail = body.detail;
     if (typeof body.request_id === 'string') this.request_id = body.request_id;
+    if (typeof body.code === 'string') this.code = body.code;
   }
 }
 
@@ -50,6 +52,11 @@ function statusOf(error: unknown): number | undefined {
   if (typeof error !== 'object' || error === null) return undefined;
   const { status } = error as { status?: unknown };
   return typeof status === 'number' ? status : undefined;
+}
+
+/** The error's machine-readable `code` (see ApiErrorBody), if it has one. */
+export function errorCode(error: unknown): string | undefined {
+  return error instanceof ApiError ? error.code : undefined;
 }
 
 export function isUnauthorized(error: unknown): boolean {
@@ -124,7 +131,8 @@ export function createClient(baseUrl: string) {
     delete: (path: string) => nothing(path, { method: 'DELETE' }),
     // A DELETE answered with JSON (e.g. the knowledge draft's new state).
     deleteJson: <T>(path: string) => json<T>(path, { method: 'DELETE' }),
-    action: (path: string, method: 'GET' | 'POST' = 'GET') => nothing(path, { method }),
+    action: (path: string, method: 'GET' | 'POST' = 'GET', body?: unknown) =>
+      nothing(path, { method, ...(body === undefined ? {} : { body: JSON.stringify(body) }) }),
   };
 }
 

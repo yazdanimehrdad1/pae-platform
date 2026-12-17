@@ -11,7 +11,11 @@ from pydantic import ValidationError
 
 import scheduler.engine as engine
 from config import Settings
-from constants.scheduler import SCHEDULER_START_RETRY_MAX_DELAY_SECONDS
+from constants.scheduler import (
+    SCHEDULER_JOB_ID_AUDIT_EVENTS_PRUNE,
+    SCHEDULER_START_RETRY_MAX_DELAY_SECONDS,
+)
+from scheduler.jobs import cron_job_prune_audit_events
 
 
 class RecordedJob:
@@ -195,6 +199,38 @@ class TestSchedulerReady:
         monkeypatch.setattr(engine, "_scheduler", None)
 
         assert engine.scheduler_ready() is False
+
+
+class TestAuditEventsPruneJob:
+    def test_runs_daily_and_soon_after_start(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        added: list[dict[str, Any]] = []
+
+        def fake_add_job(job_func: Callable, trigger: Any, job_id: str, name: str | None = None, **kwargs: Any) -> None:
+            added.append({"job_func": job_func, "trigger": trigger, "job_id": job_id, **kwargs})
+
+        monkeypatch.setattr(engine, "add_job", fake_add_job)
+
+        engine._register_audit_events_prune_job()
+
+        (job,) = added
+        assert job["job_id"] == SCHEDULER_JOB_ID_AUDIT_EVENTS_PRUNE == "audit_events_prune"
+        assert job["job_func"] is cron_job_prune_audit_events
+        assert isinstance(job["trigger"], IntervalTrigger)
+        assert job["trigger"].interval == timedelta(hours=24)
+        assert job["next_run_time"].tzinfo is not None
+
+    def test_is_registered_with_the_other_jobs(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        job_ids: list[str] = []
+
+        def fake_add_job(job_func: Callable, trigger: Any, job_id: str, name: str | None = None, **kwargs: Any) -> None:
+            job_ids.append(job_id)
+
+        monkeypatch.setattr(engine, "add_job", fake_add_job)
+        monkeypatch.setattr(engine, "_scheduler", object())
+
+        engine.register_jobs()
+
+        assert SCHEDULER_JOB_ID_AUDIT_EVENTS_PRUNE in job_ids
 
 
 class TestJobsDoNotOverlapThemselves:

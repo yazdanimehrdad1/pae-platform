@@ -51,6 +51,20 @@ that environment stops at "secrets" (safely: the running release is not touched)
    prod: `admin@plusdas.local`); log in, set your own password in Settings, and add
    people on the Users page. Delete this section once both environments have deployed.
 
+## Before merging the auth hardening (once)
+
+backend-ot now refuses every request without an access token signed by intelli-gateway, so the
+gateway needs its signing key before this deploys (the deploy stops at "secrets" otherwise, safely):
+
+1. `make infra-up env=dev` and `make infra-up env=prod`: create `intelli-gateway-jwt-signing-key`
+   (a random RSA key, never shown) and an empty `intelli-gateway-jwt-previous-signing-key`, and let
+   the VM read them.
+2. Merge. The bootstrap admin is now the super admin: at its next login it must set up two-factor
+   sign-in (an authenticator app) before anything else. Other admins likewise. The old `monitor`
+   accounts became engineers with every site.
+3. The phone app can't read backend-ot any more (TODO_MONOREPO_TASKS.md, Mobile). Delete this
+   section once both environments have deployed.
+
 ## What is left
 
 All of these matter mainly for prod; none blocks dev.

@@ -14,6 +14,7 @@ from schemas.tests_models.api_responses import (
     ReadinessChecks,
     ReadinessResponse,
 )
+from schemas.tests_models.auth_tokens import MintedTokenClaims, TestDiscoveryDocument
 from schemas.tests_models.decode_cases import DecodeCase, DecodeCaseInput, DecodeCasesContract
 from schemas.tests_models.linked_points import LinkedBess
 from schemas.tests_models.mock_modbus_contract import (
@@ -40,6 +41,8 @@ from schemas.tests_models.seed_models import (
 )
 
 __all__ = [
+    "MintedTokenClaims",
+    "TestDiscoveryDocument",
     "DecodeCase",
     "DecodeCaseInput",
     "DecodeCasesContract",

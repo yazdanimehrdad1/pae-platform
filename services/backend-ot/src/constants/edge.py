@@ -12,3 +12,5 @@ EDGE_READINGS_MAX_FUTURE_SKEW = timedelta(minutes=5)
 # Most batches in one readings upload, and most devices in one status report.
 EDGE_READINGS_MAX_BATCHES_PER_UPLOAD = 500
 EDGE_STATUS_MAX_DEVICES_PER_REPORT = 1000
+# A box's last_used_at / last_used_ip are written at most this often, in seconds.
+EDGE_LAST_USED_MIN_INTERVAL_SECONDS = 60

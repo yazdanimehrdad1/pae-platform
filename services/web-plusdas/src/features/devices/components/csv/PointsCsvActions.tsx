@@ -10,7 +10,8 @@ import { PointsCsvImportDialog, type CsvFile } from "./PointsCsvImportDialog";
 
 const CSV_MIME = "text/csv;charset=utf-8";
 // Who may change points from a file; everyone can download the template and the export.
-const CSV_IMPORT_ROLES: readonly UserRole[] = ["admin", "engineer"];
+// Importing points configures a device: admins (their sites) and super admins, as backend-ot enforces.
+const CSV_IMPORT_ROLES: readonly UserRole[] = ["site_admin", "super_admin"];
 
 /** The device's points as a CSV: an empty template, the current points, and an import (previewed
  * before anything changes). backend-ot builds, checks and applies the files. */

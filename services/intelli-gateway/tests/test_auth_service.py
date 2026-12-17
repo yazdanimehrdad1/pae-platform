@@ -11,24 +11,30 @@ from datetime import datetime, timedelta
 
 import pytest
 from doubles.fakes import FIXED_NOW
+from doubles.login_limiter import InMemoryLoginLimiter
 from doubles.user_store import InMemoryUserStore
 
 from intelli_gateway.auth.passwords import hash_password, verify_password
 from intelli_gateway.auth.service import (
     INVALID_LOGIN,
+    TOO_MANY_LOGINS,
     AuthService,
     SessionSettings,
     hash_token,
 )
+from intelli_gateway.schemas.login_limits import LoginLimits
 from intelli_gateway.utils.exceptions import (
     ConflictError,
     InvalidRequestError,
     NotFoundError,
+    RateLimitedError,
     UnauthorizedError,
 )
 
 PASSWORD = "correct horse battery"
-TTL = timedelta(days=30)
+IDLE = timedelta(hours=8)
+MAX_LIFETIME = timedelta(days=7)
+SESSIONS = SessionSettings(idle_timeout=IDLE, max_lifetime=MAX_LIFETIME)
 
 
 class Clock:
@@ -54,7 +60,7 @@ def store() -> InMemoryUserStore:
 
 @pytest.fixture
 async def auth(store: InMemoryUserStore, clock: Clock) -> AuthService:
-    service = AuthService(store, clock, SessionSettings(ttl=TTL))
+    service = AuthService(store, clock, SESSIONS)
     await service.create_user("Ana@Example.com", "Ana R", "engineer", PASSWORD)
     return service
 
@@ -77,7 +83,7 @@ class TestPasswords:
 class TestUsers:
     async def test_emails_are_stored_lower_case_and_unique(self, auth: AuthService) -> None:
         with pytest.raises(ConflictError):
-            await auth.create_user("ANA@EXAMPLE.COM", "Other", "monitor", PASSWORD)
+            await auth.create_user("ANA@EXAMPLE.COM", "Other", "engineer", PASSWORD)
 
     @pytest.mark.parametrize(
         "email", ["ana", "ana@", "@example.com", "ana @example.com", "ana@example"]
@@ -109,7 +115,7 @@ class TestLogin:
         )
         assert await store.get_session(token) is None
         session = await store.get_session(hash_token(token))
-        assert session is not None and session.expires_at == clock.now + TTL
+        assert session is not None and session.expires_at == clock.now + IDLE
 
     @pytest.mark.parametrize(
         ("email", "password"),
@@ -147,23 +153,42 @@ class TestSessions:
         assert (await auth.authenticate(token)).renewed_until is None
         clock.advance(timedelta(seconds=31))
         renewed = await auth.authenticate(token)
-        assert renewed.renewed_until == clock.now + TTL
+        assert renewed.renewed_until == clock.now + IDLE
         session = await store.get_session(hash_token(token))
         assert session is not None and session.last_seen_at == clock.now
 
-    async def test_a_session_used_within_its_ttl_never_expires(
+    async def test_a_session_in_use_lasts_until_its_absolute_lifetime(
+        self, auth: AuthService, store: InMemoryUserStore, clock: Clock
+    ) -> None:
+        _, token = await auth.login("ana@example.com", PASSWORD)
+        step = IDLE - timedelta(hours=1)
+        used_for = timedelta()
+        while used_for + step < MAX_LIFETIME:
+            clock.advance(step)
+            used_for += step
+            await auth.authenticate(token)
+        clock.advance(step)  # still within the idle timeout, but past the lifetime
+        with pytest.raises(UnauthorizedError, match="expired"):
+            await auth.authenticate(token)
+        assert await store.get_session(hash_token(token)) is None
+
+    async def test_renewal_never_extends_past_the_absolute_lifetime(
         self, auth: AuthService, clock: Clock
     ) -> None:
         _, token = await auth.login("ana@example.com", PASSWORD)
-        for _ in range(3):
-            clock.advance(TTL - timedelta(days=1))
+        started = clock.now
+        while clock.now + IDLE < started + MAX_LIFETIME:
+            clock.advance(IDLE - timedelta(minutes=1))
             await auth.authenticate(token)
+        clock.advance(timedelta(minutes=2))
+        renewed = await auth.authenticate(token)
+        assert renewed.renewed_until == started + MAX_LIFETIME
 
     async def test_an_expired_session_is_refused_and_removed(
         self, auth: AuthService, store: InMemoryUserStore, clock: Clock
     ) -> None:
         _, token = await auth.login("ana@example.com", PASSWORD)
-        clock.advance(TTL)
+        clock.advance(IDLE)
         with pytest.raises(UnauthorizedError, match="expired"):
             await auth.authenticate(token)
         assert await store.get_session(hash_token(token)) is None
@@ -191,3 +216,77 @@ class TestSessions:
             await auth.login("ana@example.com", PASSWORD)
         user, _ = await auth.login("ana@example.com", "a brand new password")
         assert user.email == "ana@example.com"
+
+
+class TestPasswordPolicy:
+    @pytest.mark.parametrize(
+        ("password", "reason"),
+        [
+            ("eleven char", "at least 12 characters"),
+            ("abababababab", "5 different characters"),
+            ("Password1234", "too common"),
+            ("plusdas-password", "too common"),
+        ],
+    )
+    async def test_a_weak_password_is_refused_everywhere_one_is_set(
+        self, auth: AuthService, password: str, reason: str
+    ) -> None:
+        with pytest.raises(InvalidRequestError, match=reason):
+            await auth.create_user("bob@example.com", "Bob", "engineer", password)
+        with pytest.raises(InvalidRequestError, match=reason):
+            await auth.set_password("ana@example.com", password)
+
+    @pytest.mark.parametrize("password", ["bob.smith.long@example.com", "BOB.SMITH.LONG"])
+    async def test_the_email_or_its_name_is_refused(self, auth: AuthService, password: str) -> None:
+        with pytest.raises(InvalidRequestError, match="can't be your email"):
+            await auth.create_user("bob.smith.long@example.com", "Bob", "engineer", password)
+
+    async def test_twelve_varied_characters_are_enough(self, auth: AuthService) -> None:
+        await auth.create_user("bob@example.com", "Bob", "engineer", "tidal-orbit7")
+
+
+class TestLoginLimits:
+    @pytest.fixture
+    async def limited(self, store: InMemoryUserStore, clock: Clock) -> AuthService:
+        service = AuthService(
+            store,
+            clock,
+            SESSIONS,
+            login_limiter=InMemoryLoginLimiter(),
+            login_limits=LoginLimits(
+                window=timedelta(minutes=15), max_per_account=3, max_per_ip=10
+            ),
+        )
+        await service.create_user("ana@example.com", "Ana R", "engineer", PASSWORD)
+        return service
+
+    async def test_over_the_account_limit_even_the_right_password_is_429(
+        self, limited: AuthService, clock: Clock
+    ) -> None:
+        for _ in range(3):
+            with pytest.raises(UnauthorizedError):
+                await limited.login("ana@example.com", "wrong password", "198.51.100.1")
+        clock.advance(timedelta(minutes=5))
+        with pytest.raises(RateLimitedError, match=TOO_MANY_LOGINS) as refused:
+            await limited.login("ANA@example.com", PASSWORD, "198.51.100.2")
+        assert refused.value.retry_after_s == 10 * 60
+        clock.advance(timedelta(minutes=10, seconds=1))
+        user, _ = await limited.login("ana@example.com", PASSWORD, "198.51.100.2")
+        assert user.email == "ana@example.com"
+
+    async def test_an_unknown_account_is_limited_alike(self, limited: AuthService) -> None:
+        for _ in range(3):
+            with pytest.raises(UnauthorizedError):
+                await limited.login("nobody@example.com", PASSWORD, "198.51.100.1")
+        with pytest.raises(RateLimitedError):
+            await limited.login("nobody@example.com", PASSWORD, "198.51.100.1")
+
+    async def test_a_success_clears_the_account_count(self, limited: AuthService) -> None:
+        for _ in range(2):
+            with pytest.raises(UnauthorizedError):
+                await limited.login("ana@example.com", "wrong password", "198.51.100.1")
+        await limited.login("ana@example.com", PASSWORD, "198.51.100.1")
+        for _ in range(2):
+            with pytest.raises(UnauthorizedError):
+                await limited.login("ana@example.com", "wrong password", "198.51.100.1")
+        await limited.login("ana@example.com", PASSWORD, "198.51.100.1")

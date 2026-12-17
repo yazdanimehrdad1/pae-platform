@@ -14,7 +14,7 @@ import AssistantPage from '@/features/assistant/AssistantPage';
 // The AI Assistant page: ask about one of the user's sites, see what the AI read and the tokens it
 // used, rate the answer, and reopen a saved conversation.
 
-const ENGINEER: MeResponse = { id: 3, email: 'ana@example.com', display_name: 'Ana', role: 'engineer' };
+const ENGINEER: MeResponse = { id: 3, email: 'ana@example.com', display_name: 'Ana', role: 'engineer', all_sites: true, site_ids: [], mfa_enabled: false, mfa_setup_required: false };
 const SITES: AssistantSite[] = [
   { site_id: 1002, name: 'Powerflow 2BESS 1PV', description: null, capacity_kw: null, timezone: 'America/Los_Angeles' },
   { site_id: 1001, name: 'Mock site', description: null, capacity_kw: null, timezone: 'UTC' },
