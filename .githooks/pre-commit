@@ -1,7 +1,7 @@
 #!/bin/sh
 # pae-platform pre-commit hook. Enable once per clone with `make hooks`.
 #
-# 1. `make -C services/<svc> lint` for every service with staged changes (each service's
+# 1. `make -C services/<svc> lint` for every service with staged changes and a Makefile (each service's
 #    Makefile owns its toolchain: ruff via uv for Python, eslint via npm for web-plusdas);
 # 2. `make check-boundaries` (no cross-service imports/paths, mock-modbus stays dev-only);
 # 3. `make contracts-check` when a service or contracts/ changed (regenerated contracts must be
@@ -19,6 +19,7 @@ staged=$(git diff --cached --name-only --diff-filter=ACMRD)
 services=$(printf '%s\n' "$staged" | sed -n 's|^services/\([^/]*\)/.*|\1|p' | sort -u)
 for service in $services; do
 	[ -d "services/$service" ] || continue  # service deleted in this commit
+	[ -f "services/$service/Makefile" ] || continue  # not scaffolded yet (docs only)
 	echo "pre-commit: make -C services/$service lint"
 	make --no-print-directory -s -C "services/$service" lint
 done
