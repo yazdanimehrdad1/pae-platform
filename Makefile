@@ -34,8 +34,8 @@ DEV_COMPOSE := docker compose -f $(CURDIR)/deploy/compose/dev.yaml $(if $(wildca
 
 FANOUT_TARGETS := install lint format typecheck test test-integration build contract
 # Cloud environments dev and prod (deploy/PLAN.md): delegated to deploy/cloud/Makefile, always with env=prod|dev.
-CLOUD_TARGETS := infra-up admin-password ssh ui host-setup deploy status stats backup
-.PHONY: help cloud-seed-site up down down-all stop-all restart logs ps seed seed-mock-modbus seed-edge-site seed-ricu seed-2bess-1pv seed-ai-2bess-1pv create-user set-password disable-user enable-user seed-powerflow-site e2e e2e-2bess-1pv e2e-auth mobile-dev check check-boundaries contracts-check hooks $(CLOUD_TARGETS) $(FANOUT_TARGETS)
+CLOUD_TARGETS := infra-up admin-password ssh ui host-setup deploy status stats backup vm-state cloud-pause cloud-resume cloud-down
+.PHONY: help cloud-up cloud-seed-site up down down-all stop-all restart logs ps seed seed-mock-modbus seed-edge-site seed-ricu seed-2bess-1pv seed-ai-2bess-1pv create-user set-password disable-user enable-user seed-powerflow-site e2e e2e-2bess-1pv e2e-auth mobile-dev check check-boundaries contracts-check hooks $(CLOUD_TARGETS) $(FANOUT_TARGETS)
 
 help:
 	@echo "pae-platform — monorepo root"
@@ -89,6 +89,12 @@ help:
 	@echo "  deploy env=... [RELEASE=<sha>]  deploy a release (default: newest origin/main)"
 	@echo "  status / logs [svc=] / stats / backup  env=...   what runs, logs, CPU+memory, dump DBs now"
 	@echo "  cloud-seed-site env=dev SITE=<site>  load a powerflow simulated site into dev (never prod)"
+	@echo "  cloud-up env=... [SITE=<site>|none]  build the whole environment and deploy main (dev also"
+	@echo "                     loads SITE, default 2bess_1pv)"
+	@echo "  cloud-pause env=... / cloud-resume env=...  back up and stop the VM / start it again"
+	@echo "  vm-state env=...   RUNNING, TERMINATED (paused), ... or absent (torn down)"
+	@echo "  cloud-down env=... CONFIRM=<env> [KEEP_BACKUPS=no] [SKIP_BACKUP=yes]  back up, then delete the VM, disks,"
+	@echo "                     snapshots and addresses; cloud-up builds it again"
 	@echo ""
 	@echo "Services: $(SERVICES)"
 	@echo "Standalone: make -C services/<svc> <target>   (see each service's CLAUDE.md)"
@@ -274,6 +280,13 @@ contracts-check: contract
 # ---------------------------------------------------------------------------
 $(CLOUD_TARGETS):
 	@$(MAKE) --no-print-directory -C deploy/cloud $@
+
+# Build a whole environment (deploy/cloud's cloud-up); on dev, then load a simulated site so there
+# is something to look at (SITE=none skips it).
+cloud-up:
+	@$(MAKE) --no-print-directory -C deploy/cloud cloud-up
+	@site="$(or $(SITE),2bess_1pv)"; \
+	if [ "$(env)" = dev ] && [ "$$site" != none ]; then $(MAKE) --no-print-directory cloud-seed-site env=dev SITE="$$site"; fi
 
 # dev cloud only: load one of powerflow's simulated sites into dev (backend-ot packages its seeder,
 # deploy/cloud ships and runs it). Refuses prod, which holds real client data.

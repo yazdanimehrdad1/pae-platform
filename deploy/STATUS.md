@@ -28,6 +28,8 @@ Done stages (details in `PLAN.md`): 0 cleanup, 1 deployment readiness, 2 CI, 3 i
 | Deploy by hand | `make deploy env=dev` (newest `main`) or `make deploy env=dev RELEASE=<sha>` |
 | Back up now | `make backup env=dev` (all databases to `gs://pae-development-backups`; weekly runs are automatic) |
 | Load a simulated site | `make cloud-seed-site env=dev SITE=2bess_1pv` (dev only; `REPLACE=1` deletes the site and its history first, to apply a changed point list) |
+| Stop paying for an environment | `make cloud-pause env=dev` (stop the VM, keep data: a few $/month) or `make cloud-down env=dev CONFIRM=dev` (delete the VM, disks and addresses: almost $0; `KEEP_BACKUPS=no` also drops the backups) |
+| Bring it back | `make cloud-resume env=dev` after a pause; `make cloud-up env=dev` after a down (rebuilds, deploys main, loads `2bess_1pv`; new public IP) |
 | Shell on the server | `make ssh env=dev` |
 | Log in (first time) | dev `admin@plusdas.dev`, prod `admin@plusdas.local` (`BOOTSTRAP_ADMIN_EMAIL` in `cloud/config/<env>.env`); its password: `make admin-password env=dev` (or `env=prod`; the secret `intelli-gateway-bootstrap-admin-password`). Then set your own in Settings (the secret keeps the first one), and add everyone else on the Users page |
 | Forgotten password | `make set-password env=dev EMAIL=<address>` (or `env=prod`): asks for a new one on the VM over IAP SSH, ends that user's sessions; needs GCP access, no PlusDAS login |
@@ -73,7 +75,7 @@ All of these matter mainly for prod; none blocks dev.
 |---|---|---|
 | **4 Public access** | prod's domain. The HTTPS load balancer is ready in `bootstrap.sh` and switched on by `PUBLIC_DOMAIN` in `config/prod.env` (`deploy/infra/gcp/README.md`). Auth hardening runs in phases on top | Needed before clients or the mobile app use it |
 | **6 Site links** | Per site: a cloud link (VPN or IP allow-list) or an edge box; the code is in place (per-site cloud links, edge pairing and `deploy/edge/`), the first real site is not | prod has nothing to poll until then; the steps are PLAN.md's "Site onboarding runbook" |
-| **8 Cost controls** | `make pause` / `resume` / `destroy` per environment | Today: `gcloud compute instances stop pae-dev --project pae-development --zone us-central1-a` |
+| **8 Cost controls** | Built: `make cloud-up` / `cloud-pause` / `cloud-resume` / `cloud-down env=...` (see Day to day); still to rehearse a down → up and a restore | Test cycles cost money only while they run |
 | **9 Operations** | Alerts (disk above 80%, VM down, container restarting, `/api/readyz` failing), dashboards, a short runbook | Problems show up before someone notices; suggested next, on dev first |
 
 Not in this work (by decision): historian retention or archiving (readings are kept; the disk grows),
@@ -93,7 +95,7 @@ powerflow multi-user isolation, the 20 s vs 10 s poll question.
 
 - `services/backend-ot/Readme-dev/gcloud-notes.md` (untracked) held a plaintext password for the deleted project `prd-pae-rtac-server`: delete the file.
 - `prd-pae-rtac-server` can be restored with `gcloud projects undelete prd-pae-rtac-server` until about 2026-11-24; after that it is gone for good.
-- Costs now: dev about $32/month while running, prod about $8/month while stopped. Stop dev when unused to save about $24/month.
+- Costs now: dev about $32/month while running, prod about $8/month while stopped. `make cloud-pause env=dev` saves about $24/month; `make cloud-down env=dev CONFIRM=dev` takes dev to almost $0.
 
 ## Public dev (temporary, since 2026-10-26)
 

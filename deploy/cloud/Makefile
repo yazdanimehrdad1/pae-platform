@@ -32,7 +32,8 @@ GCLOUD_VM := --project $(PROJECT) --zone $(ZONE) --tunnel-through-iap --quiet --
 SSH := gcloud compute ssh $(VM) $(GCLOUD_VM) --command
 COMPOSE_ON_VM := sudo docker compose -p pae
 
-.PHONY: require-env infra-up admin-password set-password ssh ui host-setup deploy status logs stats backup seed-site
+.PHONY: require-env infra-up admin-password set-password ssh ui host-setup deploy status logs stats backup seed-site \
+	vm-state start-vm wait-ssh cloud-up cloud-pause cloud-resume cloud-down
 
 require-env:
 	@case "$(env)" in prod|dev) ;; *) echo "pass env=prod or env=dev" >&2; exit 2 ;; esac
@@ -119,3 +120,103 @@ seed-site: require-env
 		curl -fsS -o /dev/null -X POST http://localhost/powerflow-api/sites/$(SITE)/activate; \
 		curl -fsS -o /dev/null -X POST http://localhost/powerflow-api/sim/start; \
 		echo 'dev: powerflow is running $(SITE); backend-ot polls it at powerflow:502'"
+
+# ---- Cost controls (Stage 8): build, pause, resume and tear down a whole environment ----------
+#   cloud-up      build everything and deploy (a fresh environment, or after cloud-down)
+#   cloud-pause   back up, stop the VM: compute stops billing, disks and addresses still bill
+#   cloud-resume  start the VM again; the containers come back on their own (restart: unless-stopped)
+#   cloud-down    back up, then delete the VM, disks, snapshots, addresses, NAT, load balancer
+#                 (deploy/infra/gcp/teardown.sh); CONFIRM=<env> required
+# While an environment is paused or down, CD skips its automatic deploys (_deploy-env.yml checks
+# the VM first), so merges to main stay green; cloud-up deploys the newest main.
+
+# How many databases a complete backup dumps (scripts/backup.sh's list). cloud-down deletes the
+# disks only after a backup that dumped them all.
+BACKUP_DATABASE_COUNT := 3
+
+# The VM's state for scripts: RUNNING, TERMINATED (stopped), SUSPENDED, ... or absent. A list, not
+# a describe: a gcloud error (permissions, network) fails here instead of reading as "absent".
+vm-state: require-env
+	@state="$$(gcloud compute instances list --project $(PROJECT) --zones $(ZONE) --filter 'name=$(VM)' --format 'value(status)')"; \
+		state="$$(printf '%s' "$$state" | tr -d '\r')"; echo "$${state:-absent}"
+
+# Bring an existing VM to RUNNING from whatever state it is in: start a stopped one, resume a
+# suspended one, wait out a transition (stopping, starting, ...) for up to about 5 minutes.
+start-vm: require-env
+	@for attempt in $$(seq 1 30); do \
+		state="$$($(MAKE) --no-print-directory -s vm-state env=$(env))"; \
+		case "$$state" in \
+			RUNNING) exit 0 ;; \
+			absent) echo "$(VM) doesn't exist (torn down?); build it with: make cloud-up env=$(env)" >&2; exit 1 ;; \
+			TERMINATED) gcloud compute instances start $(VM) --project $(PROJECT) --zone $(ZONE) ;; \
+			SUSPENDED) gcloud compute instances resume $(VM) --project $(PROJECT) --zone $(ZONE) ;; \
+			*) echo "$(VM) is $$state, waiting"; sleep 10 ;; \
+		esac; \
+	done; \
+	echo "$(VM) didn't reach RUNNING; check: make vm-state env=$(env)" >&2; exit 1
+
+# A VM that just booted takes a minute before IAP SSH answers: retry for up to about 5 minutes.
+wait-ssh: require-env
+	@echo "waiting for $(VM) to accept SSH"; \
+	for attempt in $$(seq 1 30); do \
+		if $(SSH) true >/dev/null 2>&1; then echo "$(VM) is up"; exit 0; fi; \
+		sleep 10; \
+	done; \
+	echo "$(VM) still doesn't answer SSH; try: make ssh env=$(env)" >&2; exit 1
+
+# Everything from nothing: infrastructure, VM setup, the newest release (RELEASE=<sha> for another).
+# The root `make cloud-up env=dev` also loads a simulated site (SITE=..., default 2bess_1pv).
+cloud-up: require-env
+	$(MAKE) --no-print-directory infra-up env=$(env)
+	$(MAKE) --no-print-directory start-vm env=$(env)
+	$(MAKE) --no-print-directory wait-ssh env=$(env)
+	$(MAKE) --no-print-directory host-setup env=$(env)
+	$(MAKE) --no-print-directory deploy env=$(env) RELEASE=$(RELEASE)
+	$(MAKE) --no-print-directory status env=$(env)
+
+# Stop the VM. The backup first is a convenience (the data stays on the disks), so a failed one
+# only warns. Disks, snapshots and reserved addresses keep billing (a few $/month).
+cloud-pause: require-env
+	@state="$$($(MAKE) --no-print-directory -s vm-state env=$(env))"; \
+	case "$$state" in \
+		RUNNING) $(SSH) "sudo /opt/pae/scripts/backup.sh pause" || echo "warning: backup failed; pausing anyway (the data stays on the disk)" >&2; \
+			gcloud compute instances stop $(VM) --project $(PROJECT) --zone $(ZONE); \
+			echo "$(env) paused; back with: make cloud-resume env=$(env)" ;; \
+		absent) echo "$(VM) doesn't exist (torn down?); build it with: make cloud-up env=$(env)" >&2; exit 1 ;; \
+		*) echo "$(VM) is $$state: nothing to stop" ;; \
+	esac
+
+# Start a paused VM. The release it ran comes back as it was; deploy a newer one with `make deploy`.
+cloud-resume: require-env
+	$(MAKE) --no-print-directory start-vm env=$(env)
+	$(MAKE) --no-print-directory wait-ssh env=$(env)
+	$(MAKE) --no-print-directory status env=$(env)
+
+# Delete the environment's VM and everything that bills while it's gone (teardown.sh lists what
+# stays). The disks go only after a backup that dumped every database, so:
+#   - a running VM is backed up first, and a partial backup stops here;
+#   - a VM that isn't running, or a stack that isn't (fully) up, needs SKIP_BACKUP=yes;
+#   - KEEP_BACKUPS=no also deletes the backups: no backup is taken, and prod asks for
+#     CONFIRM_BACKUPS=prod as well (teardown.sh checks it again).
+cloud-down: require-env
+	@test "$(CONFIRM)" = "$(env)" || { echo "cloud-down deletes $(env)'s VM and all its data: pass CONFIRM=$(env)" >&2; exit 2; }
+	@if [ "$(KEEP_BACKUPS)" = no ] && [ "$(env)" = prod ] && [ "$(CONFIRM_BACKUPS)" != prod ]; then \
+		echo "KEEP_BACKUPS=no deletes every prod backup too: pass CONFIRM_BACKUPS=prod as well" >&2; exit 2; \
+	fi
+	@state="$$($(MAKE) --no-print-directory -s vm-state env=$(env))"; \
+	if [ "$(KEEP_BACKUPS)" = no ]; then \
+		echo "no backup: KEEP_BACKUPS=no deletes the bucket"; \
+	elif [ "$(SKIP_BACKUP)" = yes ]; then \
+		echo "no fresh backup: SKIP_BACKUP=yes"; \
+	elif [ "$$state" = absent ]; then \
+		echo "no backup: $(VM) is gone already"; \
+	elif [ "$$state" != RUNNING ]; then \
+		echo "$(VM) is $$state, so no fresh backup can be taken: make cloud-resume env=$(env) first, or pass SKIP_BACKUP=yes" >&2; exit 2; \
+	else \
+		output="$$($(SSH) "sudo /opt/pae/scripts/backup.sh teardown" 2>&1)" || true; \
+		printf '%s\n' "$$output"; \
+		printf '%s\n' "$$output" | grep -q "backup: $(BACKUP_DATABASE_COUNT) database(s) dumped" || { \
+			echo "the backup didn't dump all $(BACKUP_DATABASE_COUNT) databases, so nothing was deleted; fix the stack, or pass SKIP_BACKUP=yes" >&2; exit 2; }; \
+	fi
+	ENV=$(env) CONFIRM=$(CONFIRM) KEEP_BACKUPS=$(or $(KEEP_BACKUPS),yes) CONFIRM_BACKUPS=$(CONFIRM_BACKUPS) \
+		bash "$(REPO_ROOT)/deploy/infra/gcp/teardown.sh"
