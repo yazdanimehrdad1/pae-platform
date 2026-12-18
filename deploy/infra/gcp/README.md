@@ -101,5 +101,7 @@ exact images prod will. The dev VM cannot read prod's secrets or backups.
 
 - Bigger VM: `gcloud compute instances stop pae-prod`, `set-machine-type --machine-type e2-standard-4`, start.
 - Bigger data disk (online, can't shrink): `gcloud compute disks resize pae-prod-data --size 100GB`, then `resize2fs` on the VM.
-- Tear down: `make prod-destroy CONFIRM=prod` (Stage 8). Until it exists, remove deletion protection
-  (`gcloud compute instances update pae-prod --no-deletion-protection`) before deleting the VM.
+- Pause: `make cloud-pause env=<env>` (backup, stop the VM); back with `make cloud-resume env=<env>`.
+- Tear down: `make cloud-down env=<env> CONFIRM=<env> [KEEP_BACKUPS=no]` runs `teardown.sh`
+  after a backup: the VM, disks, snapshots, reserved addresses, Cloud NAT and the load balancer go;
+  the free parts and the secrets stay. `make cloud-up env=<env>` builds it all again.

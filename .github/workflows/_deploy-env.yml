@@ -43,10 +43,41 @@ jobs:
           workload_identity_provider: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
           service_account: ${{ vars.GCP_CI_SERVICE_ACCOUNT }}
 
+      # A paused (stopped) or torn-down environment (deploy/PLAN.md, Stage 8): the automatic deploy
+      # after CI is skipped, not failed, so merges stay green and `make cloud-up` / `cloud-resume`
+      # bring it back later; a deploy started by hand (a rollback, an approved prod deploy) fails.
+      # gcloud runs here, not `make vm-state`: a rollback checks out an older commit, which may
+      # predate that target. The names match deploy/cloud/Makefile. pae-ci has compute viewer.
+      - name: Check the VM is running
+        id: vm
+        run: |
+          case "$ENVIRONMENT" in
+            prod) project=pae-platform-prod; vm=pae-prod ;;
+            dev) project=pae-development; vm=pae-dev ;;
+            *) echo "unknown environment ${ENVIRONMENT}" >&2; exit 1 ;;
+          esac
+          state="$(gcloud compute instances list --project "$project" --zones us-central1-a \
+            --filter "name=${vm}" --format 'value(status)')"
+          state="${state:-absent}"
+          echo "state=${state}" >> "$GITHUB_OUTPUT"
+          if [ "$state" = RUNNING ]; then
+            exit 0
+          fi
+          message="${ENVIRONMENT} VM is ${state} (make cloud-up / cloud-resume env=${ENVIRONMENT})"
+          if [ "$EVENT_NAME" = workflow_dispatch ]; then
+            echo "::error::${message}: nothing deployed"
+            exit 1
+          fi
+          echo "::notice::${message}: automatic deploy skipped"
+        env:
+          ENVIRONMENT: ${{ inputs.environment }}
+          EVENT_NAME: ${{ github.event_name }}
+
       # The runner image ships gcloud; the auth step points it at the federated credentials.
       # gcloud compute ssh names the OS Login user from core/account, which a credential file
       # leaves empty (gcloud then crashes with "quote_from_bytes() expected bytes"): set it.
       - name: Deploy
+        if: steps.vm.outputs.state == 'RUNNING'
         run: make deploy env="$ENVIRONMENT" RELEASE="$RELEASE"
         env:
           ENVIRONMENT: ${{ inputs.environment }}
@@ -56,8 +87,9 @@ jobs:
       - name: Summary
         if: always()
         run: |
-          echo "${ENVIRONMENT}: \`${RELEASE}\` (${JOB_STATUS})" >> "$GITHUB_STEP_SUMMARY"
+          echo "${ENVIRONMENT}: \`${RELEASE}\` (${JOB_STATUS}; VM ${VM_STATE:-unknown})" >> "$GITHUB_STEP_SUMMARY"
         env:
           ENVIRONMENT: ${{ inputs.environment }}
           RELEASE: ${{ inputs.release }}
           JOB_STATUS: ${{ job.status }}
+          VM_STATE: ${{ steps.vm.outputs.state }}

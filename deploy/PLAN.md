@@ -300,11 +300,17 @@ deploy/
 | `make rollback env=...` | redeploy `RELEASE.prev` |
 | `make status env=...` / `logs env=... svc=` / `stats env=...` | health / logs / live CPU and memory |
 | `make backup env=...` / `restore env=...` | `pg_dump` to GCS now / restore one |
-| **`make pause env=...`** | back up, then **stop the VM**. Compute stops billing; disks and snapshots are still billed (about $9 at 1 site). The VM has no external IP until Stage 4 (IAP needs none), so nothing extra. |
-| **`make resume env=...`** | start the VM, deploy the last release, check health |
-| **`make destroy env=... CONFIRM=<env>`** | delete the VM, disks, snapshots, registry and secrets, keeping the backup bucket; `KEEP_BACKUPS=no` also deletes it (asks again) |
+| **`make cloud-up env=... [SITE=<site>\|none] [RELEASE=<sha>]`** | everything from nothing: `infra-up`, start the VM if stopped, wait for SSH, `host-setup`, `deploy` (newest `main`), `status`; on dev also `cloud-seed-site` (default `2bess_1pv`) |
+| **`make cloud-pause env=...`** | back up, then **stop the VM**. Compute stops billing; disks, snapshots and reserved addresses are still billed (a few $/month) |
+| **`make cloud-resume env=...`** | start the VM, wait for SSH, `status`; the containers come back on their own with the release they ran |
+| **`make cloud-down env=... CONFIRM=<env> [KEEP_BACKUPS=no]`** | back up (when the VM runs), then `deploy/infra/gcp/teardown.sh`: delete the VM, both disks, their snapshots, the reserved addresses, Cloud NAT and the load balancer if any; `KEEP_BACKUPS=no` also deletes the backup bucket. Keeps the free parts (project, network, firewall, router, service accounts, secrets; in prod the registry and WIF), so `cloud-up` is a plain rebuild with the same secrets and admin password but new IPs |
+| `make vm-state env=...` | `RUNNING`, `TERMINATED` (paused), `SUSPENDED`, … or `absent` (down) |
 
-- Destructive targets need `CONFIRM=<env>` matching `env=` and always take a fresh backup first.
+- `cloud-down` needs `CONFIRM=<env>` matching `env=`, and deletes the disks only after a backup that dumped all 3 databases. When the VM isn't running or the stack isn't fully up, it stops; `SKIP_BACKUP=yes` deletes without a fresh backup.
+- `KEEP_BACKUPS=no` takes no backup and deletes the bucket too; on prod it also needs `CONFIRM_BACKUPS=prod`.
+- `cloud-pause` backs up first but pauses even if that backup fails (the data stays on the disks).
+- CD checks the VM before deploying. The automatic deploy after CI skips a paused or torn-down environment (the run stays green, with a notice); a deploy started by hand (rollback, approved prod) fails instead. `cloud-up` deploys the newest `main` anyway.
+- Secrets are kept on purpose: the API keys are typed by the owner, and the rest cost cents.
 - The dev `make down` / `down-all` never touch prod.
 - While paused, sites aren't polled, so the data has gaps.
 
@@ -326,7 +332,7 @@ deploy/
 | **5 Stack** | **Done on dev 2026-10-25** (prod: same files, deployed at go-live). `deploy/cloud/compose.yaml`, `config/dev.env` + `prod.env`, `scripts/host-setup.sh` (data disk, Docker, registry login, Ops Agent, weekly backup timer), `scripts/deploy.sh` (Secret Manager → env files, pre-deploy backup, pull, migrate, up --wait, checks through the UI origin, auto-rollback), `scripts/backup.sh` (pg_dump → GCS). `make host-setup / deploy / status / logs / stats / backup env=...`, `make cloud-seed-site env=dev SITE=...`. Verified: dev deploy green, UI through IAP, container logs in Cloud Logging, `2bess_1pv` seeded, the e2e check AGREE on all 9 devices |
 | **6 Site links** | Playbooks: (a) WireGuard or Tailscale to the site router, (b) direct static IP + allow-list (the NAT egress IP `pae-nat-egress-ip`; per-site aggregator address in backend-ot `cloud_poll_links`, set from Manage Sites), (c) sites in `edge` acquisition mode: our box on site runs the edge mux and pushes readings (`deploy/edge/`, Stage 6c). Per site: the "Site onboarding runbook" below |
 | **7 CD** | **Done 2026-10-26**: first automatic deploy of `ce69a5a` to dev green (two fixes on the way: `CLOUDSDK_CORE_ACCOUNT` for OS Login under WIF, uploads into each SSH user's home). `.github/workflows/deploy.yml` + reusable `_deploy-env.yml`: after CI succeeds on a push to `main`, **dev** gets that SHA automatically (`make deploy env=dev RELEASE=<sha>` on the runner: WIF, then IAP SSH as `pae-ci` with OS Login, then `deploy.sh`). **prod** waits for approval in the GitHub Environment `production`; it follows dev only while the repository variable `PROD_AUTO_PROMOTE` is `true` (set at go-live), otherwise only by hand (Actions → Deploy → Run workflow). Rollback = Run workflow with an older SHA. `bootstrap.sh` grants `pae-ci` IAP tunnel, OS Admin Login, compute viewer and service-account-user on the VM account, per project |
-| **8 Cost controls** | `pause` / `resume` / `destroy` (per environment); rehearse pause → resume → restore |
+| **8 Cost controls** | `make cloud-up` / `cloud-pause` / `cloud-resume` / `cloud-down` per environment (Make targets above, `deploy/infra/gcp/teardown.sh`); automatic deploys skip an environment whose VM isn't running. Still to do: rehearse down → up and restore a backup |
 | **9 Operations** | Ops Agent dashboards and the alerts above, runbook (deploy, rollback, restore, rotate a secret, add a site) |
 
 ## Site onboarding runbook (Stage 6)
