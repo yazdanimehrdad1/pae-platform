@@ -110,7 +110,7 @@ export function SelectField({
   label: string;
   options: Option[];
   fallback?: string;
-  // Handle a choice instead of storing it (e.g. "+ New collector").
+  // Handle a choice instead of storing it (e.g. "+ New node").
   onSelect?: (value: string) => boolean;
 }) {
   const { value, set, errors } = useDraftField(path);
@@ -177,7 +177,7 @@ export function SlotField({ group, index, id }: { group: SlotGroup; index: numbe
   );
 }
 
-/** A line's impedance and rating (the POI line or a collector's feeder). */
+/** A line's impedance and rating (the POI line or a node's feeder). */
 export function LineFields({ path }: { path: DraftPath }) {
   return (
     <div className="grid grid-cols-2 gap-3">

@@ -59,7 +59,7 @@ Same Makefile on Windows (recipes run in Git for Windows' sh). `make help` lists
 - **Point standard CSVs drive the Modbus server:** a new `yes`/`calc` value in the `powerflow_server` column needs a resolver in `point_standard/values.py` or `calc.py`, and vice versa (`test_point_standard.py` checks both ways). Rows are packed in CSV order, so inserting a row mid-file moves every later address: append instead. Any CSV change means `make contract`; a moved offset is a breaking change to the registers contract (bump `REGISTERS_CONTRACT_VERSION`).
 - **Modbus port:** tests run the server on an ephemeral loopback port (autouse fixture in `conftest.py`). A host `make run` binds `MODBUS_PORT` (502), which mock-modbus also uses while the dev stack is up.
 - **Grid impedance:** in pandapower, `ext_grid`'s `s_sc_max_mva`/`rx_max` only affect short-circuit studies. The power flow sees the grid strength through an explicit impedance element (see `network/topology.py`).
-- **Site losses:** transformers plus collector feeders. They exclude the grid equivalent and the POI line, which are on the utility side of the POI meter.
+- **Site losses:** transformers plus the nodes' feeder lines. They exclude the grid equivalent and the POI line, which are on the utility side of the POI meter.
 - **`step_id` is the sim tick:** a real-time overrun skips ticks, so ids can have gaps and the skipped time is integrated as one longer step.
 - **Non-convergence** keeps the last good snapshot (`converged=false`) and doesn't advance SOC.
 - **De-energised is not non-convergence:** buses cut off by an open breaker read 0 V (`network/energization.py`); a non-finite voltage on an energised bus still raises NonConvergenceError.

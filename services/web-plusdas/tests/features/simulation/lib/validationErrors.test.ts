@@ -7,14 +7,14 @@ describe('siteFieldErrors', () => {
     const error = new ApiError(422, {
       detail: [
         { loc: ['body', 'bess', 0, 'inverter', 's_rated_kva'], msg: 'Input should be greater than 0' },
-        { loc: ['body'], msg: "Value error, bess1: unknown collector 'mv3'" },
+        { loc: ['body'], msg: "Value error, bess1: unknown node 'mv3'" },
       ],
     });
     const errors = siteFieldErrors(error);
     expect(errors.byPath.get('bess.0.inverter.s_rated_kva')).toEqual(['Input should be greater than 0']);
     expect(errors.messages).toEqual([
       'bess.0.inverter.s_rated_kva: Input should be greater than 0',
-      "bess1: unknown collector 'mv3'",
+      "bess1: unknown node 'mv3'",
     ]);
   });
 

@@ -1,7 +1,7 @@
 import { MousePointerClick } from "lucide-react";
 import type { EditorSelection } from "../../lib/editorSelection";
 import { BessEditor, LoadEditor, MeterEditor, PvEditor } from "./AssetEditors";
-import { CollectorEditor, GridPoiEditor, SiteSettingsEditor } from "./NetworkEditors";
+import { NodeEditor, GridPoiEditor, SiteSettingsEditor } from "./NetworkEditors";
 
 /** The fields of the selected element, or a hint when nothing is selected. */
 export function ElementInspector({ selection }: { selection: EditorSelection | null }) {
@@ -19,8 +19,8 @@ export function ElementInspector({ selection }: { selection: EditorSelection | n
       return <SiteSettingsEditor />;
     case "grid":
       return <GridPoiEditor />;
-    case "collector":
-      return <CollectorEditor id={selection.id} />;
+    case "node":
+      return <NodeEditor id={selection.id} />;
     case "bess":
       return <BessEditor id={selection.id} />;
     case "pv":

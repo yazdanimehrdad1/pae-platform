@@ -64,7 +64,7 @@ def pv_entry(asset_id: str) -> dict[str, Any]:
 
 
 def site_config_dict(n_bess: int = 1, n_pv: int = 1, n_loads: int = 1) -> dict[str, Any]:
-    """A valid test-mode config with N identical BESS and PV on one collector."""
+    """A valid test-mode config with N identical BESS and PV on one node."""
     return {
         "schema_version": 1,
         "simulation": {

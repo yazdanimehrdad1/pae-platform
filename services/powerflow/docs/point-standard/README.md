@@ -100,7 +100,7 @@ Many revenue meters, and SunSpec meter devices, report **+ = import** (delivered
   - the `FltTms` timestamp.
 
   Every other alarm word is bitfield16.
-- **Default 16-bit scales,** sized for the reference sites (assets up to 5.5 MVA and 10 MWh, a 690 V LV bus, a 12.47 kV collector):
+- **Default 16-bit scales,** sized for the reference sites (assets up to 5.5 MVA and 10 MWh, a 690 V LV bus, a 12.47 kV node):
 
   | Quantity | Type | Scale | Resolution | Range |
   |---|---|---|---|---|

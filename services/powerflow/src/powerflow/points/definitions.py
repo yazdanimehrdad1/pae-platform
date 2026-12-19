@@ -339,7 +339,7 @@ POI_POINTS: tuple[PointDef, ...] = (
     _measurement("v_pu", "POI voltage.", "pu", 0.001),
     _measurement("angle_deg", "POI voltage angle (source = 0).", "deg", 0.01),
     _measurement("i_a", "POI current.", "A", 0.1),
-    _measurement("p_loss_total_kw", "Site losses: transformers + collector feeders.", "kW"),
+    _measurement("p_loss_total_kw", "Site losses: transformers + feeder lines.", "kW"),
     _measurement("q_loss_total_kvar", "Site reactive losses.", "kvar"),
     _state(
         "meter_state",

@@ -3,19 +3,19 @@ import type { AssetDefaults, SiteConfig } from '@/api/types/powerflow';
 import {
   addAsset,
   availableSlots,
-  collectorChildren,
-  collectorDescendants,
-  collectorParentOptions,
-  collectorUsers,
+  nodeChildren,
+  nodeDescendants,
+  nodeParentOptions,
+  nodeUsers,
   getAt,
   hasDraftChanges,
   idProblem,
   newAsset,
-  newCollector,
+  newNode,
   newMeter,
   removeAsset,
   renameAsset,
-  renameCollector,
+  renameNode,
   resolveSlots,
   setAt,
   siteNameProblem,
@@ -30,7 +30,7 @@ const DEFAULTS = {
   bess: { ...structuredClone(REFERENCE_SITE.bess![0]), id: 'bess3', modbus_slot: 2 },
   pv: { ...structuredClone(REFERENCE_SITE.pv![0]), id: 'pv2', modbus_slot: 1 },
   load: { ...structuredClone(REFERENCE_SITE.loads![0]), id: 'load2', modbus_slot: 1 },
-  collector: { id: 'mv2', feeder: null },
+  node: { id: 'mv2', feeder: null },
   meter: null,
   line: { length_km: 1, r_ohm_per_km: 0.306, x_ohm_per_km: 0.35, c_nf_per_km: 0, max_i_ka: 0.6 },
   modbus_layout: MODBUS_LAYOUT,
@@ -78,13 +78,13 @@ describe('Modbus slots', () => {
 });
 
 describe('adding', () => {
-  it('fits powerflow\'s template to the draft: free id and slot, existing collector, grid voltage', () => {
+  it('fits powerflow\'s template to the draft: free id and slot, existing node, grid voltage', () => {
     let draft = setAt(site(), ['grid', 'vn_kv'], 13.8);
     draft = addAsset(draft, 'bess', newAsset(draft, 'bess', DEFAULTS)!);
     const second = newAsset(draft, 'bess', DEFAULTS)!;
     expect(second.id).toBe('bess4');
     expect(second.modbus_slot).toBe(3);
-    expect(second.collector).toBe('mv1');
+    expect(second.node).toBe('mv1');
     expect(second.transformer.vn_hv_kv).toBe(13.8);
     expect(DEFAULTS.bess!.transformer.vn_hv_kv).toBe(12.47); // the template is copied
   });
@@ -96,8 +96,8 @@ describe('adding', () => {
     expect(newAsset(draft, 'bess', DEFAULTS)).toBeNull();
   });
 
-  it('adds a collector and a meter on a transformer that has none', () => {
-    expect(newCollector(site())).toEqual({ id: 'mv2', connected_to: 'poi', feeder: null });
+  it('adds a node and a meter on a transformer that has none', () => {
+    expect(newNode(site())).toEqual({ id: 'mv2', connected_to: 'poi', feeder: null });
     expect(newMeter(site(), MODBUS_LAYOUT)).toBeNull(); // every BESS and PV is metered
     const draft = addAsset(site(), 'bess', newAsset(site(), 'bess', DEFAULTS)!);
     expect(unmeteredTransformers(draft)).toEqual(['bess3']);
@@ -116,20 +116,20 @@ describe('removing and renaming', () => {
     expect(draft.meters!.map((meter) => meter.id)).toEqual(['m_bess2', 'm_pv1']);
   });
 
-  it('knows what is connected to a collector', () => {
-    expect(collectorUsers(site(), 'mv1')).toEqual(['bess1', 'bess2', 'pv1']);
-    expect(collectorUsers(site(), 'mv9')).toEqual([]);
+  it('knows what is connected to a node', () => {
+    expect(nodeUsers(site(), 'mv1')).toEqual(['bess1', 'bess2', 'pv1']);
+    expect(nodeUsers(site(), 'mv9')).toEqual([]);
   });
 
   it('carries references along a rename', () => {
     const asset = renameAsset(site(), 'bess', 'bess1', 'battery_a');
     expect(asset.meters![0].transformer).toBe('battery_a');
-    const collector = renameCollector(site(), 'mv1', 'north');
-    expect(collector.collectors![0].id).toBe('north');
-    expect(collector.bess!.every((bess) => bess.collector === 'north')).toBe(true);
-    expect(collector.loads![0].bus).toBe('poi');
-    const chained = renameCollector(CHAINED_SITE, 'mv2', 'south');
-    expect(chained.collectors!.map((item) => [item.id, item.connected_to])).toEqual([
+    const node = renameNode(site(), 'mv1', 'north');
+    expect(node.nodes![0].id).toBe('north');
+    expect(node.bess!.every((bess) => bess.node === 'north')).toBe(true);
+    expect(node.loads![0].bus).toBe('poi');
+    const chained = renameNode(CHAINED_SITE, 'mv2', 'south');
+    expect(chained.nodes!.map((item) => [item.id, item.connected_to])).toEqual([
       ['mv1', 'poi'],
       ['south', 'mv1'],
       ['mv3', 'south'],
@@ -137,18 +137,18 @@ describe('removing and renaming', () => {
   });
 
   it('offers only parents that keep the chain ending at the POI', () => {
-    expect(collectorChildren(CHAINED_SITE, 'mv1')).toEqual(['mv2']);
-    expect([...collectorDescendants(CHAINED_SITE, 'mv1')]).toEqual(['mv2', 'mv3']);
-    expect(collectorParentOptions(CHAINED_SITE, 'mv1')).toEqual(['poi']); // the others are below it
-    expect(collectorParentOptions(CHAINED_SITE, 'mv3')).toEqual(['poi', 'mv1', 'mv2']);
-    expect(collectorParentOptions(CHAINED_SITE, 'mv2')).toEqual(['poi', 'mv1']);
+    expect(nodeChildren(CHAINED_SITE, 'mv1')).toEqual(['mv2']);
+    expect([...nodeDescendants(CHAINED_SITE, 'mv1')]).toEqual(['mv2', 'mv3']);
+    expect(nodeParentOptions(CHAINED_SITE, 'mv1')).toEqual(['poi']); // the others are below it
+    expect(nodeParentOptions(CHAINED_SITE, 'mv3')).toEqual(['poi', 'mv1', 'mv2']);
+    expect(nodeParentOptions(CHAINED_SITE, 'mv2')).toEqual(['poi', 'mv1']);
   });
 
   it('checks ids and site names', () => {
     expect(idProblem(site(), 'bess', 'pv1', 'bess1')).toBe('pv1 is already used'); // one namespace
     expect(idProblem(site(), 'bess', 'poi', 'bess1')).toBe('"poi" is reserved');
     expect(idProblem(site(), 'bess', 'bad id', 'bess1')).toBe('Letters, digits, _ and - only');
-    expect(idProblem(site(), 'collectors', 'mv2', 'mv1')).toBeNull();
+    expect(idProblem(site(), 'nodes', 'mv2', 'mv1')).toBeNull();
     expect(siteNameProblem('My Site', [])).toBe('Lowercase letters, digits, _ and - only');
     expect(siteNameProblem('2bess_1pv', ['2bess_1pv'])).toBe('2bess_1pv already exists');
     expect(siteNameProblem('copy_1', ['2bess_1pv'])).toBeNull();

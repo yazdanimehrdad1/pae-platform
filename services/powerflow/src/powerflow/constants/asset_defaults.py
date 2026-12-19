@@ -9,7 +9,7 @@ else is a starting point the user edits.
 ASSET_DEFAULTS_BESS_ID_PREFIX = "bess"
 ASSET_DEFAULTS_PV_ID_PREFIX = "pv"
 ASSET_DEFAULTS_LOAD_ID_PREFIX = "load"
-ASSET_DEFAULTS_COLLECTOR_ID_PREFIX = "mv"
+ASSET_DEFAULTS_NODE_ID_PREFIX = "mv"
 # A feeder meter is named after the asset whose transformer it meters: m_bess1, m_pv2, ...
 ASSET_DEFAULTS_METER_ID_PREFIX = "m_"
 
@@ -53,7 +53,7 @@ ASSET_DEFAULTS_LOAD_PROFILE_SCENARIO = "typical"
 ASSET_DEFAULTS_LOAD_NOISE_P_STD_PCT = 1.0
 ASSET_DEFAULTS_LOAD_NOISE_Q_STD_PCT = 1.0
 
-# -- a line (a collector's feeder or the POI line), when the user adds one ----------------------
+# -- a line (a node's feeder or the POI line), when the user adds one ----------------------
 ASSET_DEFAULTS_LINE_LENGTH_KM = 1.0
 ASSET_DEFAULTS_LINE_R_OHM_PER_KM = 0.306
 ASSET_DEFAULTS_LINE_X_OHM_PER_KM = 0.35

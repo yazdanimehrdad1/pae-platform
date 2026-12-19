@@ -3,15 +3,15 @@
 ```
 [source] ─ grid impedance (Z = V²/S_sc) ─ [poi]                     (no POI line)
 [source] ─ grid impedance ─ [grid] ─ POI line ─ [poi]               (with a POI line)
-[poi | col:<parent>] ─ feeder line, or a closed switch ─ [col:<id>] (one per collector; a
+[poi | node:<parent>] ─ feeder line, or a closed switch ─ [node:<id>] (one per node; a
                                                                      chain hangs from its parent)
-[col:<id>] ─ step-up transformer ─ [lv:<asset>] ─ BESS/PV (+ BESS aux load)
-[poi | col:<id>] ─ (optional transformer ─ [lv:<load>]) ─ site load
+[node:<id>] ─ step-up transformer ─ [lv:<asset>] ─ BESS/PV (+ BESS aux load)
+[poi | node:<id>] ─ (optional transformer ─ [lv:<load>]) ─ site load
 ```
 Breakers: the POI breaker opens the POI branch (the grid side of the POI meter); an asset's
 breaker opens its step-up transformer (or, for a load without one, the load itself).
 The POI meter is the branch leaving the POI bus toward the grid, oriented from the POI, so its
-from-end P/Q is export-positive. Site losses are the transformers and collector feeders: they
+from-end P/Q is export-positive. Site losses are the transformers and the nodes' feeders: they
 exclude the grid equivalent and the POI line, which are on the utility side of the meter.
 """
 
@@ -32,8 +32,8 @@ GRID_IMPEDANCE = "grid_equivalent"
 POI_LINE = "poi_line"
 
 
-def collector_bus(collector_id: str) -> str:
-    return f"col:{collector_id}"
+def node_bus(node_id: str) -> str:
+    return f"node:{node_id}"
 
 
 def lv_bus(asset_id: str) -> str:
@@ -236,24 +236,20 @@ def build_topology(config: SiteConfig) -> Topology:
     )
     breakers.append(BreakerSpec(POI_BUS_ID, poi_element, poi_branch, config.poi.breaker.closed))
 
-    for collector in config.collectors:
-        bus_name = collector_bus(collector.id)
+    for node in config.nodes:
+        bus_name = node_bus(node.id)
         buses.append(BusSpec(bus_name, grid_kv))
-        parent_bus = (
-            POI_BUS_ID
-            if collector.connected_to == POI_BUS_ID
-            else collector_bus(collector.connected_to)
-        )
-        if collector.feeder is None:
-            switches.append(SwitchSpec(f"sw:{collector.id}", parent_bus, bus_name))
+        parent_bus = POI_BUS_ID if node.connected_to == POI_BUS_ID else node_bus(node.connected_to)
+        if node.feeder is None:
+            switches.append(SwitchSpec(f"sw:{node.id}", parent_bus, bus_name))
         else:
-            feeder_name = f"feeder:{collector.id}"
-            lines.append(_line(feeder_name, bus_name, parent_bus, collector.feeder))
+            feeder_name = f"feeder:{node.id}"
+            lines.append(_line(feeder_name, bus_name, parent_bus, node.feeder))
             site_lines.append(feeder_name)
 
     for bess in config.bess:
         buses.append(BusSpec(lv_bus(bess.id), bess.transformer.vn_lv_kv))
-        transformers.append(_transformer(bess.id, collector_bus(bess.collector), bess.transformer))
+        transformers.append(_transformer(bess.id, node_bus(bess.node), bess.transformer))
         injections.append(
             InjectionSpec(bess_injection(bess.id), lv_bus(bess.id), InjectionKind.GENERATOR)
         )
@@ -267,7 +263,7 @@ def build_topology(config: SiteConfig) -> Topology:
         )
     for pv in config.pv:
         buses.append(BusSpec(lv_bus(pv.id), pv.transformer.vn_lv_kv))
-        transformers.append(_transformer(pv.id, collector_bus(pv.collector), pv.transformer))
+        transformers.append(_transformer(pv.id, node_bus(pv.node), pv.transformer))
         injections.append(
             InjectionSpec(pv_injection(pv.id), lv_bus(pv.id), InjectionKind.GENERATOR)
         )
@@ -277,7 +273,7 @@ def build_topology(config: SiteConfig) -> Topology:
             )
         )
     for load in config.loads:
-        mv_bus = POI_BUS_ID if load.bus == POI_BUS_ID else collector_bus(load.bus)
+        mv_bus = POI_BUS_ID if load.bus == POI_BUS_ID else node_bus(load.bus)
         load_bus = mv_bus
         if load.transformer is not None:
             buses.append(BusSpec(lv_bus(load.id), load.transformer.vn_lv_kv))

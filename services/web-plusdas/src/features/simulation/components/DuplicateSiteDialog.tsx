@@ -32,7 +32,7 @@ export function DuplicateSiteDialog({
         <DialogHeader>
           <DialogTitle>Duplicate {source}</DialogTitle>
           <DialogDescription>
-            A new custom site with a copy of {source}'s config: grid, collectors, assets, ratings and Modbus slots. Its
+            A new custom site with a copy of {source}'s config: grid, nodes, assets, ratings and Modbus slots. Its
             event scenarios stay with {source}.
           </DialogDescription>
         </DialogHeader>

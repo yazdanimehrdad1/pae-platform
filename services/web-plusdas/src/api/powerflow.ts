@@ -100,7 +100,7 @@ export const powerflowApi = {
   // Validates an edited config without saving it (422 like a save would) and lists the site's
   // event scenarios the edit would make stale. Saving is never blocked by them.
   checkSite: (name: string, config: SiteConfig) => api.post<SiteEditCheck>(`${site(name)}/check`, config),
-  // Ratings and a free id / Modbus slot for a new BESS, PV, load, collector or meter on the stored site.
+  // Ratings and a free id / Modbus slot for a new BESS, PV, load, node or meter on the stored site.
   getAssetDefaults: (name: string) => api.get<AssetDefaults>(`${site(name)}/asset-defaults`),
   // A default site's shipped config (404 for a custom site): saving it resets the site.
   getDefaultConfig: (name: string) => api.get<SiteConfig>(`${site(name)}/default-config`),

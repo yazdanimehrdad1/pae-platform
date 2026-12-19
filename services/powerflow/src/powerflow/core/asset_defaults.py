@@ -1,5 +1,5 @@
 """Starting values for an asset the site editor adds to a site: a free id, a free Modbus slot, the
-site's first collector and grid voltage, and the ratings in constants/asset_defaults.py. Also the
+site's first node and grid voltage, and the ratings in constants/asset_defaults.py. Also the
 Modbus layout's groups, so the editor shows addresses and free slots without knowing the layout.
 
 Pure: the site, the profile scenarios that exist and the Modbus layout are passed in (the layout
@@ -28,7 +28,6 @@ from powerflow.constants.asset_defaults import (
     ASSET_DEFAULTS_BESS_TRANSFORMER_S_RATED_KVA,
     ASSET_DEFAULTS_BESS_TRANSFORMER_X_R,
     ASSET_DEFAULTS_BESS_TRANSFORMER_Z_PCT,
-    ASSET_DEFAULTS_COLLECTOR_ID_PREFIX,
     ASSET_DEFAULTS_INVERTER_LV_KV,
     ASSET_DEFAULTS_LINE_C_NF_PER_KM,
     ASSET_DEFAULTS_LINE_LENGTH_KM,
@@ -40,6 +39,7 @@ from powerflow.constants.asset_defaults import (
     ASSET_DEFAULTS_LOAD_NOISE_Q_STD_PCT,
     ASSET_DEFAULTS_LOAD_PROFILE_SCENARIO,
     ASSET_DEFAULTS_METER_ID_PREFIX,
+    ASSET_DEFAULTS_NODE_ID_PREFIX,
     ASSET_DEFAULTS_PV_DC_KWP,
     ASSET_DEFAULTS_PV_ID_PREFIX,
     ASSET_DEFAULTS_PV_INVERTER_P_MAX_KW,
@@ -72,9 +72,9 @@ from powerflow.site_config.models import (
     POI_BUS_ID,
     BatteryConfig,
     BessInverterConfig,
-    CollectorConfig,
     EfficiencyConfig,
     LineConfig,
+    NodeConfig,
     NoiseConfig,
     ProfileRef,
     PvAvailabilityConfig,
@@ -108,11 +108,10 @@ class AssetDefaults(BaseModel):
     bess: BessConfig | None
     pv: PvConfig | None
     load: LoadConfig | None
-    collector: CollectorConfig
+    node: NodeConfig
     meter: MeterConfig | None
     line: LineConfig = Field(
-        description="Starting values for a line the user adds: a collector's feeder or the POI "
-        "line."
+        description="Starting values for a line the user adds: a node's feeder or the POI line."
     )
     modbus_layout: ModbusLayout
 
@@ -124,15 +123,15 @@ def asset_defaults(
     modbus_layout: ModbusLayout,
 ) -> AssetDefaults:
     asset_ids = {asset.id for asset in [*config.bess, *config.pv, *config.loads]}
-    collector = config.collectors[0].id
+    node = config.nodes[0].id
     return AssetDefaults(
-        bess=_bess(config, asset_ids, collector),
-        pv=_pv(config, asset_ids, collector, pv_scenarios),
+        bess=_bess(config, asset_ids, node),
+        pv=_pv(config, asset_ids, node, pv_scenarios),
         load=_load(config, asset_ids, load_scenarios),
-        collector=CollectorConfig(
+        node=NodeConfig(
             id=_next_id(
-                ASSET_DEFAULTS_COLLECTOR_ID_PREFIX,
-                {item.id for item in config.collectors} | {POI_BUS_ID},
+                ASSET_DEFAULTS_NODE_ID_PREFIX,
+                {item.id for item in config.nodes} | {POI_BUS_ID},
             ),
             feeder=None,
         ),
@@ -152,14 +151,14 @@ def default_line() -> LineConfig:
     )
 
 
-def _bess(config: SiteConfig, asset_ids: set[str], collector: str) -> BessConfig | None:
+def _bess(config: SiteConfig, asset_ids: set[str], node: str) -> BessConfig | None:
     slot = _free_slot(bess_slots(config).values(), MODBUS_LAYOUT_ASSET_FIRST_SLOT)
     if slot is None:
         return None
     return BessConfig(
         id=_next_id(ASSET_DEFAULTS_BESS_ID_PREFIX, asset_ids),
         modbus_slot=slot,
-        collector=collector,
+        node=node,
         inverter=BessInverterConfig(
             s_rated_kva=ASSET_DEFAULTS_BESS_INVERTER_S_RATED_KVA,
             p_discharge_max_kw=ASSET_DEFAULTS_BESS_P_DISCHARGE_MAX_KW,
@@ -191,7 +190,7 @@ def _bess(config: SiteConfig, asset_ids: set[str], collector: str) -> BessConfig
 
 
 def _pv(
-    config: SiteConfig, asset_ids: set[str], collector: str, pv_scenarios: Sequence[str]
+    config: SiteConfig, asset_ids: set[str], node: str, pv_scenarios: Sequence[str]
 ) -> PvConfig | None:
     slot = _free_slot(pv_slots(config).values(), MODBUS_LAYOUT_ASSET_FIRST_SLOT)
     scenario = _scenario(ASSET_DEFAULTS_PV_PROFILE_SCENARIO, pv_scenarios)
@@ -200,7 +199,7 @@ def _pv(
     return PvConfig(
         id=_next_id(ASSET_DEFAULTS_PV_ID_PREFIX, asset_ids),
         modbus_slot=slot,
-        collector=collector,
+        node=node,
         dc_kwp=ASSET_DEFAULTS_PV_DC_KWP,
         loss_factor=ASSET_DEFAULTS_PV_LOSS_FACTOR,
         inverter=PvInverterConfig(

@@ -245,7 +245,7 @@ class TestMeasurements:
             "step_id",
             "sim_time",
         } <= set(latest)
-        assert {bus["name"] for bus in latest["buses"]} >= {"source", "poi", "col:mv1", "lv:bess1"}
+        assert {bus["name"] for bus in latest["buses"]} >= {"source", "poi", "node:mv1", "lv:bess1"}
         assert len(latest["transformers"]) == 3
         assert latest["poi"]["v_kv"] == pytest.approx(12.47, rel=0.05)
 
@@ -396,9 +396,9 @@ class TestSites:
 
     def test_invalid_sites_are_rejected(self, client: TestClient) -> None:
         raw = site_config_dict()
-        raw["bess"][0]["collector"] = "missing"
+        raw["bess"][0]["node"] = "missing"
         response = client.put("/api/sites/broken", json=raw)
-        assert response.status_code == 422 and "unknown collector" in response.text
+        assert response.status_code == 422 and "unknown node" in response.text
         raw = site_config_dict()
         raw["loads"][0]["profile"]["scenario"] = "no_such_day"
         response = client.put("/api/sites/broken", json=raw)

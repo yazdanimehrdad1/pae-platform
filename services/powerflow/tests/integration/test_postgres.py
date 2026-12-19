@@ -62,7 +62,8 @@ def test_fresh_database_has_the_default_sites() -> None:
 
 
 def test_default_sites_migration_refreshes_a_stale_database() -> None:
-    """A database seeded before the meters existed gets the current default sites once."""
+    """A database seeded before the meters existed gets the current default sites once (0003
+    still writes "collectors", so 0009 runs after it again)."""
 
     async def body() -> None:
         await reset_database(empty=False)
@@ -73,9 +74,10 @@ def test_default_sites_migration_refreshes_a_stale_database() -> None:
                     "UPDATE sites SET config = config - 'meters' WHERE name = '2bess_1pv'"
                 )
                 await connection.exec_driver_sql(
-                    "DELETE FROM schema_migrations WHERE version = '0003_default_sites'"
+                    "DELETE FROM schema_migrations "
+                    "WHERE version IN ('0003_default_sites', '0009_collectors_are_nodes')"
                 )
-            assert await migrate(engine) == ["0003_default_sites"]
+            assert await migrate(engine) == ["0003_default_sites", "0009_collectors_are_nodes"]
             repository = PostgresConfigRepository(engine)
             site = await repository.get_site("2bess_1pv")
             assert [meter.id for meter in site.meters] == ["m_bess1", "m_bess2", "m_pv1"]
@@ -116,6 +118,53 @@ def test_modbus_slots_migration_keeps_every_address() -> None:
             assert [item.modbus_slot for item in site.meters] == [1, 2, 3]
             site = await repository.get_site("3bess_2pv")
             assert [item.modbus_slot for item in site.pv] == [7, 1]
+        finally:
+            await engine.dispose()
+
+    asyncio.run(body())
+
+
+def test_nodes_migration_renames_collectors() -> None:
+    """Sites and shipped configs stored with `collectors` (and BESS/PV `collector`) come back
+    with `nodes` and `node`, unchanged otherwise; a config already renamed is left alone."""
+
+    def to_old_shape(table: str) -> list[str]:
+        statements = [
+            f"UPDATE {table} SET config = (config - 'nodes') "
+            "|| jsonb_build_object('collectors', config->'nodes')"
+        ]
+        for kind in ("bess", "pv"):
+            statements.append(
+                f"UPDATE {table} SET config = jsonb_set(config, '{{{kind}}}', (SELECT "
+                "COALESCE(jsonb_agg((element - 'node') || jsonb_build_object('collector', "
+                "element->'node') ORDER BY position), '[]'::jsonb) FROM "
+                f"jsonb_array_elements(config->'{kind}') WITH ORDINALITY AS item "
+                "(element, position)))"
+            )
+        return statements
+
+    async def body() -> None:
+        await reset_database(empty=False)
+        engine = create_database_engine(DATABASE_URL)
+        try:
+            async with engine.begin() as connection:
+                for table in ("sites", "default_site_configs"):
+                    for statement in to_old_shape(table):
+                        await connection.exec_driver_sql(statement + " WHERE name <> '1bess_1pv'")
+                await connection.exec_driver_sql(
+                    "DELETE FROM schema_migrations WHERE version = '0009_collectors_are_nodes'"
+                )
+                old = await connection.exec_driver_sql(
+                    "SELECT config FROM sites WHERE name = '2bess_1pv'"
+                )
+                stored = old.scalar_one()
+                assert "collectors" in stored and "nodes" not in stored
+                assert all("collector" in bess for bess in stored["bess"])
+            assert await migrate(engine) == ["0009_collectors_are_nodes"]
+            repository = PostgresConfigRepository(engine)
+            for name, config in default_sites().items():
+                assert await repository.get_site(name) == config
+                assert await repository.get_default_config(name) == config
         finally:
             await engine.dispose()
 
@@ -180,7 +229,7 @@ def test_sites_are_stored_with_every_field() -> None:
                 stored = await connection.scalar(
                     text("SELECT config FROM sites WHERE name = 'alpha'")
                 )
-            assert {"grid", "simulation", "interfaces", "collectors"} <= set(stored)
+            assert {"grid", "simulation", "interfaces", "nodes"} <= set(stored)
             assert "soc_min_pct" in stored["bess"][0]["battery"]
         finally:
             await engine.dispose()

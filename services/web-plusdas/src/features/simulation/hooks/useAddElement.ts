@@ -1,5 +1,5 @@
 import type { AssetSelectionKind } from "../lib/editorSelection";
-import { addAsset, newAsset, newCollector, newMeter } from "../lib/siteDraft";
+import { addAsset, newAsset, newNode, newMeter } from "../lib/siteDraft";
 import { useSiteEditor } from "./useSiteDraft";
 
 /** Adding an element to the editor's draft (toolbar, an asset's "Add feeder meter"): it starts
@@ -17,10 +17,10 @@ export function useAddElement() {
     return true;
   };
 
-  const addCollector = () => {
-    const collector = newCollector(draft);
-    setDraft((current) => ({ ...current, collectors: [...(current.collectors ?? []), collector] }));
-    select({ kind: "collector", id: collector.id });
+  const addNode = () => {
+    const node = newNode(draft);
+    setDraft((current) => ({ ...current, nodes: [...(current.nodes ?? []), node] }));
+    select({ kind: "node", id: node.id });
   };
 
   /** A feeder meter on `target`'s transformer (default: the first one without a meter). */
@@ -36,7 +36,7 @@ export function useAddElement() {
     ready: defaults !== undefined,
     canAddMeter: layout !== undefined && newMeter(draft, layout) !== null,
     addAsset: addAssetOf,
-    addCollector,
+    addNode,
     addMeter,
   };
 }

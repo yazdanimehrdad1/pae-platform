@@ -27,7 +27,7 @@ import type { SldLive } from "./lib/sldLayout";
 import { EDIT_ON_LARGER_SCREEN, HideOnPhone } from "@/shared/components/HideOnPhone";
 
 // The powerflow simulator: pick one of the stored sites, run it, send setpoints, and look at its
-// profiles and Modbus layout. Site settings edits a whole stored site (assets, collectors, ratings);
+// profiles and Modbus layout. Site settings edits a whole stored site (assets, nodes, ratings);
 // Sites duplicates one into a new site. Talks to powerflow through the same-origin /powerflow-api prefix.
 const SimulationPage = () => {
   const sites = useSites();

@@ -121,7 +121,7 @@ def full_output_injections(config: SiteConfig) -> dict[str, Injection]:
 
 @pytest.mark.parametrize("name", ["1bess_1pv", "2bess_1pv", "3bess_2pv"])
 def test_power_balance(name: str) -> None:
-    """POI P = ΣPV + ΣBESS − ΣLoad − Σaux − site losses (transformers + collector feeders)."""
+    """POI P = ΣPV + ΣBESS − ΣLoad − Σaux − site losses (transformers + feeder lines)."""
     config = default_site(name)
     injections = full_output_injections(config)
     result = PandapowerSolver(build_topology(config)).solve(injections)
@@ -141,43 +141,46 @@ def test_power_balance(name: str) -> None:
 FEEDER_2KM = {"length_km": 2, "r_ohm_per_km": 0.306, "x_ohm_per_km": 0.35, "max_i_ka": 0.6}
 
 
-def two_collector_site(chained: bool) -> SiteConfig:
+def two_node_site(chained: bool) -> SiteConfig:
     """bess1 on mv1 and bess2 on mv2, each behind a 2 km feeder: mv2's feeder lands on the POI
     (side by side) or on mv1 (a chain, so mv1's feeder carries both)."""
     raw = site_config_dict(n_bess=2, n_pv=0, n_loads=0)
-    raw["collectors"] = [
+    raw["nodes"] = [
         {"id": "mv1", "feeder": FEEDER_2KM},
         {"id": "mv2", "feeder": FEEDER_2KM, "connected_to": "mv1" if chained else "poi"},
     ]
-    raw["bess"][1]["collector"] = "mv2"
+    raw["bess"][1]["node"] = "mv2"
     return SiteConfig.model_validate(raw)
 
 
-class TestCollectorChains:
+class TestNodeChains:
     def test_a_chained_feeder_lands_on_its_parent(self) -> None:
-        lines = {line.name: line for line in build_topology(two_collector_site(chained=True)).lines}
-        assert (lines["feeder:mv2"].from_bus, lines["feeder:mv2"].to_bus) == ("col:mv2", "col:mv1")
-        assert (lines["feeder:mv1"].from_bus, lines["feeder:mv1"].to_bus) == ("col:mv1", "poi")
-        raw = two_collector_site(chained=True).model_dump(mode="json")
-        raw["collectors"][1]["feeder"] = None
+        lines = {line.name: line for line in build_topology(two_node_site(chained=True)).lines}
+        assert (lines["feeder:mv2"].from_bus, lines["feeder:mv2"].to_bus) == (
+            "node:mv2",
+            "node:mv1",
+        )
+        assert (lines["feeder:mv1"].from_bus, lines["feeder:mv1"].to_bus) == ("node:mv1", "poi")
+        raw = two_node_site(chained=True).model_dump(mode="json")
+        raw["nodes"][1]["feeder"] = None
         switches = build_topology(SiteConfig.model_validate(raw)).switches
         # mv1 keeps its feeder; mv2 is tied to mv1 by a closed switch.
-        assert [(switch.bus, switch.other_bus) for switch in switches] == [("col:mv1", "col:mv2")]
+        assert [(switch.bus, switch.other_bus) for switch in switches] == [("node:mv1", "node:mv2")]
 
     def test_a_shared_feeder_loses_more_and_lifts_the_far_voltage(self) -> None:
         """Losses go with I²: the shared section carries both BESS, so the chain loses more on
-        the feeders, and the far collector sees both sections' voltage rise."""
+        the feeders, and the far node sees both sections' voltage rise."""
         results = {}
         for chained in (False, True):
-            config = two_collector_site(chained)
+            config = two_node_site(chained)
             results[chained] = PandapowerSolver(build_topology(config)).solve(
                 full_output_injections(config)
             )
         side_by_side, chain = results[False], results[True]
         assert chain.site_p_loss_kw > side_by_side.site_p_loss_kw
-        assert chain.buses["col:mv2"].vm_pu > side_by_side.buses["col:mv2"].vm_pu
+        assert chain.buses["node:mv2"].vm_pu > side_by_side.buses["node:mv2"].vm_pu
         assert (
-            chain.buses["col:mv2"].vm_pu > chain.buses["col:mv1"].vm_pu > chain.buses["poi"].vm_pu
+            chain.buses["node:mv2"].vm_pu > chain.buses["node:mv1"].vm_pu > chain.buses["poi"].vm_pu
         )
         # Export reaches the POI less the extra losses.
         assert chain.poi.p_kw == pytest.approx(
@@ -185,10 +188,10 @@ class TestCollectorChains:
         )
 
     def test_opening_the_poi_breaker_kills_the_whole_chain(self) -> None:
-        energized = energize(build_topology(two_collector_site(chained=True)), ["poi"])
-        assert not energized.bus_live("col:mv1")
-        assert not energized.bus_live("col:mv2")
-        assert energize(build_topology(two_collector_site(chained=True)), []).bus_live("col:mv2")
+        energized = energize(build_topology(two_node_site(chained=True)), ["poi"])
+        assert not energized.bus_live("node:mv1")
+        assert not energized.bus_live("node:mv2")
+        assert energize(build_topology(two_node_site(chained=True)), []).bus_live("node:mv2")
 
 
 @pytest.mark.parametrize("units", [1, 2, 10])

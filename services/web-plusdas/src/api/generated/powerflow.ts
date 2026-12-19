@@ -779,7 +779,7 @@ export interface paths {
         };
         /**
          * Starting values for an asset added to a site
-         * @description One BESS, PV, load, collector and feeder meter ready to add to the stored site: a free id and Modbus slot, the first collector, transformers matched to the grid voltage, reference ratings. A null item can't be added (its Modbus group is full, or no transformer is left to meter).
+         * @description One BESS, PV, load, node and feeder meter ready to add to the stored site: a free id and Modbus slot, the first node, transformers matched to the grid voltage, reference ratings. A null item can't be added (its Modbus group is full, or no transformer is left to meter).
          */
         get: operations["get_asset_defaults_api_sites__name__asset_defaults_get"];
         put?: never;
@@ -963,12 +963,12 @@ export interface components {
          */
         AssetDefaults: {
             bess: components["schemas"]["BessConfig"] | null;
-            collector: components["schemas"]["CollectorConfig"];
-            /** @description Starting values for a line the user adds: a collector's feeder or the POI line. */
+            /** @description Starting values for a line the user adds: a node's feeder or the POI line. */
             line: components["schemas"]["LineConfig"];
             load: components["schemas"]["LoadConfig"] | null;
             meter: components["schemas"]["MeterConfig"] | null;
             modbus_layout: components["schemas"]["ModbusLayout"];
+            node: components["schemas"]["NodeConfig"];
             pv: components["schemas"]["PvConfig"] | null;
         };
         /** AssetFaultChange */
@@ -1249,11 +1249,6 @@ export interface components {
             battery: components["schemas"]["BatteryConfig"];
             /** @description Breaker on the HV side of the step-up transformer. */
             breaker?: components["schemas"]["BreakerConfig"];
-            /**
-             * Collector
-             * @default mv1
-             */
-            collector: string;
             /** Id */
             id: string;
             inverter: components["schemas"]["BessInverterConfig"];
@@ -1264,6 +1259,11 @@ export interface components {
             modbus_slot?: number | null;
             /** Name */
             name?: string | null;
+            /**
+             * Node
+             * @default mv1
+             */
+            node: string;
             transformer: components["schemas"]["TransformerConfig"];
         };
         /** BessInverterConfig */
@@ -1457,22 +1457,6 @@ export interface components {
             v_pu: number;
             /** Vn Kv */
             vn_kv: number;
-        };
-        /**
-         * CollectorConfig
-         * @description An MV collector bus, hanging from the POI bus or from another collector (a chain): by its
-         *     feeder line, or without one by a closed switch.
-         */
-        CollectorConfig: {
-            /**
-             * Connected To
-             * @description "poi", or the id of the collector this one hangs from. Collectors form a tree: every chain ends at the POI (no loops).
-             * @default poi
-             */
-            connected_to: string;
-            feeder?: components["schemas"]["LineConfig"] | null;
-            /** Id */
-            id: string;
         };
         /** CommLossChange */
         CommLossChange: {
@@ -2094,7 +2078,7 @@ export interface components {
             breaker?: components["schemas"]["BreakerConfig"];
             /**
              * Bus
-             * @description "poi" or a collector id.
+             * @description "poi" or a node id.
              * @default poi
              */
             bus: string;
@@ -2336,6 +2320,22 @@ export interface components {
             /** Unit Id */
             unit_id: number;
         };
+        /**
+         * NodeConfig
+         * @description An MV node (a bus), hanging from the POI bus or from another node (a chain): by its
+         *     feeder line, or without one by a closed switch.
+         */
+        NodeConfig: {
+            /**
+             * Connected To
+             * @description "poi", or the id of the node this one hangs from. Nodes form a tree: every chain ends at the POI (no loops).
+             * @default poi
+             */
+            connected_to: string;
+            feeder?: components["schemas"]["LineConfig"] | null;
+            /** Id */
+            id: string;
+        };
         /** NoiseConfig */
         NoiseConfig: {
             /**
@@ -2420,7 +2420,7 @@ export interface components {
             p_kw: number;
             /**
              * P Loss Total Kw
-             * @description Site losses: transformers + collector feeders.
+             * @description Site losses: transformers + feeder lines.
              */
             p_loss_total_kw: number;
             /**
@@ -2636,11 +2636,6 @@ export interface components {
             availability: components["schemas"]["PvAvailabilityConfig"];
             /** @description Breaker on the HV side of the step-up transformer. */
             breaker?: components["schemas"]["BreakerConfig"];
-            /**
-             * Collector
-             * @default mv1
-             */
-            collector: string;
             /** Dc Kwp */
             dc_kwp: number;
             /** Id */
@@ -2659,6 +2654,11 @@ export interface components {
             modbus_slot?: number | null;
             /** Name */
             name?: string | null;
+            /**
+             * Node
+             * @default mv1
+             */
+            node: string;
             transformer: components["schemas"]["TransformerConfig"];
         };
         /** PvInverterConfig */
@@ -3033,19 +3033,19 @@ export interface components {
         SiteCategory: "default" | "custom";
         /**
          * SiteConfig
-         * @description A grid-connected site: the utility feeder, the POI, MV collectors and N BESS/PV/loads.
+         * @description A grid-connected site: the utility feeder, the POI, MV nodes and N BESS/PV/loads.
          */
         SiteConfig: {
             /** Bess */
             bess?: components["schemas"]["BessConfig"][];
-            /** Collectors */
-            collectors?: components["schemas"]["CollectorConfig"][];
             grid?: components["schemas"]["GridConfig"];
             interfaces?: components["schemas"]["InterfacesConfig"];
             /** Loads */
             loads?: components["schemas"]["LoadConfig"][];
             /** Meters */
             meters?: components["schemas"]["MeterConfig"][];
+            /** Nodes */
+            nodes?: components["schemas"]["NodeConfig"][];
             poi?: components["schemas"]["PoiConfig"];
             /** Pv */
             pv?: components["schemas"]["PvConfig"][];

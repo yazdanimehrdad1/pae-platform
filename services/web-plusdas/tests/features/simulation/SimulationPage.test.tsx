@@ -13,7 +13,7 @@ const ASSET_DEFAULTS = {
   bess: { ...structuredClone(REFERENCE_SITE.bess![0]), id: 'bess3', name: null, modbus_slot: 2 },
   pv: { ...structuredClone(REFERENCE_SITE.pv![0]), id: 'pv2', name: null, modbus_slot: 1 },
   load: { ...structuredClone(REFERENCE_SITE.loads![0]), id: 'load2', name: null, modbus_slot: 1 },
-  collector: { id: 'mv2', feeder: null },
+  node: { id: 'mv2', feeder: null },
   meter: null,
   line: { length_km: 1, r_ohm_per_km: 0.306, x_ohm_per_km: 0.35, c_nf_per_km: 0, max_i_ka: 0.6 },
   modbus_layout: MODBUS_LAYOUT,
@@ -626,8 +626,8 @@ describe('SimulationPage', () => {
       expect(shape('bess:bess1')!.getAttribute('data-highlight')).toBeNull();
       await pickShape('poi_meter');
       expect(await panel('grid')).toBeTruthy();
-      await pickShape('bus:col:mv1');
-      expect(await panel('collector:mv1')).toBeTruthy();
+      await pickShape('bus:node:mv1');
+      expect(await panel('node:mv1')).toBeTruthy();
       await pickShape('meter:m_bess2');
       expect(await panel('meter:m_bess2')).toBeTruthy();
       fireEvent.click(screen.getByRole('button', { name: 'Site settings' }));
@@ -735,57 +735,57 @@ describe('SimulationPage', () => {
       expect(save).not.toHaveBeenCalled();
     });
 
-    it('adds a collector from an asset and stops the running site before saving', async () => {
+    it('adds a node from an asset and stops the running site before saving', async () => {
       const stop = vi.spyOn(powerflowApi, 'stop').mockResolvedValue({ ...STATUS, state: 'stopped' });
       vi.spyOn(powerflowApi, 'checkSite').mockResolvedValue({ stale_event_scenarios: [] });
       const save = vi.spyOn(powerflowApi, 'saveSite').mockImplementation(async (_name, config) => config);
       await openEditor();
       await pickShape('bess:bess2');
       const bess2 = await panel('bess:bess2');
-      fireEvent.click(within(bess2).getByRole('combobox', { name: 'Collector' }));
-      fireEvent.click(await screen.findByRole('option', { name: '+ New collector…' }));
-      await pickShape('bus:col:mv2');
-      expect(await panel('collector:mv2')).toBeTruthy();
+      fireEvent.click(within(bess2).getByRole('combobox', { name: 'Node' }));
+      fireEvent.click(await screen.findByRole('option', { name: '+ New node…' }));
+      await pickShape('bus:node:mv2');
+      expect(await panel('node:mv2')).toBeTruthy();
       fireEvent.click(screen.getByRole('button', { name: 'Stop & save' }));
       await waitFor(() => expect(save).toHaveBeenCalled());
       expect(stop).toHaveBeenCalled();
       const saved = save.mock.calls[0][1] as SiteConfig;
-      expect(saved.collectors!.map((collector) => collector.id)).toEqual(['mv1', 'mv2']);
-      expect(saved.bess![1].collector).toBe('mv2');
+      expect(saved.nodes!.map((node) => node.id)).toEqual(['mv1', 'mv2']);
+      expect(saved.bess![1].node).toBe('mv2');
     });
 
-    it('chains a new collector below another and saves it', async () => {
+    it('chains a new node below another and saves it', async () => {
       vi.spyOn(powerflowApi, 'getStatus').mockResolvedValue({ ...STATUS, state: 'stopped' });
       vi.spyOn(powerflowApi, 'checkSite').mockResolvedValue({ stale_event_scenarios: [] });
       const save = vi.spyOn(powerflowApi, 'saveSite').mockImplementation(async (_name, config) => config);
       await openEditor();
-      fireEvent.click(await screen.findByRole('button', { name: 'Add collector' }));
-      const mv2 = await panel('collector:mv2');
+      fireEvent.click(await screen.findByRole('button', { name: 'Add node' }));
+      const mv2 = await panel('node:mv2');
       expect(within(mv2).getByText('switch to the POI')).toBeTruthy();
       fireEvent.click(within(mv2).getByRole('combobox', { name: 'Connected to' }));
-      fireEvent.click(await screen.findByRole('option', { name: 'Collector mv1' }));
+      fireEvent.click(await screen.findByRole('option', { name: 'Node mv1' }));
       await within(mv2).findByText('switch to mv1');
       // Drawn one level below mv1.
-      const busY = (id: string) => Number(shape(`bus:col:${id}`)!.querySelector('rect:not([fill="transparent"])')!.getAttribute('y'));
+      const busY = (id: string) => Number(shape(`bus:node:${id}`)!.querySelector('rect:not([fill="transparent"])')!.getAttribute('y'));
       expect(busY('mv2')).toBeGreaterThan(busY('mv1'));
       // mv1 now has mv2 hanging from it, so it can't be removed.
-      await pickShape('bus:col:mv1');
-      const remove = await screen.findByRole('button', { name: 'Remove collector mv1' });
+      await pickShape('bus:node:mv1');
+      const remove = await screen.findByRole('button', { name: 'Remove node mv1' });
       expect((remove as HTMLButtonElement).disabled).toBe(true);
-      expect(within(await panel('collector:mv1')).getAllByText(/mv2/).length).toBeGreaterThan(0);
+      expect(within(await panel('node:mv1')).getAllByText(/mv2/).length).toBeGreaterThan(0);
       fireEvent.click(screen.getByRole('button', { name: 'Save' }));
       await waitFor(() => expect(save).toHaveBeenCalled());
       const saved = save.mock.calls[0][1] as SiteConfig;
-      expect(saved.collectors!.map((collector) => [collector.id, collector.connected_to])).toEqual([
+      expect(saved.nodes!.map((node) => [node.id, node.connected_to])).toEqual([
         ['mv1', undefined],
         ['mv2', 'mv1'],
       ]);
     });
 
-    it("won't remove a collector that still has assets", async () => {
+    it("won't remove a node that still has assets", async () => {
       await openEditor();
-      await pickShape('bus:col:mv1');
-      const remove = await screen.findByRole('button', { name: 'Remove collector mv1' });
+      await pickShape('bus:node:mv1');
+      const remove = await screen.findByRole('button', { name: 'Remove node mv1' });
       expect((remove as HTMLButtonElement).disabled).toBe(true);
     });
   });

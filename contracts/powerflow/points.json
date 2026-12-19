@@ -678,7 +678,7 @@
         "access": "R",
         "bit_flags": null,
         "data_type": "float32",
-        "description": "Site losses: transformers + collector feeders.",
+        "description": "Site losses: transformers + feeder lines.",
         "enum_values": null,
         "name": "p_loss_total_kw",
         "scale_hint": 1.0,

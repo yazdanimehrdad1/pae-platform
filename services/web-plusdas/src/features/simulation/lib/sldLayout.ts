@@ -1,6 +1,6 @@
 import type {
   BessConfig,
-  CollectorConfig,
+  NodeConfig,
   GridConfig,
   LoadConfig,
   MeterConfig,
@@ -14,11 +14,11 @@ import type {
 //
 //   utility source ─ grid equivalent ─ (POI line) ─ POI breaker ─ POI meter ─ POI bus
 //   POI bus ─ loads on the POI (breaker, optional transformer)
-//   POI bus ─ feeder line or closed switch ─ collector bus
-//   collector bus ─ feeder line or closed switch ─ collector bus (a chain: one level lower)
-//   collector bus ─ (feeder meter) ─ breaker ─ step-up transformer ─ LV bus ─ BESS / PV / load
+//   POI bus ─ feeder line or closed switch ─ node bus
+//   node bus ─ feeder line or closed switch ─ node bus (a chain: one level lower)
+//   node bus ─ (feeder meter) ─ breaker ─ step-up transformer ─ LV bus ─ BESS / PV / load
 //
-// Every asset row sits below the deepest collector level, so assets line up across chains.
+// Every asset row sits below the deepest node level, so assets line up across chains.
 //
 // Pure: config (and optionally the live injected conditions) in, shapes with coordinates out.
 // SimulationSld.tsx only draws them. Without live conditions, breakers show the config's
@@ -76,36 +76,36 @@ const ASSET_BOX = { width: 180, height: 76 };
 const DEVICE_BOX = { width: 44, height: 44 };
 const SMALL_BOX = { width: 60, height: 30 };
 const BREAKER_BOX = { width: 18, height: 18 };
-const LEVEL_HEIGHT = ROW * 1.6; // one collector level: its tie and its bus
+const LEVEL_HEIGHT = ROW * 1.6; // one node level: its tie and its bus
 
-interface CollectorTree {
-  roots: CollectorConfig[];
-  children: Map<string, CollectorConfig[]>;
+interface NodeTree {
+  roots: NodeConfig[];
+  children: Map<string, NodeConfig[]>;
   maxDepth: number;
 }
 
-/** Collectors as powerflow chains them (`connected_to`). One whose parent is unknown, or that sits
+/** Nodes as powerflow chains them (`connected_to`). One whose parent is unknown, or that sits
  * in a loop (a draft powerflow would reject), is drawn from the POI so the diagram still shows it. */
-export function collectorTree(collectors: CollectorConfig[]): CollectorTree {
-  const ids = new Set(collectors.map((collector) => collector.id));
-  const parentOf = (collector: CollectorConfig) => collector.connected_to ?? 'poi';
-  const roots = collectors.filter((collector) => !ids.has(parentOf(collector)) || parentOf(collector) === collector.id);
-  const children = new Map<string, CollectorConfig[]>();
+export function nodeTree(nodes: NodeConfig[]): NodeTree {
+  const ids = new Set(nodes.map((node) => node.id));
+  const parentOf = (node: NodeConfig) => node.connected_to ?? 'poi';
+  const roots = nodes.filter((node) => !ids.has(parentOf(node)) || parentOf(node) === node.id);
+  const children = new Map<string, NodeConfig[]>();
   const placed = new Set<string>();
   let maxDepth = 0;
-  const visit = (collector: CollectorConfig, depth: number) => {
-    placed.add(collector.id);
+  const visit = (node: NodeConfig, depth: number) => {
+    placed.add(node.id);
     maxDepth = Math.max(maxDepth, depth);
-    const below = collectors.filter((other) => parentOf(other) === collector.id && !placed.has(other.id) && other.id !== collector.id);
-    children.set(collector.id, below);
+    const below = nodes.filter((other) => parentOf(other) === node.id && !placed.has(other.id) && other.id !== node.id);
+    children.set(node.id, below);
     below.forEach((child) => placed.add(child.id));
     below.forEach((child) => visit(child, depth + 1));
   };
   roots.forEach((root) => visit(root, 0));
-  for (const collector of collectors) {
-    if (!placed.has(collector.id)) {
-      roots.push(collector);
-      visit(collector, 0);
+  for (const node of nodes) {
+    if (!placed.has(node.id)) {
+      roots.push(node);
+      visit(node, 0);
     }
   }
   return { roots, children, maxDepth };
@@ -180,26 +180,26 @@ export function layoutSite(config: SiteConfig, live?: SldLive): SldLayout {
   const meterFlags = (id: string): string[] => (commLost.has(id) ? ['comm loss'] : []);
   const grid: Partial<GridConfig> = config.grid ?? {};
   const gridKv = grid.vn_kv ?? 12.47;
-  const collectors: CollectorConfig[] = config.collectors?.length ? config.collectors : [{ id: 'mv1', connected_to: 'poi' }];
+  const nodes: NodeConfig[] = config.nodes?.length ? config.nodes : [{ id: 'mv1', connected_to: 'poi' }];
   const meters = new Map<string, MeterConfig>((config.meters ?? []).map((meter) => [meter.transformer, meter]));
   const poiLoads: Asset[] = (config.loads ?? [])
     .filter((load) => (load.bus ?? 'poi') === 'poi')
     .map((load) => ({ kind: 'load', config: load }));
-  const assetsOf = (collectorId: string): Asset[] => [
+  const assetsOf = (nodeId: string): Asset[] => [
     ...(config.bess ?? [])
-      .filter((bess) => (bess.collector ?? 'mv1') === collectorId)
+      .filter((bess) => (bess.node ?? 'mv1') === nodeId)
       .map((bess): Asset => ({ kind: 'bess', config: bess })),
     ...(config.pv ?? [])
-      .filter((pv) => (pv.collector ?? 'mv1') === collectorId)
+      .filter((pv) => (pv.node ?? 'mv1') === nodeId)
       .map((pv): Asset => ({ kind: 'pv', config: pv })),
     ...(config.loads ?? [])
-      .filter((load) => load.bus === collectorId)
+      .filter((load) => load.bus === nodeId)
       .map((load): Asset => ({ kind: 'load', config: load })),
   ];
-  const tree = collectorTree(collectors);
-  const spanOf = (collector: CollectorConfig): number =>
+  const tree = nodeTree(nodes);
+  const spanOf = (node: NodeConfig): number =>
     Math.max(
-      assetsOf(collector.id).length + (tree.children.get(collector.id) ?? []).reduce((sum, child) => sum + spanOf(child), 0),
+      assetsOf(node.id).length + (tree.children.get(node.id) ?? []).reduce((sum, child) => sum + spanOf(child), 0),
       1,
     );
   const columns = poiLoads.length + tree.roots.reduce((sum, root) => sum + spanOf(root), 0);
@@ -255,11 +255,11 @@ export function layoutSite(config: SiteConfig, live?: SldLive): SldLayout {
   add({ id: 'bus:poi', kind: 'bus', x: busLeft, y: poiBusY, width: busRight - busLeft, height: 6, label: `POI ${gridKv} kV`, details: [] });
   link(centre, chain[chain.length - 1].y + DEVICE_BOX.height / 2, centre, poiBusY);
 
-  // Each collector level: its feeder line or switch, then its bus.
+  // Each node level: its feeder line or switch, then its bus.
   const tieY = (depth: number) => poiBusY + ROW * 0.8 + depth * LEVEL_HEIGHT;
-  const collectorBusY = (depth: number) => tieY(depth) + ROW * 0.8;
+  const nodeBusY = (depth: number) => tieY(depth) + ROW * 0.8;
   // Rows below the deepest bus: feeder meter, transformer (meter row + ROW), its LV bus, the asset box.
-  const meterY = collectorBusY(tree.maxDepth) + ROW * 0.75;
+  const meterY = nodeBusY(tree.maxDepth) + ROW * 0.75;
   const assetY = meterY + ROW + ROW * 0.75 + ROW * 0.85;
 
   // One asset column: (meter) → (transformer → LV bus) → asset box, hanging from busY.
@@ -303,40 +303,40 @@ export function layoutSite(config: SiteConfig, live?: SldLive): SldLayout {
     column += 1;
   }
 
-  // A collector hangs from its parent's bus (the POI bus for a root) by its feeder line or switch,
-  // over its own columns: its own assets first, then each chained collector's columns.
-  const drawCollector = (collector: CollectorConfig, depth: number, parentBusY: number, startColumn: number) => {
-    const span = spanOf(collector);
+  // A node hangs from its parent's bus (the POI bus for a root) by its feeder line or switch,
+  // over its own columns: its own assets first, then each chained node's columns.
+  const drawNode = (node: NodeConfig, depth: number, parentBusY: number, startColumn: number) => {
+    const span = spanOf(node);
     const firstX = columnX(startColumn);
     const lastX = columnX(startColumn + span - 1);
     const midX = (firstX + lastX) / 2;
-    const feeder = collector.feeder;
+    const feeder = node.feeder;
     const tie = add(
       feeder
         ? {
-            id: `feeder:${collector.id}`, kind: 'line', x: midX, y: tieY(depth), ...SMALL_BOX, label: `feeder:${collector.id}`,
+            id: `feeder:${node.id}`, kind: 'line', x: midX, y: tieY(depth), ...SMALL_BOX, label: `feeder:${node.id}`,
             details: [`${feeder.length_km} km`],
           }
-        : { id: `sw:${collector.id}`, kind: 'switch', x: midX, y: tieY(depth), ...SMALL_BOX, label: `sw:${collector.id}`, details: ['closed'] },
+        : { id: `sw:${node.id}`, kind: 'switch', x: midX, y: tieY(depth), ...SMALL_BOX, label: `sw:${node.id}`, details: ['closed'] },
     );
     link(midX, parentBusY, midX, tie.y - tie.height / 2);
-    const busY = collectorBusY(depth);
+    const busY = nodeBusY(depth);
     add({
-      id: `bus:col:${collector.id}`, kind: 'bus', x: firstX - 70, y: busY, width: lastX - firstX + 140, height: 6,
-      label: `${collector.id} ${gridKv} kV`, details: [],
+      id: `bus:node:${node.id}`, kind: 'bus', x: firstX - 70, y: busY, width: lastX - firstX + 140, height: 6,
+      label: `${node.id} ${gridKv} kV`, details: [],
     });
     link(midX, tie.y + tie.height / 2, midX, busY);
-    const assets = assetsOf(collector.id);
+    const assets = assetsOf(node.id);
     assets.forEach((asset, index) => drawAsset(asset, columnX(startColumn + index), busY, meterY));
     let childColumn = startColumn + assets.length;
-    for (const child of tree.children.get(collector.id) ?? []) {
-      drawCollector(child, depth + 1, busY, childColumn);
+    for (const child of tree.children.get(node.id) ?? []) {
+      drawNode(child, depth + 1, busY, childColumn);
       childColumn += spanOf(child);
     }
   };
 
   for (const root of tree.roots) {
-    drawCollector(root, 0, poiBusY, column);
+    drawNode(root, 0, poiBusY, column);
     column += spanOf(root);
   }
 

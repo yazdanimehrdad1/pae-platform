@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { SiteConfig } from '@/api/types/powerflow';
-import { collectorTree, layoutSite, type SldShape } from '@/features/simulation/lib/sldLayout';
-import { CHAINED_SITE, REFERENCE_SITE, TWO_COLLECTOR_SITE } from '../fixtures';
+import { nodeTree, layoutSite, type SldShape } from '@/features/simulation/lib/sldLayout';
+import { CHAINED_SITE, REFERENCE_SITE, TWO_NODE_SITE } from '../fixtures';
 
 const ids = (shapes: SldShape[]) => shapes.map((shape) => shape.id);
 
@@ -16,7 +16,7 @@ describe('layoutSite', () => {
     const { shapes } = layoutSite(REFERENCE_SITE);
     expect(ids(shapes)).toEqual(
       expect.arrayContaining([
-        'source', 'grid_equivalent', 'poi_line', 'poi_meter', 'bus:poi', 'sw:mv1', 'bus:col:mv1',
+        'source', 'grid_equivalent', 'poi_line', 'poi_meter', 'bus:poi', 'sw:mv1', 'bus:node:mv1',
         'bess:bess1', 'bess:bess2', 'pv:pv1', 'load:load1',
         'tx:bess1', 'tx:bess2', 'tx:pv1',
         'meter:m_bess1', 'meter:m_bess2', 'meter:m_pv1',
@@ -27,10 +27,10 @@ describe('layoutSite', () => {
     expect(shapes.find((shape) => shape.id === 'tx:pv1')!.details.join(' ')).toContain('12.47/0.48 kV');
   });
 
-  it('draws the POI line only when configured, and a feeder or a switch per collector', () => {
-    const { shapes } = layoutSite(TWO_COLLECTOR_SITE);
+  it('draws the POI line only when configured, and a feeder or a switch per node', () => {
+    const { shapes } = layoutSite(TWO_NODE_SITE);
     expect(ids(shapes)).not.toContain('poi_line');
-    expect(ids(shapes)).toEqual(expect.arrayContaining(['feeder:mv1', 'feeder:mv2', 'bus:col:mv1', 'bus:col:mv2']));
+    expect(ids(shapes)).toEqual(expect.arrayContaining(['feeder:mv1', 'feeder:mv2', 'bus:node:mv1', 'bus:node:mv2']));
     expect(ids(shapes)).not.toContain('sw:mv1');
     // The load's own transformer is drawn; no meters configured here.
     expect(ids(shapes)).toContain('tx:load1');
@@ -38,7 +38,7 @@ describe('layoutSite', () => {
   });
 
   it('keeps asset boxes apart and inside the diagram', () => {
-    for (const site of [REFERENCE_SITE, TWO_COLLECTOR_SITE, CHAINED_SITE]) {
+    for (const site of [REFERENCE_SITE, TWO_NODE_SITE, CHAINED_SITE]) {
       const layout = layoutSite(site);
       const boxes = layout.shapes.filter((shape) => ['bess', 'pv', 'load'].includes(shape.kind));
       for (const [index, box] of boxes.entries()) {
@@ -95,12 +95,12 @@ describe('layoutSite breakers and live conditions', () => {
   });
 });
 
-describe('layoutSite collector chains', () => {
+describe('layoutSite node chains', () => {
   const byId = (site: SiteConfig) => new Map(layoutSite(site).shapes.map((shape) => [shape.id, shape]));
 
-  it('hangs a chained collector one level below its parent, under its bus', () => {
+  it('hangs a chained node one level below its parent, under its bus', () => {
     const shapes = byId(CHAINED_SITE);
-    const [mv1, mv2, mv3] = ['bus:col:mv1', 'bus:col:mv2', 'bus:col:mv3'].map((id) => shapes.get(id)!);
+    const [mv1, mv2, mv3] = ['bus:node:mv1', 'bus:node:mv2', 'bus:node:mv3'].map((id) => shapes.get(id)!);
     expect(mv2.y).toBeGreaterThan(mv1.y);
     expect(mv3.y).toBeGreaterThan(mv2.y);
     // mv2's feeder sits between the two buses, within mv1's bus.
@@ -115,19 +115,19 @@ describe('layoutSite collector chains', () => {
     expect(shapes.get('bess:bess1')!.y).toBeGreaterThan(mv3.y);
   });
 
-  it('still draws collectors in a loop powerflow would reject, from the POI', () => {
+  it('still draws nodes in a loop powerflow would reject, from the POI', () => {
     const looped = {
       ...CHAINED_SITE,
-      collectors: [
+      nodes: [
         { id: 'mv1', connected_to: 'poi' },
         { id: 'mv2', connected_to: 'mv3' },
         { id: 'mv3', connected_to: 'mv2' },
       ],
     } as SiteConfig;
-    const tree = collectorTree(looped.collectors!);
+    const tree = nodeTree(looped.nodes!);
     expect(tree.roots.map((root) => root.id)).toEqual(['mv1', 'mv2']);
     expect(tree.children.get('mv2')!.map((child) => child.id)).toEqual(['mv3']);
     const shapes = byId(looped);
-    for (const id of ['mv1', 'mv2', 'mv3']) expect(shapes.get(`bus:col:${id}`)).toBeTruthy();
+    for (const id of ['mv1', 'mv2', 'mv3']) expect(shapes.get(`bus:node:${id}`)).toBeTruthy();
   });
 });

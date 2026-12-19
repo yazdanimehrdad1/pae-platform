@@ -2,7 +2,7 @@ import { getErrorMessage } from '@/api/client';
 
 // powerflow's 422 answers, turned into messages per field of the site editor. FastAPI lists each
 // problem with a `loc` (["body", "bess", 0, "inverter", "s_rated_kva"]); a problem with the whole
-// site (a site-wide check, like an unknown collector) has a short loc (["body"]) and is shown at
+// site (a site-wide check, like an unknown node) has a short loc (["body"]) and is shown at
 // the top only. Any other error (409, network) is one message.
 
 export interface SiteFieldErrors {

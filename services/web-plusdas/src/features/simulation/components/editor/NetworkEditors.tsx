@@ -3,21 +3,21 @@ import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { useDraftField, useSiteEditor } from "../../hooks/useSiteDraft";
 import {
-  collectorChildren,
-  collectorParent,
-  collectorParentOptions,
-  collectorUsers,
+  nodeChildren,
+  nodeParent,
+  nodeParentOptions,
+  nodeUsers,
   idProblem,
   isStored,
   POI_BUS_ID,
-  removeCollector,
-  renameCollector,
+  removeNode,
+  renameNode,
 } from "../../lib/siteDraft";
 import { FieldGroup, InspectorPanel, LineFields, NumberField, SelectField, SwitchField, TextField } from "./fields";
 import { IdField } from "./IdField";
 
 // The editor panel for the site-wide settings (name, simulation, interfaces: not on the diagram),
-// the grid and POI, and one MV collector.
+// the grid and POI, and one MV node.
 
 export function SiteSettingsEditor() {
   const startTime = useDraftField(["simulation", "start_time"]);
@@ -104,67 +104,67 @@ export function GridPoiEditor() {
   );
 }
 
-export function CollectorEditor({ id }: { id: string }) {
+export function NodeEditor({ id }: { id: string }) {
   const { draft, stored, setDraft, defaults, select } = useSiteEditor();
-  const collectors = draft.collectors ?? [];
-  const index = collectors.findIndex((collector) => collector.id === id);
-  const collector = collectors[index];
-  if (!collector) return null;
-  const users = collectorUsers(draft, id);
-  const children = collectorChildren(draft, id);
-  const parent = collectorParent(collector);
+  const nodes = draft.nodes ?? [];
+  const index = nodes.findIndex((node) => node.id === id);
+  const node = nodes[index];
+  if (!node) return null;
+  const users = nodeUsers(draft, id);
+  const children = nodeChildren(draft, id);
+  const parent = nodeParent(node);
   const parentLabel = parent === POI_BUS_ID ? "the POI" : parent;
   const reason =
-    collectors.length === 1
-      ? "A site needs at least one collector."
+    nodes.length === 1
+      ? "A site needs at least one node."
       : users.length + children.length > 0
-        ? `Connected: ${[...users, ...children].join(", ")}. Move them to another collector first.`
+        ? `Connected: ${[...users, ...children].join(", ")}. Move them to another node first.`
         : undefined;
   return (
     <InspectorPanel
-      itemKey={`collector:${id}`}
-      title={`Collector ${id}`}
-      description="An MV bus the BESS and PV connect to. It hangs from the POI or from another collector (a chain), by its feeder line or, without one, a closed switch."
+      itemKey={`node:${id}`}
+      title={`Node ${id}`}
+      description="An MV bus the BESS and PV connect to. It hangs from the POI or from another node (a chain), by its feeder line or, without one, a closed switch."
       badges={[
-        collector.feeder ? `feeder ${collector.feeder.length_km} km to ${parentLabel}` : `switch to ${parentLabel}`,
+        node.feeder ? `feeder ${node.feeder.length_km} km to ${parentLabel}` : `switch to ${parentLabel}`,
         `${users.length + children.length} connected`,
       ]}
-      errorPath={["collectors", index]}
-      removeLabel={`Remove collector ${id}`}
+      errorPath={["nodes", index]}
+      removeLabel={`Remove node ${id}`}
       removeDisabledReason={reason}
       onRemove={() => {
-        setDraft((current) => removeCollector(current, id));
+        setDraft((current) => removeNode(current, id));
         select(null);
       }}
     >
       <IdField
-        label={`Collector ${id}`}
+        label={`Node ${id}`}
         id={id}
-        fixed={isStored(stored, "collectors", id)}
-        problem={(candidate) => idProblem(draft, "collectors", candidate, id)}
+        fixed={isStored(stored, "nodes", id)}
+        problem={(candidate) => idProblem(draft, "nodes", candidate, id)}
         onRename={(to) => {
-          setDraft((current) => renameCollector(current, id, to));
-          select({ kind: "collector", id: to });
+          setDraft((current) => renameNode(current, id, to));
+          select({ kind: "node", id: to });
         }}
       />
       <SelectField
-        path={["collectors", index, "connected_to"]}
+        path={["nodes", index, "connected_to"]}
         label="Connected to"
-        options={collectorParentOptions(draft, id).map((option) => ({
+        options={nodeParentOptions(draft, id).map((option) => ({
           value: option,
-          label: option === POI_BUS_ID ? "POI bus" : `Collector ${option}`,
+          label: option === POI_BUS_ID ? "POI bus" : `Node ${option}`,
         }))}
         fallback={POI_BUS_ID}
       />
       <div className="flex items-center gap-2">
         <Switch
           id={`feeder-${id}`}
-          checked={Boolean(collector.feeder)}
-          disabled={!collector.feeder && !defaults}
+          checked={Boolean(node.feeder)}
+          disabled={!node.feeder && !defaults}
           onCheckedChange={(on) =>
             setDraft((current) => ({
               ...current,
-              collectors: (current.collectors ?? []).map((item) =>
+              nodes: (current.nodes ?? []).map((item) =>
                 item.id === id ? { ...item, feeder: on ? structuredClone(defaults?.line) : null } : item,
               ),
             }))
@@ -172,7 +172,7 @@ export function CollectorEditor({ id }: { id: string }) {
         />
         <Label htmlFor={`feeder-${id}`}>Feeder line to {parentLabel}</Label>
       </div>
-      {collector.feeder && <LineFields path={["collectors", index, "feeder"]} />}
+      {node.feeder && <LineFields path={["nodes", index, "feeder"]} />}
     </InspectorPanel>
   );
 }

@@ -8,9 +8,9 @@
       "bess": [
         {
           "capacity_kwh": 10000.0,
-          "collector": "mv1",
           "id": "bess1",
           "name": "bess1",
+          "node": "mv1",
           "p_charge_max_kw": 2500.0,
           "p_discharge_max_kw": 2500.0,
           "s_rated_kva": 2750.0,
@@ -21,12 +21,6 @@
             "z_pct": 5.75
           },
           "v_lv_kv": 0.69
-        }
-      ],
-      "collectors": [
-        {
-          "has_feeder": false,
-          "id": "mv1"
         }
       ],
       "devices": [
@@ -81,15 +75,21 @@
         "port": 502,
         "unit_id": 1
       },
+      "nodes": [
+        {
+          "has_feeder": false,
+          "id": "mv1"
+        }
+      ],
       "poi": {
         "has_line": false
       },
       "pv": [
         {
-          "collector": "mv1",
           "dc_kwp": 6500.0,
           "id": "pv1",
           "name": "pv1",
+          "node": "mv1",
           "p_max_kw": 5000.0,
           "s_rated_kva": 5500.0,
           "transformer": {
@@ -106,9 +106,9 @@
       "bess": [
         {
           "capacity_kwh": 10000.0,
-          "collector": "mv1",
           "id": "bess1",
           "name": "BESS 1",
+          "node": "mv1",
           "p_charge_max_kw": 2500.0,
           "p_discharge_max_kw": 2500.0,
           "s_rated_kva": 2750.0,
@@ -122,9 +122,9 @@
         },
         {
           "capacity_kwh": 10000.0,
-          "collector": "mv1",
           "id": "bess2",
           "name": "BESS 2",
+          "node": "mv1",
           "p_charge_max_kw": 2500.0,
           "p_discharge_max_kw": 2500.0,
           "s_rated_kva": 2750.0,
@@ -135,12 +135,6 @@
             "z_pct": 5.75
           },
           "v_lv_kv": 0.48
-        }
-      ],
-      "collectors": [
-        {
-          "has_feeder": false,
-          "id": "mv1"
         }
       ],
       "devices": [
@@ -226,15 +220,21 @@
         "port": 502,
         "unit_id": 1
       },
+      "nodes": [
+        {
+          "has_feeder": false,
+          "id": "mv1"
+        }
+      ],
       "poi": {
         "has_line": true
       },
       "pv": [
         {
-          "collector": "mv1",
           "dc_kwp": 6500.0,
           "id": "pv1",
           "name": "PV 1",
+          "node": "mv1",
           "p_max_kw": 5000.0,
           "s_rated_kva": 5500.0,
           "transformer": {
@@ -251,9 +251,9 @@
       "bess": [
         {
           "capacity_kwh": 10000.0,
-          "collector": "mv1",
           "id": "bess1",
           "name": "bess1",
+          "node": "mv1",
           "p_charge_max_kw": 2500.0,
           "p_discharge_max_kw": 2500.0,
           "s_rated_kva": 2750.0,
@@ -267,9 +267,9 @@
         },
         {
           "capacity_kwh": 10000.0,
-          "collector": "mv1",
           "id": "bess2",
           "name": "bess2",
+          "node": "mv1",
           "p_charge_max_kw": 2500.0,
           "p_discharge_max_kw": 2500.0,
           "s_rated_kva": 2750.0,
@@ -283,9 +283,9 @@
         },
         {
           "capacity_kwh": 10000.0,
-          "collector": "mv2",
           "id": "bess3",
           "name": "bess3",
+          "node": "mv2",
           "p_charge_max_kw": 2500.0,
           "p_discharge_max_kw": 2500.0,
           "s_rated_kva": 2750.0,
@@ -296,16 +296,6 @@
             "z_pct": 5.75
           },
           "v_lv_kv": 0.69
-        }
-      ],
-      "collectors": [
-        {
-          "has_feeder": true,
-          "id": "mv1"
-        },
-        {
-          "has_feeder": true,
-          "id": "mv2"
         }
       ],
       "devices": [
@@ -375,15 +365,25 @@
         "port": 502,
         "unit_id": 1
       },
+      "nodes": [
+        {
+          "has_feeder": true,
+          "id": "mv1"
+        },
+        {
+          "has_feeder": true,
+          "id": "mv2"
+        }
+      ],
       "poi": {
         "has_line": true
       },
       "pv": [
         {
-          "collector": "mv1",
           "dc_kwp": 3250.0,
           "id": "pv1",
           "name": "pv1",
+          "node": "mv1",
           "p_max_kw": 2500.0,
           "s_rated_kva": 2750.0,
           "transformer": {
@@ -395,10 +395,10 @@
           "v_lv_kv": 0.69
         },
         {
-          "collector": "mv2",
           "dc_kwp": 3250.0,
           "id": "pv2",
           "name": "pv2",
+          "node": "mv2",
           "p_max_kw": 2500.0,
           "s_rated_kva": 2750.0,
           "transformer": {
@@ -413,5 +413,5 @@
     }
   },
   "units": "kW, kVA, kWh, kV (powerflow's units); ids are powerflow asset ids",
-  "version": 1
+  "version": 2
 }

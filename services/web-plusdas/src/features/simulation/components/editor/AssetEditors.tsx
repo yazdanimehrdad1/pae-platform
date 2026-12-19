@@ -19,11 +19,11 @@ import { useAddElement } from "../../hooks/useAddElement";
 import { useDraftField, useSiteEditor } from "../../hooks/useSiteDraft";
 import type { AssetSelectionKind } from "../../lib/editorSelection";
 import {
-  DEFAULT_COLLECTOR_ID,
+  DEFAULT_NODE_ID,
   idProblem,
   isStored,
   metersOf,
-  newCollector,
+  newNode,
   POI_BUS_ID,
   removeAsset,
   removeMeter,
@@ -52,7 +52,7 @@ import { IdField } from "./IdField";
 // The editor panel for one BESS, PV, load or feeder meter (picked on the diagram). Removing an
 // asset removes its feeder meter too, after asking.
 
-const NEW_COLLECTOR = "__new_collector__";
+const NEW_NODE = "__new_node__";
 const PRIORITY_OPTIONS: Option[] = [
   { value: "p", label: "Active power (P) first" },
   { value: "q", label: "Reactive power (Q) first" },
@@ -72,21 +72,21 @@ function slotBadge(draft: SiteConfig, layout: ModbusLayout | undefined, group: A
 const titleOf = (kind: string, item: { id: string; name?: string | null }) =>
   `${kind} ${item.name ? `${item.name} (${item.id})` : item.id}`;
 
-/** The collector dropdown, with "+ New collector": adds one and connects the asset to it. */
-function CollectorField({ path }: { path: DraftPath }) {
+/** The node dropdown, with "+ New node": adds one and connects the asset to it. */
+function NodeField({ path }: { path: DraftPath }) {
   const { draft, setDraft } = useSiteEditor();
   const options: Option[] = [
-    ...(draft.collectors ?? []).map((collector) => ({ value: collector.id, label: collector.id })),
-    { value: NEW_COLLECTOR, label: "+ New collector…" },
+    ...(draft.nodes ?? []).map((node) => ({ value: node.id, label: node.id })),
+    { value: NEW_NODE, label: "+ New node…" },
   ];
   const addAndConnect = (choice: string) => {
-    if (choice !== NEW_COLLECTOR) return false;
-    const collector = newCollector(draft);
-    setDraft((current) => setAt({ ...current, collectors: [...(current.collectors ?? []), collector] }, path, collector.id));
-    toast({ title: `Added collector ${collector.id}`, description: "Click its bus on the diagram to set its feeder line." });
+    if (choice !== NEW_NODE) return false;
+    const node = newNode(draft);
+    setDraft((current) => setAt({ ...current, nodes: [...(current.nodes ?? []), node] }, path, node.id));
+    toast({ title: `Added node ${node.id}`, description: "Click its bus on the diagram to set its feeder line." });
     return true;
   };
-  return <SelectField path={path} label="Collector" options={options} fallback={DEFAULT_COLLECTOR_ID} onSelect={addAndConnect} />;
+  return <SelectField path={path} label="Node" options={options} fallback={DEFAULT_NODE_ID} onSelect={addAndConnect} />;
 }
 
 /** Charge + discharge efficiencies, or one round-trip efficiency split evenly. */
@@ -222,7 +222,7 @@ export function BessEditor({ id }: { id: string }) {
     <InspectorPanel
       itemKey={`bess:${id}`}
       title={titleOf("BESS", bess)}
-      badges={[slotBadge(draft, defaults?.modbus_layout, "bess", id), bess.collector ?? DEFAULT_COLLECTOR_ID]}
+      badges={[slotBadge(draft, defaults?.modbus_layout, "bess", id), bess.node ?? DEFAULT_NODE_ID]}
       errorPath={["bess", index]}
       removeLabel={`Remove BESS ${id}`}
       onRemove={() => removal.request("bess", id)}
@@ -230,7 +230,7 @@ export function BessEditor({ id }: { id: string }) {
       <div className="grid grid-cols-2 gap-3">
         <AssetIdField kind="bess" id={id} label={`BESS ${id}`} />
         <TextField path={["bess", index, "name"]} label="Name" placeholder={id} />
-        <CollectorField path={["bess", index, "collector"]} />
+        <NodeField path={["bess", index, "node"]} />
         <SlotField group="bess" index={index} id={id} />
       </div>
       <FieldGroup title="Inverter">
@@ -273,7 +273,7 @@ export function PvEditor({ id }: { id: string }) {
     <InspectorPanel
       itemKey={`pv:${id}`}
       title={titleOf("PV", pv)}
-      badges={[slotBadge(draft, defaults?.modbus_layout, "pv", id), pv.collector ?? DEFAULT_COLLECTOR_ID]}
+      badges={[slotBadge(draft, defaults?.modbus_layout, "pv", id), pv.node ?? DEFAULT_NODE_ID]}
       errorPath={["pv", index]}
       removeLabel={`Remove PV ${id}`}
       onRemove={() => removal.request("pv", id)}
@@ -281,7 +281,7 @@ export function PvEditor({ id }: { id: string }) {
       <div className="grid grid-cols-2 gap-3">
         <AssetIdField kind="pv" id={id} label={`PV ${id}`} />
         <TextField path={["pv", index, "name"]} label="Name" placeholder={id} />
-        <CollectorField path={["pv", index, "collector"]} />
+        <NodeField path={["pv", index, "node"]} />
         <SlotField group="pv" index={index} id={id} />
       </div>
       <FieldGroup title="Array and inverter">
@@ -321,7 +321,7 @@ export function LoadEditor({ id }: { id: string }) {
   if (!load) return null;
   const busOptions: Option[] = [
     { value: POI_BUS_ID, label: "POI bus" },
-    ...(draft.collectors ?? []).map((collector) => ({ value: collector.id, label: collector.id })),
+    ...(draft.nodes ?? []).map((node) => ({ value: node.id, label: node.id })),
   ];
   const setLoad = (field: string, value: unknown) => setDraft((current) => setAt(current, ["loads", index, field], value));
   const loadTransformer = () => {

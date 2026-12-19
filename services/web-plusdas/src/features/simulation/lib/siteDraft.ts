@@ -1,7 +1,7 @@
 import type {
   AssetDefaults,
   BessConfig,
-  CollectorConfig,
+  NodeConfig,
   LoadConfig,
   MeterConfig,
   ModbusLayout,
@@ -11,7 +11,7 @@ import type {
 
 // The site editor's draft: a whole powerflow SiteConfig, edited in place and saved with one PUT.
 // Pure helpers only (no React): read and write a field by path, and the rules for adding,
-// removing and renaming assets, collectors and meters. powerflow validates everything again on
+// removing and renaming assets, nodes and meters. powerflow validates everything again on
 // save; these keep the draft consistent so the user sees fewer errors.
 
 export type DraftPath = readonly (string | number)[];
@@ -92,7 +92,7 @@ export function slotRegisters(layout: ModbusLayout, group: SlotGroup, slot: numb
 
 export const ID_PATTERN = /^[A-Za-z0-9_-]+$/;
 export const POI_BUS_ID = 'poi';
-export const DEFAULT_COLLECTOR_ID = 'mv1';
+export const DEFAULT_NODE_ID = 'mv1';
 
 /** BESS, PV and load ids: one namespace in powerflow (and "poi" is reserved). */
 export function assetIds(draft: SiteConfig): Set<string> {
@@ -108,13 +108,13 @@ export function nextId(prefix: string, taken: Set<string>): string {
 const ID_PREFIX = { bess: 'bess', pv: 'pv', loads: 'load' } as const;
 
 /** Why `id` can't be used for an item of `group` (empty = fine). `current` is its id now. */
-export function idProblem(draft: SiteConfig, group: SlotGroup | 'collectors', id: string, current: string): string | null {
+export function idProblem(draft: SiteConfig, group: SlotGroup | 'nodes', id: string, current: string): string | null {
   if (!ID_PATTERN.test(id)) return 'Letters, digits, _ and - only';
   if (id === POI_BUS_ID) return '"poi" is reserved';
   if (id === current) return null;
   const taken =
-    group === 'collectors'
-      ? new Set((draft.collectors ?? []).map((collector) => collector.id))
+    group === 'nodes'
+      ? new Set((draft.nodes ?? []).map((node) => node.id))
       : group === 'meters'
         ? new Set((draft.meters ?? []).map((meter) => meter.id))
         : assetIds(draft);
@@ -122,7 +122,7 @@ export function idProblem(draft: SiteConfig, group: SlotGroup | 'collectors', id
 }
 
 /** Whether the stored site has this item (its id can't change: point names and Modbus use it). */
-export function isStored(stored: SiteConfig, group: SlotGroup | 'collectors', id: string): boolean {
+export function isStored(stored: SiteConfig, group: SlotGroup | 'nodes', id: string): boolean {
   return ((stored[group] ?? []) as { id: string }[]).some((item) => item.id === id);
 }
 
@@ -132,18 +132,18 @@ type AssetGroup = 'bess' | 'pv' | 'loads';
 type AssetOf<G extends AssetGroup> = G extends 'bess' ? BessConfig : G extends 'pv' ? PvConfig : LoadConfig;
 
 /** powerflow's template for a new asset, fitted to the draft: a free id and slot, an existing
- * collector, and transformers on the draft's grid voltage. Null when the group is full or powerflow
+ * node, and transformers on the draft's grid voltage. Null when the group is full or powerflow
  * had no template (e.g. no profile scenario exists). */
 export function newAsset<G extends AssetGroup>(draft: SiteConfig, group: G, defaults: AssetDefaults): AssetOf<G> | null {
   const template = (group === 'bess' ? defaults.bess : group === 'pv' ? defaults.pv : defaults.load) as AssetOf<G> | null;
   const slot = availableSlots(draft, group, defaults.modbus_layout)[0];
   if (!template || slot === undefined) return null;
-  const asset = structuredClone(template) as AssetOf<G> & { collector?: string; transformer?: { vn_hv_kv: number } | null };
+  const asset = structuredClone(template) as AssetOf<G> & { node?: string; transformer?: { vn_hv_kv: number } | null };
   asset.id = nextId(ID_PREFIX[group], assetIds(draft));
   asset.modbus_slot = slot;
-  const collectors = (draft.collectors ?? []).map((collector) => collector.id);
-  if (group !== 'loads' && !collectors.includes(asset.collector ?? DEFAULT_COLLECTOR_ID)) {
-    asset.collector = collectors[0] ?? DEFAULT_COLLECTOR_ID;
+  const nodes = (draft.nodes ?? []).map((node) => node.id);
+  if (group !== 'loads' && !nodes.includes(asset.node ?? DEFAULT_NODE_ID)) {
+    asset.node = nodes[0] ?? DEFAULT_NODE_ID;
   }
   if (asset.transformer && draft.grid?.vn_kv) asset.transformer.vn_hv_kv = draft.grid.vn_kv;
   return asset;
@@ -153,9 +153,9 @@ export function addAsset<G extends AssetGroup>(draft: SiteConfig, group: G, asse
   return { ...draft, [group]: [...((draft[group] ?? []) as AssetOf<G>[]), asset] };
 }
 
-/** A new collector hanging from the POI by a closed switch (no feeder line). */
-export function newCollector(draft: SiteConfig): CollectorConfig {
-  const taken = new Set([...(draft.collectors ?? []).map((collector) => collector.id), POI_BUS_ID]);
+/** A new node hanging from the POI by a closed switch (no feeder line). */
+export function newNode(draft: SiteConfig): NodeConfig {
+  const taken = new Set([...(draft.nodes ?? []).map((node) => node.id), POI_BUS_ID]);
   return { id: nextId('mv', taken), connected_to: POI_BUS_ID, feeder: null };
 }
 
@@ -198,30 +198,30 @@ export function removeMeter(draft: SiteConfig, id: string): SiteConfig {
   return { ...draft, meters: (draft.meters ?? []).filter((meter) => meter.id !== id) };
 }
 
-/** The assets connected to a collector: it can't be removed while it has any. */
-export function collectorUsers(draft: SiteConfig, collectorId: string): string[] {
+/** The assets connected to a node: it can't be removed while it has any. */
+export function nodeUsers(draft: SiteConfig, nodeId: string): string[] {
   return [
-    ...(draft.bess ?? []).filter((bess) => (bess.collector ?? DEFAULT_COLLECTOR_ID) === collectorId),
-    ...(draft.pv ?? []).filter((pv) => (pv.collector ?? DEFAULT_COLLECTOR_ID) === collectorId),
-    ...(draft.loads ?? []).filter((load) => load.bus === collectorId),
+    ...(draft.bess ?? []).filter((bess) => (bess.node ?? DEFAULT_NODE_ID) === nodeId),
+    ...(draft.pv ?? []).filter((pv) => (pv.node ?? DEFAULT_NODE_ID) === nodeId),
+    ...(draft.loads ?? []).filter((load) => load.bus === nodeId),
   ].map((asset) => asset.id);
 }
 
-/** The bus a collector hangs from: "poi" or another collector's id. */
-export const collectorParent = (collector: { connected_to?: string }) => collector.connected_to ?? POI_BUS_ID;
+/** The bus a node hangs from: "poi" or another node's id. */
+export const nodeParent = (node: { connected_to?: string }) => node.connected_to ?? POI_BUS_ID;
 
-/** The collectors that hang directly from `collectorId`. */
-export function collectorChildren(draft: SiteConfig, collectorId: string): string[] {
-  return (draft.collectors ?? []).filter((collector) => collectorParent(collector) === collectorId).map((collector) => collector.id);
+/** The nodes that hang directly from `nodeId`. */
+export function nodeChildren(draft: SiteConfig, nodeId: string): string[] {
+  return (draft.nodes ?? []).filter((node) => nodeParent(node) === nodeId).map((node) => node.id);
 }
 
-/** Every collector below `collectorId` in its chain (children, their children, ...). */
-export function collectorDescendants(draft: SiteConfig, collectorId: string): Set<string> {
+/** Every node below `nodeId` in its chain (children, their children, ...). */
+export function nodeDescendants(draft: SiteConfig, nodeId: string): Set<string> {
   const found = new Set<string>();
-  const pending = [collectorId];
+  const pending = [nodeId];
   while (pending.length > 0) {
-    for (const child of collectorChildren(draft, pending.pop() as string)) {
-      if (!found.has(child) && child !== collectorId) {
+    for (const child of nodeChildren(draft, pending.pop() as string)) {
+      if (!found.has(child) && child !== nodeId) {
         found.add(child);
         pending.push(child);
       }
@@ -230,17 +230,17 @@ export function collectorDescendants(draft: SiteConfig, collectorId: string): Se
   return found;
 }
 
-/** Where a collector may hang from: the POI, or any collector but itself and those below it (no loops). */
-export function collectorParentOptions(draft: SiteConfig, collectorId: string): string[] {
-  const below = collectorDescendants(draft, collectorId);
+/** Where a node may hang from: the POI, or any node but itself and those below it (no loops). */
+export function nodeParentOptions(draft: SiteConfig, nodeId: string): string[] {
+  const below = nodeDescendants(draft, nodeId);
   return [
     POI_BUS_ID,
-    ...(draft.collectors ?? []).map((collector) => collector.id).filter((id) => id !== collectorId && !below.has(id)),
+    ...(draft.nodes ?? []).map((node) => node.id).filter((id) => id !== nodeId && !below.has(id)),
   ];
 }
 
-export function removeCollector(draft: SiteConfig, id: string): SiteConfig {
-  return { ...draft, collectors: (draft.collectors ?? []).filter((collector) => collector.id !== id) };
+export function removeNode(draft: SiteConfig, id: string): SiteConfig {
+  return { ...draft, nodes: (draft.nodes ?? []).filter((node) => node.id !== id) };
 }
 
 // -- renaming (only items the stored site doesn't have yet) -----------------------------------
@@ -258,20 +258,20 @@ export function renameMeter(draft: SiteConfig, from: string, to: string): SiteCo
   return { ...draft, meters: (draft.meters ?? []).map((meter) => (meter.id === from ? { ...meter, id: to } : meter)) };
 }
 
-/** Rename a new collector, and what connects to it. */
-export function renameCollector(draft: SiteConfig, from: string, to: string): SiteConfig {
+/** Rename a new node, and what connects to it. */
+export function renameNode(draft: SiteConfig, from: string, to: string): SiteConfig {
   const renamed: SiteConfig = {
     ...draft,
-    collectors: (draft.collectors ?? []).map((collector) => (collector.id === from ? { ...collector, id: to } : collector)),
-    bess: (draft.bess ?? []).map((bess) => ((bess.collector ?? DEFAULT_COLLECTOR_ID) === from ? { ...bess, collector: to } : bess)),
-    pv: (draft.pv ?? []).map((pv) => ((pv.collector ?? DEFAULT_COLLECTOR_ID) === from ? { ...pv, collector: to } : pv)),
+    nodes: (draft.nodes ?? []).map((node) => (node.id === from ? { ...node, id: to } : node)),
+    bess: (draft.bess ?? []).map((bess) => ((bess.node ?? DEFAULT_NODE_ID) === from ? { ...bess, node: to } : bess)),
+    pv: (draft.pv ?? []).map((pv) => ((pv.node ?? DEFAULT_NODE_ID) === from ? { ...pv, node: to } : pv)),
     loads: (draft.loads ?? []).map((load) => (load.bus === from ? { ...load, bus: to } : load)),
   };
-  // Collectors hanging from it follow the new name.
+  // Nodes hanging from it follow the new name.
   return {
     ...renamed,
-    collectors: (renamed.collectors ?? []).map((collector) =>
-      collector.connected_to === from ? { ...collector, connected_to: to } : collector,
+    nodes: (renamed.nodes ?? []).map((node) =>
+      node.connected_to === from ? { ...node, connected_to: to } : node,
     ),
   };
 }

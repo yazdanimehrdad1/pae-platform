@@ -101,7 +101,7 @@ class PowerflowPoi(_Strict):
     has_line: bool
 
 
-class PowerflowCollector(_Strict):
+class PowerflowNode(_Strict):
     id: str
     has_feeder: bool
 
@@ -109,7 +109,7 @@ class PowerflowCollector(_Strict):
 class PowerflowBess(_Strict):
     id: str
     name: str
-    collector: str
+    node: str
     s_rated_kva: float
     p_discharge_max_kw: float
     p_charge_max_kw: float
@@ -121,7 +121,7 @@ class PowerflowBess(_Strict):
 class PowerflowPv(_Strict):
     id: str
     name: str
-    collector: str
+    node: str
     dc_kwp: float
     p_max_kw: float
     s_rated_kva: float
@@ -132,7 +132,7 @@ class PowerflowPv(_Strict):
 class PowerflowLoad(_Strict):
     id: str
     name: str
-    bus: str = Field(..., description='"poi" or a collector id')
+    bus: str = Field(..., description='"poi" or a node id')
     transformer: PowerflowTransformer | None
 
 
@@ -152,7 +152,7 @@ class PowerflowSite(_Strict):
     display_name: str
     grid: PowerflowGrid
     poi: PowerflowPoi
-    collectors: list[PowerflowCollector]
+    nodes: list[PowerflowNode]
     bess: list[PowerflowBess]
     pv: list[PowerflowPv]
     loads: list[PowerflowLoad]
@@ -164,7 +164,7 @@ class PowerflowSite(_Strict):
 class PowerflowSitesContract(_Strict):
     comment: str = Field(alias="$comment")
     contract: Literal["powerflow/sites"]
-    version: Literal[1]
+    version: Literal[2]
     units: str
     poi_bus: str
     devices_note: str

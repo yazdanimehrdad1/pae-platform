@@ -63,7 +63,7 @@ class PoiMeasurement(FrozenModel):
     v_pu: float
     angle_deg: float
     i_a: float
-    p_loss_total_kw: float = Field(description="Site losses: transformers + collector feeders.")
+    p_loss_total_kw: float = Field(description="Site losses: transformers + feeder lines.")
     q_loss_total_kvar: float
     meter_state: int
     meter_state_name: str

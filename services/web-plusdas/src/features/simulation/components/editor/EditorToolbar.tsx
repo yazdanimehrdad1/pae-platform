@@ -14,7 +14,7 @@ const ASSETS: { kind: AssetSelectionKind; label: string }[] = [
 /** Above the diagram: the site-wide settings, and adding an element (it opens in the panel). */
 export function EditorToolbar() {
   const { selection, select } = useSiteEditor();
-  const { ready, canAddMeter, addAsset, addCollector, addMeter } = useAddElement();
+  const { ready, canAddMeter, addAsset, addNode, addMeter } = useAddElement();
   const loading = ready ? undefined : "Loading powerflow's starting values";
   return (
     <div className="flex flex-wrap items-center gap-2" data-editor-toolbar>
@@ -47,8 +47,8 @@ export function EditorToolbar() {
           <Plus className="h-4 w-4" /> {label}
         </Button>
       ))}
-      <Button type="button" size="sm" variant="outline" className="gap-1" aria-label="Add collector" onClick={addCollector}>
-        <Plus className="h-4 w-4" /> Collector
+      <Button type="button" size="sm" variant="outline" className="gap-1" aria-label="Add node" onClick={addNode}>
+        <Plus className="h-4 w-4" /> Node
       </Button>
       <Button
         type="button"

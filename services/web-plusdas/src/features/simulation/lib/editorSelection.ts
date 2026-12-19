@@ -10,7 +10,7 @@ export type AssetSelectionKind = 'bess' | 'pv' | 'loads';
 export type EditorSelection =
   | { kind: 'site' } // name, simulation and interfaces: not drawn
   | { kind: 'grid' } // utility, grid equivalent, POI line, POI breaker, POI meter, POI bus
-  | { kind: 'collector'; id: string }
+  | { kind: 'node'; id: string }
   | { kind: AssetSelectionKind; id: string }
   | { kind: 'meter'; id: string };
 
@@ -20,7 +20,7 @@ export function selectionKey(selection: EditorSelection): string {
 }
 
 const GRID_SHAPES = new Set(['source', 'grid_equivalent', 'poi_line', 'poi_meter', 'brk:poi', 'bus:poi']);
-const COLLECTOR_SHAPE_PREFIXES = ['bus:col:', 'feeder:', 'sw:'];
+const NODE_SHAPE_PREFIXES = ['bus:node:', 'feeder:', 'sw:'];
 // An asset's breaker, transformer and LV bus belong to it.
 const ASSET_PART_PREFIXES = ['brk:', 'tx:', 'bus:lv:'];
 const ASSET_BOX_PREFIXES: Record<string, AssetSelectionKind> = { 'bess:': 'bess', 'pv:': 'pv', 'load:': 'loads' };
@@ -35,8 +35,8 @@ function assetSelection(draft: SiteConfig, id: string): EditorSelection | null {
 /** The element a diagram shape (lib/sldLayout.ts's shape id) belongs to; null for none. */
 export function selectionOfShape(draft: SiteConfig, shapeId: string): EditorSelection | null {
   if (GRID_SHAPES.has(shapeId)) return { kind: 'grid' };
-  const collectorPrefix = COLLECTOR_SHAPE_PREFIXES.find((prefix) => shapeId.startsWith(prefix));
-  if (collectorPrefix) return { kind: 'collector', id: shapeId.slice(collectorPrefix.length) };
+  const nodePrefix = NODE_SHAPE_PREFIXES.find((prefix) => shapeId.startsWith(prefix));
+  if (nodePrefix) return { kind: 'node', id: shapeId.slice(nodePrefix.length) };
   if (shapeId.startsWith('meter:')) return { kind: 'meter', id: shapeId.slice('meter:'.length) };
   const partPrefix = ASSET_PART_PREFIXES.find((prefix) => shapeId.startsWith(prefix));
   if (partPrefix) return assetSelection(draft, shapeId.slice(partPrefix.length));
@@ -45,11 +45,11 @@ export function selectionOfShape(draft: SiteConfig, shapeId: string): EditorSele
   return null;
 }
 
-const LIST_SELECTIONS: Record<string, 'bess' | 'pv' | 'loads' | 'collector' | 'meter'> = {
+const LIST_SELECTIONS: Record<string, 'bess' | 'pv' | 'loads' | 'node' | 'meter'> = {
   bess: 'bess',
   pv: 'pv',
   loads: 'loads',
-  collectors: 'collector',
+  nodes: 'node',
   meters: 'meter',
 };
 
@@ -60,7 +60,7 @@ export function selectionOfPath(draft: SiteConfig, path: DraftPath): EditorSelec
   if (field === 'site' || field === 'simulation' || field === 'interfaces') return { kind: 'site' };
   const kind = typeof field === 'string' ? LIST_SELECTIONS[field] : undefined;
   if (!kind || typeof index !== 'number') return null;
-  const item = (draft[field as 'bess' | 'pv' | 'loads' | 'collectors' | 'meters'] ?? [])[index];
+  const item = (draft[field as 'bess' | 'pv' | 'loads' | 'nodes' | 'meters'] ?? [])[index];
   return item ? { kind, id: item.id } : null;
 }
 
@@ -85,8 +85,8 @@ export function selectionExists(draft: SiteConfig, selection: EditorSelection): 
     case 'site':
     case 'grid':
       return true;
-    case 'collector':
-      return (draft.collectors ?? []).some((collector) => collector.id === selection.id);
+    case 'node':
+      return (draft.nodes ?? []).some((node) => node.id === selection.id);
     case 'meter':
       return (draft.meters ?? []).some((meter) => meter.id === selection.id);
     default:

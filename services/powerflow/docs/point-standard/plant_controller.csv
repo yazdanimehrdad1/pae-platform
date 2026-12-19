@@ -6,7 +6,7 @@ SitePF,Site Power Factor,pf_site,M,measurement,R,,int16,0.001,pf,,,,PAE,PAE,Powe
 SiteHz,Site Frequency,freq_site,M,measurement,R,Hz,uint16,0.01,,,,,PAE,PAE,Frequency at the POI,device_3.poi_frequency,,calc,yes,yes
 SiteV,Site Voltage,v_site,M,measurement,R,V,uint16,1,,,,,PAE,PAE,Average line-to-line voltage at the POI,device_3.poi_voltage_avg_ll,poi.v_kv (kV),yes,yes,yes
 SiteVPu,Site Voltage pu,v_site_pu,O,measurement,R,pu,uint16,0.001,,,,,PAE,PAE,POI voltage in per unit,,poi.v_pu,yes,yes,no
-WLoss,Site Losses,p_loss,O,measurement,R,W,int16,1000,,,,,PAE,PAE,Transformer and collector losses (generation minus POI),,poi.p_loss_total_kw (kW),yes,yes,yes
+WLoss,Site Losses,p_loss,O,measurement,R,W,int16,1000,,,,,PAE,PAE,Transformer and feeder losses (generation minus POI),,poi.p_loss_total_kw (kW),yes,yes,yes
 PvW,PV Fleet Active Power,p_pv,R,measurement,R,W,int16,1000,gen,,,,PAE,PAE,Sum of PV inverter W,device_3.total_ac_active_power (kW),,calc,yes,yes
 PvVar,PV Fleet Reactive Power,q_pv,O,measurement,R,var,int16,1000,gen,,,,PAE,PAE,Sum of PV inverter Var,device_3.total_ac_reactive_power (kvar),,calc,yes,no
 PvDCW,PV Fleet DC Power,p_pv_dc,O,measurement,R,W,int16,1000,,,,,PAE,PAE,Sum of PV inverter DCW,device_3.total_dc_input_power (kW),,no,yes,no

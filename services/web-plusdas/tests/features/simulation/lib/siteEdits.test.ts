@@ -32,7 +32,7 @@ describe('site edits', () => {
     expect(saved.bess).toEqual(REFERENCE_SITE.bess);
     expect(saved.grid).toEqual(REFERENCE_SITE.grid);
     expect(saved.poi).toEqual(REFERENCE_SITE.poi);
-    expect(saved.collectors).toEqual(REFERENCE_SITE.collectors);
+    expect(saved.nodes).toEqual(REFERENCE_SITE.nodes);
     expect(saved.meters).toEqual(REFERENCE_SITE.meters);
     expect(saved.pv?.[0].inverter).toEqual(REFERENCE_SITE.pv?.[0].inverter);
     // The input isn't mutated.

@@ -76,7 +76,7 @@ class TestModbusSlots:
 
     def test_a_new_asset_takes_the_lowest_free_slot(self) -> None:
         raw = without_bess1(default_site("2bess_1pv"))
-        raw["bess"].append({**bess_entry("bess3"), "collector": "mv1"})
+        raw["bess"].append({**bess_entry("bess3"), "node": "mv1"})
         raw["bess"][-1]["inverter"]["v_lv_kv"] = 0.69
         config = SiteConfig.model_validate(raw)
         assert bess_slots(config) == {"bess2": 1, "bess3": 0}
@@ -126,7 +126,7 @@ class TestAssetDefaults:
         assert (defaults.pv.id, defaults.pv.modbus_slot) == ("pv2", 1)
         assert (defaults.load.id, defaults.load.modbus_slot) == ("load2", 1)
         assert defaults.bess.transformer.vn_hv_kv == config.grid.vn_kv
-        assert defaults.collector.id == "mv2"
+        assert defaults.node.id == "mv2"
         assert defaults.meter is None  # every BESS and PV transformer already has a meter
 
         # Each one can be added as it is.
@@ -135,7 +135,7 @@ class TestAssetDefaults:
                 "bess": [*config.bess, defaults.bess],
                 "pv": [*config.pv, defaults.pv],
                 "loads": [*config.loads, defaults.load],
-                "collectors": [*config.collectors, defaults.collector],
+                "nodes": [*config.nodes, defaults.node],
             }
         )
         SiteConfig.model_validate(added.model_dump())

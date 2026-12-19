@@ -19,9 +19,9 @@ describe('editor selection', () => {
     expect(selectionOfShape(draft, 'source')).toEqual({ kind: 'grid' });
     expect(selectionOfShape(draft, 'brk:poi')).toEqual({ kind: 'grid' });
     expect(selectionOfShape(draft, 'bus:poi')).toEqual({ kind: 'grid' });
-    expect(selectionOfShape(draft, 'bus:col:mv1')).toEqual({ kind: 'collector', id: 'mv1' });
-    expect(selectionOfShape(draft, 'sw:mv1')).toEqual({ kind: 'collector', id: 'mv1' });
-    expect(selectionOfShape(draft, 'feeder:mv2')).toEqual({ kind: 'collector', id: 'mv2' });
+    expect(selectionOfShape(draft, 'bus:node:mv1')).toEqual({ kind: 'node', id: 'mv1' });
+    expect(selectionOfShape(draft, 'sw:mv1')).toEqual({ kind: 'node', id: 'mv1' });
+    expect(selectionOfShape(draft, 'feeder:mv2')).toEqual({ kind: 'node', id: 'mv2' });
     expect(selectionOfShape(draft, 'meter:m_pv1')).toEqual({ kind: 'meter', id: 'm_pv1' });
     expect(selectionOfShape(draft, 'tx:bess2')).toEqual({ kind: 'bess', id: 'bess2' });
     expect(selectionOfShape(draft, 'brk:pv1')).toEqual({ kind: 'pv', id: 'pv1' });
@@ -54,7 +54,7 @@ describe('editor selection', () => {
     expect(selectionKey({ kind: 'bess', id: 'bess1' })).toBe('bess:bess1');
     expect(selectionExists(draft, { kind: 'bess', id: 'bess1' })).toBe(true);
     expect(selectionExists({ ...draft, bess: [] }, { kind: 'bess', id: 'bess1' })).toBe(false);
-    expect(selectionExists(draft, { kind: 'collector', id: 'mv9' })).toBe(false);
+    expect(selectionExists(draft, { kind: 'node', id: 'mv9' })).toBe(false);
     expect(selectionExists(draft, { kind: 'site' })).toBe(true);
   });
 });

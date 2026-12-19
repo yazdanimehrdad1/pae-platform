@@ -46,7 +46,7 @@ interface Props {
 }
 
 // Edits a whole stored site on its single line diagram: click an element (BESS, PV, load, meter,
-// collector, the grid and POI) to edit it in the panel beside the diagram (a drawer below laptop
+// node, the grid and POI) to edit it in the panel beside the diagram (a drawer below laptop
 // width), add elements from the toolbar above it, and Site settings for what isn't drawn (name,
 // simulation, interfaces). The diagram shows the draft as it is. Save first asks powerflow to check the draft (POST /sites/{name}/check: field
 // errors, and the event scenarios it would make stale, which never block the save), then replaces
@@ -208,7 +208,7 @@ export function SiteEditor({ siteName, config, isActive, isDefault, runState }: 
               <div className="space-y-1.5">
                 <CardTitle>Single line diagram</CardTitle>
                 <CardDescription>
-                  Click an element to edit it. An asset on a collector that doesn't exist isn't drawn.
+                  Click an element to edit it. An asset on a node that doesn't exist isn't drawn.
                 </CardDescription>
               </div>
               <EditorToolbar />

@@ -125,8 +125,8 @@ async def get_default_config(
     responses=ERRORS,
     tags=["sites"],
     summary="Starting values for an asset added to a site",
-    description="One BESS, PV, load, collector and feeder meter ready to add to the stored "
-    "site: a free id and Modbus slot, the first collector, transformers matched to the grid "
+    description="One BESS, PV, load, node and feeder meter ready to add to the stored "
+    "site: a free id and Modbus slot, the first node, transformers matched to the grid "
     "voltage, reference ratings. A null item can't be added (its Modbus group is full, or no "
     "transformer is left to meter).",
 )
