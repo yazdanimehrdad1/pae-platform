@@ -1,14 +1,11 @@
-import { useState, type ReactNode } from "react";
-import { ChevronDown, Trash2 } from "lucide-react";
+import type { ReactNode } from "react";
+import { Trash2 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
-import { cn } from "@/lib/utils";
 import { useDraftField, useSiteEditor } from "../../hooks/useSiteDraft";
 import { availableSlots, pathKey, resolveSlots, slotRegisters, type DraftPath, type SlotGroup } from "../../lib/siteDraft";
 
@@ -160,7 +157,7 @@ export function SlotField({ group, index, id }: { group: SlotGroup; index: numbe
     <div className="space-y-1">
       <Label>Modbus slot</Label>
       <Select
-        value={slot === undefined ? undefined : String(slot)}
+        value={slot === undefined ? "" : String(slot)}
         onValueChange={(choice) => set(Number(choice))}
         disabled={!layout}
       >
@@ -183,7 +180,7 @@ export function SlotField({ group, index, id }: { group: SlotGroup; index: numbe
 /** A line's impedance and rating (the POI line or a collector's feeder). */
 export function LineFields({ path }: { path: DraftPath }) {
   return (
-    <div className="grid grid-cols-2 gap-3 md:grid-cols-5">
+    <div className="grid grid-cols-2 gap-3">
       <NumberField path={[...path, "length_km"]} label="Length" unit="km" min={0} />
       <NumberField path={[...path, "r_ohm_per_km"]} label="R" unit="Ω/km" min={0} />
       <NumberField path={[...path, "x_ohm_per_km"]} label="X" unit="Ω/km" min={0} />
@@ -195,7 +192,7 @@ export function LineFields({ path }: { path: DraftPath }) {
 
 export function TransformerFields({ path }: { path: DraftPath }) {
   return (
-    <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+    <div className="grid grid-cols-2 gap-3">
       <NumberField path={[...path, "s_rated_kva"]} label="Rating" unit="kVA" min={0} />
       <NumberField path={[...path, "vn_hv_kv"]} label="HV" unit="kV" min={0} />
       <NumberField path={[...path, "vn_lv_kv"]} label="LV" unit="kV" min={0} />
@@ -214,90 +211,61 @@ export function BreakerField({ path, label = "Breaker closed at start" }: { path
 
 export function FieldGroup({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <fieldset className="space-y-2">
+    <fieldset className="space-y-2 border-t border-border pt-3">
       <legend className="text-sm font-medium text-muted-foreground">{title}</legend>
       {children}
     </fieldset>
   );
 }
 
-/** A section of the editor (Grid & POI, Collectors, BESS, ...), with its Add button. */
-export function EditorSection({
-  id,
-  title,
-  description,
-  action,
-  children,
-}: {
-  id: string;
-  title: string;
-  description: string;
-  action?: ReactNode;
-  children: ReactNode;
-}) {
-  return (
-    <Card id={id} data-editor-section={id}>
-      <CardHeader className="flex flex-row flex-wrap items-start justify-between gap-3 space-y-0">
-        <div className="space-y-1.5">
-          <CardTitle>{title}</CardTitle>
-          <CardDescription>{description}</CardDescription>
-        </div>
-        {action}
-      </CardHeader>
-      <CardContent className="space-y-3">{children}</CardContent>
-    </Card>
-  );
-}
-
-/** One item of a list (a BESS, a collector, ...): a header that opens its fields, and Remove. */
-export function ItemCard({
+/** The editor panel's frame for one element: its title and badges, Remove (when it can be
+ * removed), and powerflow's messages about the element as a whole. */
+export function InspectorPanel({
   itemKey,
   title,
+  description,
   badges,
   errorPath,
   removeLabel,
   removeDisabledReason,
   onRemove,
-  defaultOpen = false,
   children,
 }: {
   itemKey: string;
   title: string;
+  description?: string;
   badges?: string[];
-  // Messages about the item as a whole (e.g. powerflow's "bess.0" errors).
-  errorPath: DraftPath;
-  removeLabel: string;
+  // Messages about the element as a whole (e.g. powerflow's "bess.0" errors).
+  errorPath?: DraftPath;
+  removeLabel?: string;
   removeDisabledReason?: string;
-  onRemove: () => void;
-  defaultOpen?: boolean;
+  onRemove?: () => void;
   children: ReactNode;
 }) {
-  const [open, setOpen] = useState(defaultOpen);
   const { errors } = useSiteEditor();
-  const prefix = pathKey(errorPath);
-  const own = errors.byPath.get(prefix) ?? [];
-  const nested = [...errors.byPath.keys()].some((key) => key.startsWith(`${prefix}.`));
+  const own = errorPath ? errors.byPath.get(pathKey(errorPath)) ?? [] : [];
   return (
-    <Collapsible open={open || nested} onOpenChange={setOpen} className="rounded-md border border-border" data-editor-item={itemKey}>
-      <div className="flex flex-wrap items-center justify-between gap-2 p-3">
-        <CollapsibleTrigger asChild>
-          <button type="button" className="flex items-center gap-2 text-left font-medium text-foreground">
-            <ChevronDown className={cn("h-4 w-4 transition-transform", (open || nested) && "rotate-180")} aria-hidden="true" />
-            {title}
-          </button>
-        </CollapsibleTrigger>
-        <div className="flex flex-wrap items-center gap-2">
-          {badges?.map((badge) => (
-            <Badge key={badge} variant="outline">
-              {badge}
-            </Badge>
-          ))}
-          {(own.length > 0 || nested) && <Badge variant="destructive">check fields</Badge>}
+    <section className="space-y-4" data-inspector={itemKey} aria-label={title}>
+      <div className="flex flex-wrap items-start justify-between gap-2">
+        <div className="space-y-1">
+          <h3 className="text-lg font-semibold leading-none">{title}</h3>
+          {description && <p className="text-sm text-muted-foreground">{description}</p>}
+          {badges && badges.length > 0 && (
+            <div className="flex flex-wrap gap-1 pt-1">
+              {badges.map((badge) => (
+                <Badge key={badge} variant="outline">
+                  {badge}
+                </Badge>
+              ))}
+            </div>
+          )}
+        </div>
+        {onRemove && removeLabel && (
           <Button
             type="button"
             size="sm"
             variant="ghost"
-            className="gap-1"
+            className="gap-1 text-destructive hover:text-destructive"
             disabled={Boolean(removeDisabledReason)}
             title={removeDisabledReason}
             aria-label={removeLabel}
@@ -305,12 +273,11 @@ export function ItemCard({
           >
             <Trash2 className="h-4 w-4" /> Remove
           </Button>
-        </div>
+        )}
       </div>
-      <CollapsibleContent className="space-y-4 border-t border-border p-3">
-        <FieldMessages errors={own} />
-        {children}
-      </CollapsibleContent>
-    </Collapsible>
+      {removeDisabledReason && <p className="text-xs text-muted-foreground">{removeDisabledReason}</p>}
+      <FieldMessages errors={own} />
+      {children}
+    </section>
   );
 }

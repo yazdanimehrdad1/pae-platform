@@ -93,8 +93,6 @@ export function slotRegisters(layout: ModbusLayout, group: SlotGroup, slot: numb
 export const ID_PATTERN = /^[A-Za-z0-9_-]+$/;
 export const POI_BUS_ID = 'poi';
 export const DEFAULT_COLLECTOR_ID = 'mv1';
-// The editor's Collectors section: "+ New collector" scrolls to it.
-export const COLLECTORS_SECTION_ID = 'editor-collectors';
 
 /** BESS, PV and load ids: one namespace in powerflow (and "poi" is reserved). */
 export function assetIds(draft: SiteConfig): Set<string> {
@@ -171,11 +169,11 @@ export function unmeteredTransformers(draft: SiteConfig, keep?: string): string[
   ].filter((id) => !metered.has(id));
 }
 
-/** A feeder meter on the first unmetered transformer, in a free slot (null: none left). */
-export function newMeter(draft: SiteConfig, layout: ModbusLayout): MeterConfig | null {
-  const target = unmeteredTransformers(draft)[0];
+/** A feeder meter on `target` (default: the first unmetered transformer), in a free slot. Null
+ * when the target already has one or isn't a transformer, or no slot is left. */
+export function newMeter(draft: SiteConfig, layout: ModbusLayout, target = unmeteredTransformers(draft)[0]): MeterConfig | null {
   const slot = availableSlots(draft, 'meters', layout)[0];
-  if (target === undefined || slot === undefined) return null;
+  if (target === undefined || slot === undefined || !unmeteredTransformers(draft).includes(target)) return null;
   const taken = new Set((draft.meters ?? []).map((meter) => meter.id));
   const id = taken.has(`m_${target}`) ? nextId(`m_${target}_`, taken) : `m_${target}`;
   return { id, name: null, modbus_slot: slot, transformer: target };

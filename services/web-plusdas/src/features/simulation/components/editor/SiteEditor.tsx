@@ -16,14 +16,25 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import { useBreakpoint } from "@/shared/hooks/useBreakpoint";
+import { toast } from "@/shared/hooks/useToast";
 import { useAssetDefaults, useProfiles, useSaveSite } from "../../hooks/usePowerflow";
 import { SiteEditorContext, useSiteDraft, type SiteEditorContextValue } from "../../hooks/useSiteDraft";
+import {
+  erroredSelectionKeys,
+  pathOfKey,
+  selectionExists,
+  selectionKey,
+  selectionOfPath,
+  selectionOfShape,
+  type EditorSelection,
+} from "../../lib/editorSelection";
 import { hasDraftChanges } from "../../lib/siteDraft";
 import { NO_FIELD_ERRORS, siteFieldErrors, type SiteFieldErrors } from "../../lib/validationErrors";
-import { toast } from "@/shared/hooks/useToast";
-import { SimulationSld } from "../SimulationSld";
-import { BessSection, LoadsSection, MetersSection, PvSection } from "./AssetSections";
-import { CollectorsSection, GridPoiSection, InterfacesSection, SimulationSection } from "./NetworkSections";
+import { SimulationSld, type ShapeHighlight } from "../SimulationSld";
+import { EditorToolbar } from "./EditorToolbar";
+import { ElementInspector } from "./ElementInspector";
 
 interface Props {
   siteName: string;
@@ -34,9 +45,10 @@ interface Props {
   runState: RunState | undefined;
 }
 
-// Edits a whole stored site: simulation settings, the grid and POI, collectors, every BESS, PV,
-// load and feeder meter (add, edit, remove), and the interfaces. The single line diagram shows the
-// draft as it is. Save first asks powerflow to check the draft (POST /sites/{name}/check: field
+// Edits a whole stored site on its single line diagram: click an element (BESS, PV, load, meter,
+// collector, the grid and POI) to edit it in the panel beside the diagram (a drawer below laptop
+// width), add elements from the toolbar above it, and Site settings for what isn't drawn (name,
+// simulation, interfaces). The diagram shows the draft as it is. Save first asks powerflow to check the draft (POST /sites/{name}/check: field
 // errors, and the event scenarios it would make stale, which never block the save), then replaces
 // the stored site. Saving the active site while it runs stops it first. "Reset to default" (default
 // sites only) loads the shipped config into the draft: saving it resets the site.
@@ -51,6 +63,12 @@ export function SiteEditor({ siteName, config, isActive, isDefault, runState }: 
   const loadDefault = useMutation({ mutationFn: () => powerflowApi.getDefaultConfig(siteName) });
   const running = isActive && runState !== undefined && runState !== "stopped";
   const busy = check.isPending || save.isPending;
+  const [picked, select] = useState<EditorSelection | null>(null);
+  // A removed, renamed or discarded element is no longer selected.
+  const selection = picked && selectionExists(draft, picked) ? picked : null;
+  const inlinePanel = useBreakpoint() === "laptop";
+  const errored = useMemo(() => erroredSelectionKeys(draft, errors.byPath.keys()), [draft, errors]);
+  const selectedKey = selection ? selectionKey(selection) : null;
 
   const context = useMemo<SiteEditorContextValue>(
     () => ({
@@ -61,16 +79,40 @@ export function SiteEditor({ siteName, config, isActive, isDefault, runState }: 
       loadScenarios: profiles.data?.load ?? [],
       pvScenarios: profiles.data?.pv ?? [],
       defaults: defaults.data,
+      selection,
+      select,
     }),
-    [draft, config, setDraft, errors, profiles.data, defaults.data],
+    [draft, config, setDraft, errors, profiles.data, defaults.data, selection],
   );
+
+  /** Show powerflow's errors, and open the first element they're about (unless the open one has some). */
+  const showErrors = (error: unknown) => {
+    const fieldErrors = siteFieldErrors(error);
+    setErrors(fieldErrors);
+    const keys = erroredSelectionKeys(draft, fieldErrors.byPath.keys());
+    if (selectedKey && keys.has(selectedKey)) return;
+    const first = [...fieldErrors.byPath.keys()].map((key) => selectionOfPath(draft, pathOfKey(key))).find(Boolean);
+    if (first) select(first);
+  };
+
+  const highlightOf = (shapeId: string): ShapeHighlight => {
+    const element = selectionOfShape(draft, shapeId);
+    if (!element) return null;
+    const key = selectionKey(element);
+    return key === selectedKey ? "selected" : errored.has(key) ? "error" : null;
+  };
+
+  const pickShape = (shapeId: string) => {
+    const element = selectionOfShape(draft, shapeId);
+    if (element) select(element);
+  };
 
   const store = () =>
     save.mutate(
       { config: draft, stopFirst: running },
       {
         onSuccess: (saved) => setDraft(saved),
-        onError: (error) => setErrors(siteFieldErrors(error)),
+        onError: showErrors,
       },
     );
 
@@ -102,7 +144,7 @@ export function SiteEditor({ siteName, config, isActive, isDefault, runState }: 
         if (result.stale_event_scenarios.length > 0) setStale(result.stale_event_scenarios);
         else store();
       },
-      onError: (error) => setErrors(siteFieldErrors(error)),
+      onError: showErrors,
     });
   };
 
@@ -113,8 +155,8 @@ export function SiteEditor({ siteName, config, isActive, isDefault, runState }: 
           <CardHeader>
             <CardTitle>Edit {siteName}</CardTitle>
             <CardDescription>
-              Change any setting, add or remove assets and collectors. Every BESS, PV, load and meter keeps its Modbus
-              slot, so removing one never moves another. Nothing changes until you save.
+              Click an element on the diagram to edit it, or add one above it. Every BESS, PV, load and meter keeps its
+              Modbus slot, so removing one never moves another. Nothing changes until you save.
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-3">
@@ -160,25 +202,42 @@ export function SiteEditor({ siteName, config, isActive, isDefault, runState }: 
           </CardContent>
         </Card>
 
-        <Card>
-          <CardHeader>
-            <CardTitle>Preview</CardTitle>
-            <CardDescription>The single line diagram of the draft (an asset on a collector that doesn't exist isn't drawn).</CardDescription>
-          </CardHeader>
-          <CardContent>
-            <SimulationSld config={draft} />
-          </CardContent>
-        </Card>
-
-        <SimulationSection />
-        <GridPoiSection />
-        <CollectorsSection />
-        <BessSection />
-        <PvSection />
-        <LoadsSection />
-        <MetersSection />
-        <InterfacesSection />
+        <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(340px,420px)]">
+          <Card className="min-w-0">
+            <CardHeader className="space-y-3">
+              <div className="space-y-1.5">
+                <CardTitle>Single line diagram</CardTitle>
+                <CardDescription>
+                  Click an element to edit it. An asset on a collector that doesn't exist isn't drawn.
+                </CardDescription>
+              </div>
+              <EditorToolbar />
+            </CardHeader>
+            <CardContent>
+              <SimulationSld config={draft} onSelectShape={pickShape} highlightOf={highlightOf} />
+            </CardContent>
+          </Card>
+          {inlinePanel && (
+            <Card data-editor-panel>
+              <CardContent className="pt-6">
+                <ElementInspector selection={selection} />
+              </CardContent>
+            </Card>
+          )}
+        </div>
       </div>
+
+      {!inlinePanel && (
+        <Sheet open={selection !== null} onOpenChange={(open) => !open && select(null)}>
+          <SheetContent side="right" className="w-full overflow-y-auto sm:max-w-md" data-editor-panel>
+            <SheetHeader className="sr-only">
+              <SheetTitle>Edit element</SheetTitle>
+              <SheetDescription>The fields of the element picked on the diagram.</SheetDescription>
+            </SheetHeader>
+            <ElementInspector selection={selection} />
+          </SheetContent>
+        </Sheet>
+      )}
 
       <AlertDialog open={stale !== null} onOpenChange={(open) => !open && setStale(null)}>
         <AlertDialogContent>

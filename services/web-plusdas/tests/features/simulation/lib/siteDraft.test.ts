@@ -99,6 +99,10 @@ describe('adding', () => {
     const draft = addAsset(site(), 'bess', newAsset(site(), 'bess', DEFAULTS)!);
     expect(unmeteredTransformers(draft)).toEqual(['bess3']);
     expect(newMeter(draft, MODBUS_LAYOUT)).toEqual({ id: 'm_bess3', name: null, modbus_slot: 4, transformer: 'bess3' });
+    // For a named asset: only one that has no meter yet.
+    expect(newMeter(draft, MODBUS_LAYOUT, 'bess3')?.transformer).toBe('bess3');
+    expect(newMeter(draft, MODBUS_LAYOUT, 'bess1')).toBeNull();
+    expect(newMeter(draft, MODBUS_LAYOUT, 'load1')).toBeNull(); // no transformer of its own
   });
 });
 

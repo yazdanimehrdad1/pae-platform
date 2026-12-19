@@ -1,5 +1,6 @@
 import { createContext, useContext, useState } from "react";
 import type { AssetDefaults, SiteConfig } from "@/api/types/powerflow";
+import type { EditorSelection } from "../lib/editorSelection";
 import { getAt, hasDraftChanges, pathKey, setAt, type DraftPath } from "../lib/siteDraft";
 import { NO_FIELD_ERRORS, type SiteFieldErrors } from "../lib/validationErrors";
 
@@ -31,6 +32,9 @@ export interface SiteEditorContextValue {
   pvScenarios: string[];
   // powerflow's starting values for new items (undefined while loading or if it failed).
   defaults: AssetDefaults | undefined;
+  // The element the panel edits (picked on the diagram or the toolbar); null: none.
+  selection: EditorSelection | null;
+  select: (selection: EditorSelection | null) => void;
 }
 
 export const SiteEditorContext = createContext<SiteEditorContextValue | null>(null);
