@@ -1,0 +1,24 @@
+import type {
+  SizingChecklist,
+  SizingStudy,
+  SizingStudySummary,
+  SizingStudyWriteRequest,
+} from './types/optimizer';
+import { optimizerClient as api } from './client';
+
+const study = (studyId: number) => `/sizing/studies/${studyId}`;
+
+// The optimizer (same-origin /optimizer-api, forwarded to its /api): BESS sizing studies.
+export const optimizerApi = {
+  listStudies: () => api.get<SizingStudySummary[]>('/sizing/studies'),
+  getStudy: (studyId: number) => api.get<SizingStudy>(study(studyId)),
+  createStudy: (body: SizingStudyWriteRequest) => api.post<SizingStudy>('/sizing/studies', body),
+  // Replacing the inputs clears the study's last result.
+  replaceStudy: (studyId: number, body: SizingStudyWriteRequest) =>
+    api.put<SizingStudy>(study(studyId), body),
+  deleteStudy: (studyId: number) => api.delete(study(studyId)),
+  getChecklist: (studyId: number) => api.get<SizingChecklist>(`${study(studyId)}/checklist`),
+  // Reads the load profile (backend-ot's historian, as the logged-in user), sizes every
+  // candidate and stores the result. Synchronous: a year of history takes some seconds.
+  runStudy: (studyId: number) => api.post<SizingStudy>(`${study(studyId)}/run`, {}),
+};

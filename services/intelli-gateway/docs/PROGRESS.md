@@ -503,6 +503,27 @@ computes nothing; backend-ot runs its site functions and the gateway decides whi
 - **Local tooling:** `manage_users access-token --email ...` (DEPLOY_ENV=local only) prints a
   5-minute token; the root `make e2e`, `e2e-auth`, `seed-edge-site` and `mobile-dev` use it.
 
+### 25. Utility rates for BESS sizing (contract 0.9.0, 2026-12-19, staged, not committed)
+- **What:** electricity tariffs from OpenEI's Utility Rate Database (URDB) for the optimizer's
+  sizing page. This service is the platform's door to URDB (it holds the key); it stores
+  nothing. The page carries the chosen rate to the optimizer, which keeps the copies (the
+  optimizer never calls this service).
+- **Routes** (any logged-in user): `GET /api/v1/utility-rates?location=|utility=&sector=&radius_miles=`
+  (rates in effect now, summaries), `GET /api/v1/utility-rates/{label}` (one rate, normalized:
+  energy/demand periods + tiers + 12x24 weekday/weekend schedules, flat demand by month, fixed
+  and minimum charges; `unsupported` lists URDB charges the model leaves out, `problems` the
+  malformed parts dropped), `GET /api/v1/utility-rates/{label}/status` (ended, superseded by,
+  latest revision; `found: false` when URDB no longer has it).
+- **Code:** `services/urdb/client.py` (the only code that knows URDB), `schemas/urdb/`,
+  `schemas/utility_rates.py`, `interfaces/utility_rate_source.py`, `utility_rates/service.py`,
+  `api/routers/utility_rates.py`, `constants/utility_rates.py`. Settings `URDB_*`; without
+  `URDB_API_KEY` the routes answer 503 "not set up".
+- **Checked on the live API (DEMO_KEY):** the field is `supersedes` (docs: `supercedes`; both
+  read); `detail=minimal` has no end date or charges; `effective_on_date` filters to rates in
+  effect. An ended PG&E B-19 copy came back ended and superseded by the current B-19.
+- **Open:** the cloud secret (`deploy/cloud/`, a separate approved stage); no cache (each call
+  reads URDB; free keys allow about 1,000 requests an hour, DEMO_KEY far fewer).
+
 ## Decisions made with the user (don't change without asking)
 - **intelli-gateway owns PlusDAS users** (login, sessions, per-user data) in its own Postgres;
   backend-ot stays data-only. Individual accounts, roles super_admin | admin | engineer (2026-12-14),

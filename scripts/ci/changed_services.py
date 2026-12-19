@@ -51,6 +51,7 @@ SERVICES = (
     Service("mobile-plusdas", "node", integration=False),
     Service("intelli-gateway", "python", integration=True),
     Service("edge-mux", "python", integration=False),
+    Service("optimizer", "python", integration=False),
 )
 
 # The production images: one per deployed service, built from the service's own directory.
@@ -65,9 +66,10 @@ IMAGES = (
 
 # contracts/<path> -> the provider and its consumers (contracts/README.md).
 CONTRACT_USERS: dict[str, tuple[str, ...]] = {
-    "openapi/backend-ot.openapi.json": ("backend-ot", "web-plusdas", "mobile-plusdas", "intelli-gateway", "edge-mux"),
+    "openapi/backend-ot.openapi.json": ("backend-ot", "web-plusdas", "mobile-plusdas", "intelli-gateway", "edge-mux", "optimizer"),
     "openapi/powerflow.openapi.json": ("powerflow", "web-plusdas"),
     "openapi/intelli-gateway.openapi.json": ("intelli-gateway", "web-plusdas"),
+    "openapi/optimizer.openapi.json": ("optimizer", "web-plusdas"),
     "modbus/mock-modbus.devices.json": ("mock-modbus", "backend-ot"),
     "modbus/powerflow.registers.json": ("powerflow", "backend-ot"),
     "powerflow/sites.json": ("powerflow", "backend-ot"),

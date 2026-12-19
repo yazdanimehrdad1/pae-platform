@@ -49,7 +49,7 @@ dependencies are pinned in `package-lock.json`; host targets run `npm ci` first 
   (`make run`, or `LAYOUT_BASE_URL=http://localhost:5173` for the container) with the dev stack
   up and seeded. It logs in as the dev stack's admin (`admin@plusdas.local`; `LAYOUT_EMAIL` /
   `LAYOUT_PASSWORD` for another account). Not part of `make test` or CI.
-- API types: `make api-types` regenerates `src/api/generated/{backend-ot,powerflow,intelli-gateway}.ts` after a
+- API types: `make api-types` regenerates `src/api/generated/{backend-ot,powerflow,intelli-gateway,optimizer}.ts` after a
   contract changes (`make test` fails until you do). Then fix whatever `make typecheck` reports.
 - Dev server: `make run` (Vite on http://localhost:**5174**, `/api` proxied to
   `WEB_PLUSDAS_DEV_API_TARGET`, default `http://localhost:8000` = the dev stack's backend-ot).
@@ -101,7 +101,9 @@ Dependencies point one way: `app` → `features` → `api` / `shared` / `compone
 - **API calls are same-origin only:** backend-ot at `/api/...` (`client`) and the powerflow
   simulator at `/powerflow-api/...` (`powerflowClient`, forwarded to powerflow's `/api`; the
   Simulation page), and intelli-gateway at `/intelli-gateway-api/...` (`intelliGatewayClient`,
-  forwarded to its `/api`; login, the user's data, the PV forecast, AI site profiles). Never an absolute URL, never CORS. Never put a trailing slash on an API path
+  forwarded to its `/api`; login, the user's data, the PV forecast, AI site profiles), and the optimizer
+  at `/optimizer-api/...` (`optimizerClient`, forwarded to its `/api` with the user's access token, which
+  it passes on to backend-ot; the BESS Sizing page, `features/sizing/`). Never an absolute URL, never CORS. Never put a trailing slash on an API path
   (backend-ot 307s it).
 - **Security headers** (CSP, nosniff, Referrer-Policy, X-Frame-Options) live in
   `docker/nginx/security-headers.conf`, included at the server level and in every location that
@@ -119,9 +121,9 @@ Dependencies point one way: `app` → `features` → `api` / `shared` / `compone
   bridge must pass `-e NGINX_RESOLVER=<dns>` or every proxied route answers 502.
 
 ## Contracts (rules: `contracts/README.md`, procedure: root `contracts` skill)
-- **Consumes** `contracts/openapi/backend-ot.openapi.json` and `contracts/openapi/powerflow.openapi.json`
-  through generated types (openapi-typescript, `make api-types`), imported only as
-  `@contracts/backend-ot` and `@contracts/powerflow`. Wire types in `src/api/types/` are aliases of
+- **Consumes** `contracts/openapi/backend-ot.openapi.json`, `powerflow.openapi.json`,
+  `intelli-gateway.openapi.json` and `optimizer.openapi.json` through generated types
+  (openapi-typescript, `make api-types`), imported only as `@contracts/<service>`. Wire types in `src/api/types/` are aliases of
   generated schemas (`components['schemas'][...]`), never hand-written. The exceptions are UI view
   models (`Site`, `Device`, ...) and the SSE event payloads, which the contract doesn't describe.
 - Option lists for contract enums are `Record<Enum, Label>` (e.g. `DEVICE_TYPE_LABELS`), so an
@@ -152,7 +154,7 @@ too, which `md:` alone can't see: phone-only behaviour that must hold sideways u
   guard (`devicePointGroups`, `panelsOf`, `isStoredDocument`/`isStoredPrompt`) rather than `!`.
 - Login is real: PlusDAS users live in intelli-gateway (`shared/contexts/auth.tsx` = `AuthProvider`, `shared/hooks/useAuth.ts` = the context and `useAuth`, `src/api/me.ts`). The
   session is an HttpOnly cookie (code never sees a token); any 401 sends the user to `/login`. nginx
-  checks the session before `/api` and `/powerflow-api` (`auth_request` to the gateway's
+  checks the session before `/api`, `/powerflow-api` and `/optimizer-api` (`auth_request` to the gateway's
   `/api/v1/auth/introspect`, which answers a 5-minute access token that nginx sends to backend-ot as
   `Authorization: Bearer`, replacing the client's; 10 s cache, no stale answers while the gateway is
   down; the exchange itself is 404 from outside; `/api/healthz` and `/powerflow-api/health` stay open, and so does `/api/edge/`, where

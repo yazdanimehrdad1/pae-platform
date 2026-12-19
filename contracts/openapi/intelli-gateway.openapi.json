@@ -416,6 +416,54 @@
         "title": "ConversationSummaryResponse",
         "type": "object"
       },
+      "DemandCharges": {
+        "description": "Time-of-use demand charges: per period, the month's highest demand in its hours.",
+        "properties": {
+          "periods": {
+            "items": {
+              "items": {
+                "$ref": "#/components/schemas/RateTier"
+              },
+              "type": "array"
+            },
+            "title": "Periods",
+            "type": "array"
+          },
+          "schedule": {
+            "$ref": "#/components/schemas/TouSchedule"
+          },
+          "unit": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "kW, kVA, hp (daily variants exist)",
+            "title": "Unit"
+          },
+          "window_minutes": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The interval demand is averaged over (often 15)",
+            "title": "Window Minutes"
+          }
+        },
+        "required": [
+          "periods",
+          "schedule"
+        ],
+        "title": "DemandCharges",
+        "type": "object"
+      },
       "Device": {
         "properties": {
           "description": {
@@ -748,6 +796,45 @@
         "title": "DocumentRequest",
         "type": "object"
       },
+      "EnergyCharges": {
+        "properties": {
+          "fuel_adjustments_monthly": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "number"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "12 values, $/kWh added in each month",
+            "title": "Fuel Adjustments Monthly"
+          },
+          "periods": {
+            "description": "Per period, its tiers ($/kWh)",
+            "items": {
+              "items": {
+                "$ref": "#/components/schemas/RateTier"
+              },
+              "type": "array"
+            },
+            "title": "Periods",
+            "type": "array"
+          },
+          "schedule": {
+            "$ref": "#/components/schemas/TouSchedule"
+          }
+        },
+        "required": [
+          "periods",
+          "schedule"
+        ],
+        "title": "EnergyCharges",
+        "type": "object"
+      },
       "ErrorResponse": {
         "properties": {
           "code": {
@@ -819,6 +906,70 @@
           "rating"
         ],
         "title": "FeedbackRequest",
+        "type": "object"
+      },
+      "FixedCharge": {
+        "properties": {
+          "amount": {
+            "description": "$ per interval",
+            "title": "Amount",
+            "type": "number"
+          },
+          "per": {
+            "enum": [
+              "day",
+              "month",
+              "year"
+            ],
+            "title": "Per",
+            "type": "string"
+          }
+        },
+        "required": [
+          "amount",
+          "per"
+        ],
+        "title": "FixedCharge",
+        "type": "object"
+      },
+      "FlatDemandCharges": {
+        "description": "The month's highest demand at any time, priced by the period its month uses.",
+        "properties": {
+          "months": {
+            "description": "12 period indices, January first",
+            "items": {
+              "type": "integer"
+            },
+            "title": "Months",
+            "type": "array"
+          },
+          "periods": {
+            "items": {
+              "items": {
+                "$ref": "#/components/schemas/RateTier"
+              },
+              "type": "array"
+            },
+            "title": "Periods",
+            "type": "array"
+          },
+          "unit": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unit"
+          }
+        },
+        "required": [
+          "periods",
+          "months"
+        ],
+        "title": "FlatDemandCharges",
         "type": "object"
       },
       "ForecastHealthResponse": {
@@ -2504,6 +2655,62 @@
         "title": "PvForecastResponse",
         "type": "object"
       },
+      "RateTier": {
+        "properties": {
+          "adjustment": {
+            "default": 0.0,
+            "description": "Added to `rate` (riders, fuel), $",
+            "title": "Adjustment",
+            "type": "number"
+          },
+          "max_units": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "This tier applies up to this many units; None: no limit",
+            "title": "Max Units"
+          },
+          "rate": {
+            "description": "Price per unit before adjustments, $",
+            "title": "Rate",
+            "type": "number"
+          },
+          "sell": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Price paid for export, $ per unit",
+            "title": "Sell"
+          },
+          "unit": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "As URDB gives it, e.g. kWh, kW",
+            "title": "Unit"
+          }
+        },
+        "required": [
+          "rate"
+        ],
+        "title": "RateTier",
+        "type": "object"
+      },
       "ReadinessResponse": {
         "properties": {
           "database": {
@@ -3969,6 +4176,38 @@
         "title": "TotpSetupResponse",
         "type": "object"
       },
+      "TouSchedule": {
+        "properties": {
+          "weekday": {
+            "description": "12 months x 24 hours of period indices",
+            "items": {
+              "items": {
+                "type": "integer"
+              },
+              "type": "array"
+            },
+            "title": "Weekday",
+            "type": "array"
+          },
+          "weekend": {
+            "description": "12 months x 24 hours of period indices",
+            "items": {
+              "items": {
+                "type": "integer"
+              },
+              "type": "array"
+            },
+            "title": "Weekend",
+            "type": "array"
+          }
+        },
+        "required": [
+          "weekday",
+          "weekend"
+        ],
+        "title": "TouSchedule",
+        "type": "object"
+      },
       "TrendDefinition": {
         "additionalProperties": false,
         "properties": {
@@ -4370,6 +4609,554 @@
         "title": "UserUpdateRequest",
         "type": "object"
       },
+      "UtilityRate": {
+        "properties": {
+          "approved": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Verified by a URDB reviewer",
+            "title": "Approved"
+          },
+          "comments": {
+            "description": "The reviewers' notes",
+            "items": {
+              "type": "string"
+            },
+            "title": "Comments",
+            "type": "array"
+          },
+          "demand": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DemandCharges"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "end_date": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When it ended, if it has",
+            "title": "End Date"
+          },
+          "energy": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EnergyCharges"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "fetched_at": {
+            "format": "date-time",
+            "title": "Fetched At",
+            "type": "string"
+          },
+          "fixed_charge": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FixedCharge"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "flat_demand": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FlatDemandCharges"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "is_default": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The utility's most common rate for its sector",
+            "title": "Is Default"
+          },
+          "label": {
+            "description": "The rate's id in the rate database",
+            "title": "Label",
+            "type": "string"
+          },
+          "minimum_charge": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FixedCharge"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "net_metering": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "URDB's dgrules: Net Metering, Net Billing ..., Buy All Sell All",
+            "title": "Net Metering"
+          },
+          "peak_kw_max": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Eligibility: highest demand, kW",
+            "title": "Peak Kw Max"
+          },
+          "peak_kw_min": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Eligibility: lowest demand, kW",
+            "title": "Peak Kw Min"
+          },
+          "problems": {
+            "description": "Parts of the rate that were malformed and dropped",
+            "items": {
+              "type": "string"
+            },
+            "title": "Problems",
+            "type": "array"
+          },
+          "revised_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The rate's latest edit in the rate database",
+            "title": "Revised At"
+          },
+          "sector": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sector"
+          },
+          "service_type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Service Type"
+          },
+          "source_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The utility's tariff document",
+            "title": "Source Url"
+          },
+          "start_date": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When it took effect",
+            "title": "Start Date"
+          },
+          "supersedes": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Label of the rate this replaced",
+            "title": "Supersedes"
+          },
+          "unsupported": {
+            "description": "Charges the rate has that this model leaves out (URDB field names)",
+            "items": {
+              "type": "string"
+            },
+            "title": "Unsupported",
+            "type": "array"
+          },
+          "uri": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The rate's page on OpenEI",
+            "title": "Uri"
+          },
+          "utility": {
+            "title": "Utility",
+            "type": "string"
+          },
+          "utility_eia_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The utility's EIA id",
+            "title": "Utility Eia Id"
+          },
+          "voltage_category": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Voltage Category"
+          }
+        },
+        "required": [
+          "label",
+          "utility",
+          "name",
+          "fetched_at"
+        ],
+        "title": "UtilityRate",
+        "type": "object"
+      },
+      "UtilityRateSearch": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/UtilityRateSummary"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "truncated": {
+            "description": "More rates matched than one page holds: narrow it",
+            "title": "Truncated",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "items",
+          "truncated"
+        ],
+        "title": "UtilityRateSearch",
+        "type": "object"
+      },
+      "UtilityRateStatus": {
+        "description": "Whether a saved copy of a rate is still current.",
+        "properties": {
+          "checked_at": {
+            "format": "date-time",
+            "title": "Checked At",
+            "type": "string"
+          },
+          "end_date": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "End Date"
+          },
+          "ended": {
+            "description": "Its end date has passed",
+            "title": "Ended",
+            "type": "boolean"
+          },
+          "found": {
+            "description": "False: the rate is no longer in the rate database",
+            "title": "Found",
+            "type": "boolean"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "revised_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Its latest edit (compare with the copy's)",
+            "title": "Revised At"
+          },
+          "superseded_by": {
+            "description": "Rates in effect now that name this one as the rate they replace",
+            "items": {
+              "$ref": "#/components/schemas/UtilityRateSummary"
+            },
+            "title": "Superseded By",
+            "type": "array"
+          }
+        },
+        "required": [
+          "label",
+          "checked_at",
+          "found",
+          "ended"
+        ],
+        "title": "UtilityRateStatus",
+        "type": "object"
+      },
+      "UtilityRateSummary": {
+        "properties": {
+          "approved": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Verified by a URDB reviewer",
+            "title": "Approved"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "end_date": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When it ended, if it has",
+            "title": "End Date"
+          },
+          "is_default": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The utility's most common rate for its sector",
+            "title": "Is Default"
+          },
+          "label": {
+            "description": "The rate's id in the rate database",
+            "title": "Label",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "peak_kw_max": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Eligibility: highest demand, kW",
+            "title": "Peak Kw Max"
+          },
+          "peak_kw_min": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Eligibility: lowest demand, kW",
+            "title": "Peak Kw Min"
+          },
+          "sector": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sector"
+          },
+          "service_type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Service Type"
+          },
+          "start_date": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When it took effect",
+            "title": "Start Date"
+          },
+          "uri": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The rate's page on OpenEI",
+            "title": "Uri"
+          },
+          "utility": {
+            "title": "Utility",
+            "type": "string"
+          },
+          "utility_eia_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The utility's EIA id",
+            "title": "Utility Eia Id"
+          },
+          "voltage_category": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Voltage Category"
+          }
+        },
+        "required": [
+          "label",
+          "utility",
+          "name"
+        ],
+        "title": "UtilityRateSummary",
+        "type": "object"
+      },
       "ValidationError": {
         "properties": {
           "ctx": {
@@ -4415,7 +5202,7 @@
   "info": {
     "description": "AI helper for site engineers: Claude answers questions about a generation site using read-only tools",
     "title": "intelli-gateway",
-    "version": "0.8.0"
+    "version": "0.9.0"
   },
   "openapi": "3.1.0",
   "paths": {
@@ -10465,6 +11252,401 @@
         "summary": "Set which sites an account works on (every site, or a list)",
         "tags": [
           "users"
+        ]
+      }
+    },
+    "/api/v1/utility-rates": {
+      "get": {
+        "description": "Exactly one of `location` and `utility`. Only summaries: fetch one rate for its charges.",
+        "operationId": "search_utility_rates_api_v1_utility_rates_get",
+        "parameters": [
+          {
+            "description": "A US ZIP code or street address",
+            "in": "query",
+            "name": "location",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 200,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "A US ZIP code or street address",
+              "title": "Location"
+            }
+          },
+          {
+            "description": "A utility's name as the rate database spells it",
+            "in": "query",
+            "name": "utility",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 200,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "A utility's name as the rate database spells it",
+              "title": "Utility"
+            }
+          },
+          {
+            "in": "query",
+            "name": "sector",
+            "required": false,
+            "schema": {
+              "default": "Commercial",
+              "enum": [
+                "Commercial",
+                "Industrial",
+                "Residential",
+                "Lighting"
+              ],
+              "title": "Sector",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Utilities within this distance of the location",
+            "in": "query",
+            "name": "radius_miles",
+            "required": false,
+            "schema": {
+              "default": 10,
+              "description": "Utilities within this distance of the location",
+              "maximum": 200,
+              "minimum": 0,
+              "title": "Radius Miles",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Dev auth only: user id.",
+            "in": "header",
+            "name": "x-user-id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Dev auth only: user id.",
+              "title": "X-User-Id"
+            }
+          },
+          {
+            "description": "Dev auth only: comma-separated roles.",
+            "in": "header",
+            "name": "x-roles",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Dev auth only: comma-separated roles.",
+              "title": "X-Roles"
+            }
+          },
+          {
+            "description": "Dev auth only: comma-separated site ids the user may access.",
+            "in": "header",
+            "name": "x-site-ids",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Dev auth only: comma-separated site ids the user may access.",
+              "title": "X-Site-Ids"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UtilityRateSearch"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not set up, or URDB is down"
+          }
+        },
+        "summary": "Rates in effect now near a location or of one utility",
+        "tags": [
+          "utility-rates"
+        ]
+      }
+    },
+    "/api/v1/utility-rates/{label}": {
+      "get": {
+        "operationId": "get_utility_rate_api_v1_utility_rates__label__get",
+        "parameters": [
+          {
+            "description": "The rate's id in the rate database",
+            "in": "path",
+            "name": "label",
+            "required": true,
+            "schema": {
+              "description": "The rate's id in the rate database",
+              "pattern": "^[A-Za-z0-9]{8,64}$",
+              "title": "Label",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Dev auth only: user id.",
+            "in": "header",
+            "name": "x-user-id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Dev auth only: user id.",
+              "title": "X-User-Id"
+            }
+          },
+          {
+            "description": "Dev auth only: comma-separated roles.",
+            "in": "header",
+            "name": "x-roles",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Dev auth only: comma-separated roles.",
+              "title": "X-Roles"
+            }
+          },
+          {
+            "description": "Dev auth only: comma-separated site ids the user may access.",
+            "in": "header",
+            "name": "x-site-ids",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Dev auth only: comma-separated site ids the user may access.",
+              "title": "X-Site-Ids"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UtilityRate"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not set up, or URDB is down"
+          }
+        },
+        "summary": "One rate with every charge, normalized",
+        "tags": [
+          "utility-rates"
+        ]
+      }
+    },
+    "/api/v1/utility-rates/{label}/status": {
+      "get": {
+        "description": "A rate the database no longer has answers `found: false` (not 404), so a saved copy can\nshow it as withdrawn.",
+        "operationId": "get_utility_rate_status_api_v1_utility_rates__label__status_get",
+        "parameters": [
+          {
+            "description": "The rate's id in the rate database",
+            "in": "path",
+            "name": "label",
+            "required": true,
+            "schema": {
+              "description": "The rate's id in the rate database",
+              "pattern": "^[A-Za-z0-9]{8,64}$",
+              "title": "Label",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Dev auth only: user id.",
+            "in": "header",
+            "name": "x-user-id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Dev auth only: user id.",
+              "title": "X-User-Id"
+            }
+          },
+          {
+            "description": "Dev auth only: comma-separated roles.",
+            "in": "header",
+            "name": "x-roles",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Dev auth only: comma-separated roles.",
+              "title": "X-Roles"
+            }
+          },
+          {
+            "description": "Dev auth only: comma-separated site ids the user may access.",
+            "in": "header",
+            "name": "x-site-ids",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Dev auth only: comma-separated site ids the user may access.",
+              "title": "X-Site-Ids"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UtilityRateStatus"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not set up, or URDB is down"
+          }
+        },
+        "summary": "Is this rate still current: ended, superseded, or edited since a copy was taken",
+        "tags": [
+          "utility-rates"
         ]
       }
     }

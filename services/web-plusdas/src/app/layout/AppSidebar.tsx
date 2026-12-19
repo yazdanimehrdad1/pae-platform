@@ -6,6 +6,7 @@ import {
   Bell,
   BellRing,
   BarChart3,
+  BatteryCharging,
   FileText,
   Cpu,
   Users,
@@ -94,6 +95,13 @@ const navigationItems: NavigationItem[] = [
     path: '/simulation',
     roles: ['engineer', 'site_admin', 'super_admin'],
     newTabOption: true,
+  },
+  {
+    id: 'sizing',
+    title: 'BESS Sizing',
+    icon: BatteryCharging,
+    path: '/sizing',
+    roles: ['engineer', 'site_admin', 'super_admin'],
   },
   {
     id: 'assistant',

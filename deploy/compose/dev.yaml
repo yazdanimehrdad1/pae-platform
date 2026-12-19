@@ -20,6 +20,7 @@ include:
       - web-plusdas.dev.override.yaml
   - path: ../../services/powerflow/compose.yaml
   - path: ../../services/intelli-gateway/compose.yaml
+  - path: ../../services/optimizer/compose.yaml
   - path:
       - ../../services/edge-mux/compose.yaml
       - edge-mux.dev.override.yaml

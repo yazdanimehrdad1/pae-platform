@@ -10,6 +10,7 @@ describe('getRuntimeConfig', () => {
   it('defaults the API bases to same-origin paths when /config.js set nothing', () => {
     expect(getRuntimeConfig()).toEqual({
       apiBaseUrl: '/api', powerflowBaseUrl: '/powerflow-api', intelliGatewayBaseUrl: '/intelli-gateway-api',
+      optimizerBaseUrl: '/optimizer-api',
     });
   });
 

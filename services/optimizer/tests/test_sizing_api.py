@@ -1,0 +1,193 @@
+"""The sizing API end to end, in process, with an in-memory store and a fake historian."""
+
+import asyncio
+from collections.abc import Callable
+from datetime import UTC, datetime, timedelta
+from typing import Any
+
+import httpx
+
+from optimizer.app import create_app
+from optimizer.fake_data.fake_historian import FakeHistorian
+from optimizer.fake_data.in_memory_study_store import InMemoryStudyStore
+from optimizer.schemas.sizing import Checklist, Study, StudySummary
+from optimizer.sizing.service import SizingService
+from optimizer.wiring import Services
+
+START = datetime(2026, 3, 1, tzinfo=UTC)
+LOAD_POINT, PV_POINT = 11, 12
+
+TARIFF = {"demand_charge_per_kw_month": 15, "energy_price_per_kwh": 0.12}
+BATTERY = {"energy_cost_per_kwh": 250, "power_cost_per_kw": 150}
+FINANCE = {"lifetime_years": 15, "discount_rate_pct": 7}
+
+
+def site_reading(point_id: int, moment: datetime) -> float | None:
+    """Load: 300 kW, 600 kW from 17:00 to 19:00 every day. PV: 100 kW from 10:00 to 15:00."""
+    if point_id == LOAD_POINT:
+        return 600.0 if 17 <= moment.hour < 19 else 300.0
+    if point_id == PV_POINT:
+        return 100.0 if 10 <= moment.hour < 15 else 0.0
+    return None
+
+
+class Api:
+    def __init__(self, historian: FakeHistorian) -> None:
+        self.historian = historian
+        self.app = create_app(Services(sizing=SizingService(InMemoryStudyStore(), historian)))
+
+    def call(
+        self, method: str, path: str, json: Any = None, token: str | None = None
+    ) -> httpx.Response:
+        headers = {"Authorization": f"Bearer {token}"} if token else {}
+
+        async def send() -> httpx.Response:
+            transport = httpx.ASGITransport(app=self.app)
+            async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
+                return await client.request(method, path, json=json, headers=headers)
+
+        return asyncio.run(send())
+
+
+def historian_inputs(days: int = 31) -> dict[str, Any]:
+    return {
+        "load": {
+            "kind": "historian",
+            "site_id": 7,
+            "components": [
+                {"device_id": 1, "point_id": LOAD_POINT, "label": "Site load"},
+                {"device_id": 2, "point_id": PV_POINT, "label": "PV", "sign": -1},
+            ],
+            "start": START.isoformat(),
+            "end": (START + timedelta(days=days)).isoformat(),
+        },
+        "tariff": TARIFF,
+        "battery": BATTERY,
+        "finance": FINANCE,
+    }
+
+
+def make_api(
+    value_at: Callable[[int, datetime], float | None] = site_reading, **kwargs: Any
+) -> Api:
+    return Api(FakeHistorian(value_at, **kwargs))
+
+
+def test_healthz() -> None:
+    assert make_api().call("GET", "/api/healthz").json() == {"ok": True}
+
+
+def test_create_list_replace_delete() -> None:
+    api = make_api()
+    created = api.call("POST", "/api/sizing/studies", {"name": "Draft"})
+    assert created.status_code == 201
+    study = Study.model_validate(created.json())
+    assert study.inputs.load is None and study.result is None
+
+    listed = [
+        StudySummary.model_validate(item) for item in api.call("GET", "/api/sizing/studies").json()
+    ]
+    assert [item.name for item in listed] == ["Draft"]
+
+    replaced = api.call(
+        "PUT", f"/api/sizing/studies/{study.id}", {"name": "Site 7", "inputs": historian_inputs()}
+    )
+    assert replaced.status_code == 200
+    assert Study.model_validate(replaced.json()).site_id == 7
+
+    assert api.call("DELETE", f"/api/sizing/studies/{study.id}").status_code == 204
+    assert api.call("GET", f"/api/sizing/studies/{study.id}").status_code == 404
+
+
+def test_unknown_fields_are_refused() -> None:
+    response = make_api().call(
+        "POST", "/api/sizing/studies", {"name": "x", "inputs": {"tarif": {}}}
+    )
+    assert response.status_code == 422
+
+
+def test_checklist_and_a_run_that_is_not_ready() -> None:
+    api = make_api()
+    study_id = api.call("POST", "/api/sizing/studies", {"name": "Draft"}).json()["id"]
+    checklist = Checklist.model_validate(
+        api.call("GET", f"/api/sizing/studies/{study_id}/checklist").json()
+    )
+    assert checklist.ready is False
+    run = api.call("POST", f"/api/sizing/studies/{study_id}/run")
+    assert run.status_code == 422
+    assert "Load profile" in run.json()["detail"]
+
+
+def test_a_historian_run_sizes_and_forwards_the_token() -> None:
+    api = make_api(required_token="user-token", timezone="America/Los_Angeles")
+    body = {"name": "Site 7", "inputs": historian_inputs()}
+    study_id = api.call("POST", "/api/sizing/studies", body).json()["id"]
+
+    response = api.call("POST", f"/api/sizing/studies/{study_id}/run", token="user-token")
+    assert response.status_code == 200, response.text
+    result = Study.model_validate(response.json()).result
+    assert result is not None
+    assert result.timezone == "America/Los_Angeles"
+    assert result.candidates_suggested is True
+    assert result.data_quality.peak_kw == 600  # PV is off at the evening peak
+    assert result.data_quality.missing_slots == 0
+    assert len(result.candidates) == 12
+    best = result.candidates[result.best_index]
+    assert best.npv == max(candidate.npv for candidate in result.candidates)
+    assert result.best_peak_day is not None
+    assert max(result.best_peak_day.shaved_kw) < 600
+    assert set(api.historian.tokens) == {"user-token"}
+
+    stored = Study.model_validate(api.call("GET", f"/api/sizing/studies/{study_id}").json())
+    assert stored.result == result
+
+
+def test_a_refused_historian_read_is_403() -> None:
+    api = make_api(required_token="user-token")
+    study_id = api.call(
+        "POST", "/api/sizing/studies", {"name": "x", "inputs": historian_inputs()}
+    ).json()["id"]
+    response = api.call("POST", f"/api/sizing/studies/{study_id}/run", token="someone-else")
+    assert response.status_code == 403
+
+
+def test_a_point_that_is_not_power_is_422() -> None:
+    api = make_api(unit="kWh")
+    study_id = api.call(
+        "POST", "/api/sizing/studies", {"name": "x", "inputs": historian_inputs()}
+    ).json()["id"]
+    response = api.call("POST", f"/api/sizing/studies/{study_id}/run")
+    assert response.status_code == 422
+    assert "not a power unit" in response.json()["detail"]
+
+
+def test_a_manual_profile_with_chosen_sizes() -> None:
+    samples: list[dict[str, Any]] = []
+    moment = START
+    while moment < START + timedelta(days=14):
+        samples.append({"time": moment.isoformat(), "kw": 400.0 if moment.hour == 18 else 200.0})
+        moment += timedelta(minutes=15)
+    inputs = {
+        "load": {"kind": "manual", "samples": samples},
+        "tariff": TARIFF,
+        "battery": BATTERY,
+        "finance": FINANCE,
+        "candidates": {"power_kw": [100, 200], "energy_kwh": [200, 400]},
+    }
+    api = make_api()
+    study_id = api.call("POST", "/api/sizing/studies", {"name": "CSV", "inputs": inputs}).json()[
+        "id"
+    ]
+    response = api.call("POST", f"/api/sizing/studies/{study_id}/run")
+    assert response.status_code == 200, response.text
+    result = Study.model_validate(response.json()).result
+    assert result is not None
+    assert result.timezone == "UTC"
+    assert result.candidates_suggested is False
+    assert [(c.power_kw, c.energy_kwh) for c in result.candidates] == [
+        (100, 200),
+        (100, 400),
+        (200, 200),
+        (200, 400),
+    ]
+    assert any("extrapolated" in warning for warning in result.data_quality.warnings)

@@ -185,6 +185,16 @@ class Settings(BaseSettings):
         default=500, ge=1, alias="OPEN_METEO_MAX_CALLS_PER_MINUTE"
     )
 
+    # OpenEI's Utility Rate Database (services/urdb/): electricity tariffs for the BESS sizing
+    # page. Free key: https://openei.org/services/api/signup. Unset: the utility-rate routes
+    # answer 503 "not set up".
+    urdb_base_url: str = Field(
+        default="https://api.openei.org/utility_rates", alias="URDB_BASE_URL"
+    )
+    urdb_api_key: SecretStr | None = Field(default=None, alias="URDB_API_KEY")
+    urdb_timeout_s: float = Field(default=30.0, gt=0, alias="URDB_TIMEOUT_S")
+    urdb_retries: int = Field(default=2, ge=1, alias="URDB_RETRIES")
+
     @field_validator("bootstrap_admin_email", "demo_user_email", mode="before")
     @classmethod
     def _default_when_empty(cls, value: object, info: ValidationInfo) -> object:

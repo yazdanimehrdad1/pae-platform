@@ -1,0 +1,46 @@
+# optimizer — standalone: `make -C services/optimizer up`.
+# Also included by the monorepo dev stack (deploy/compose/dev.yaml). Service convention:
+# service/volume names prefixed with the service dir, no container_name, no custom or external
+# networks, host ports overridable, container-network values in `environment:`.
+name: optimizer
+
+services:
+  optimizer-postgres:
+    image: postgres:16.15-alpine
+    ports:
+      - "127.0.0.1:${OPTIMIZER_POSTGRES_PORT:-5438}:5432"
+    environment:
+      - POSTGRES_DB=optimizer
+      - POSTGRES_USER=optimizer
+      - POSTGRES_PASSWORD=${OPTIMIZER_POSTGRES_PASSWORD:-optimizer}
+    # Sizing studies. `make down-all` deletes it.
+    volumes:
+      - optimizer-postgres-data:/var/lib/postgresql/data
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U optimizer -d optimizer"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  optimizer:
+    image: optimizer:dev
+    build: .
+    ports:
+      - "127.0.0.1:${OPTIMIZER_HTTP_PORT:-8010}:8000"
+    # Service settings; optional. See .env.example.
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      - API_HOST=0.0.0.0
+      - API_PORT=8000
+      - BACKEND_OT_URL=http://backend-ot:8000
+      - DATABASE_URL=postgresql+asyncpg://optimizer:${OPTIMIZER_POSTGRES_PASSWORD:-optimizer}@optimizer-postgres:5432/optimizer
+    depends_on:
+      optimizer-postgres:
+        condition: service_healthy
+    restart: unless-stopped
+
+volumes:
+  optimizer-postgres-data:

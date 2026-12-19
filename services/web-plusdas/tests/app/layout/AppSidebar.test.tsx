@@ -65,14 +65,15 @@ describe('AppSidebar', () => {
     expect((box as HTMLInputElement).value).toBe('');
   });
 
-  it('lists Simulation between Reports and AI Assistant for engineers', () => {
+  it('lists Simulation and BESS Sizing between Reports and AI Assistant for engineers', () => {
     role.current = 'engineer';
     renderSidebar();
     const titles = navTitles();
     const simulation = titles.indexOf('Simulation');
     expect(simulation).toBeGreaterThan(-1);
     expect(titles[simulation - 1]).toBe('Reports');
-    expect(titles[simulation + 1]).toBe('AI Assistant');
+    expect(titles[simulation + 1]).toBe('BESS Sizing');
+    expect(titles[simulation + 2]).toBe('AI Assistant');
   });
 
   it('opens Simulation in this tab, and in a new tab only from its own button', () => {
@@ -88,13 +89,14 @@ describe('AppSidebar', () => {
     expect(screen.queryByRole('link', { name: 'Open Sites in a new tab' })).toBeNull();
   });
 
-  it('shows an admin AI Assistant and AI Site Profiles together, right after Simulation', () => {
+  it('shows an admin AI Assistant and AI Site Profiles together, right after Simulation and BESS Sizing', () => {
     role.current = 'site_admin';
     renderSidebar();
     const titles = navTitles();
     const simulation = titles.indexOf('Simulation');
-    expect(titles.slice(simulation, simulation + 3)).toEqual([
+    expect(titles.slice(simulation, simulation + 4)).toEqual([
       'Simulation',
+      'BESS Sizing',
       'AI Assistant',
       'AI Site Profiles',
     ]);
