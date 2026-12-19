@@ -78,3 +78,13 @@ export const TWO_COLLECTOR_SITE: SiteConfig = {
   loads: [{ ...REFERENCE_SITE.loads![0], transformer: { ...transformer(4000), vn_lv_kv: 0.48 } }],
   meters: [],
 } as unknown as SiteConfig; // partial like REFERENCE_SITE (the BESS inverters leave out `priority`)
+
+// TWO_COLLECTOR_SITE with mv2 chained below mv1, and mv3 (empty) below mv2.
+export const CHAINED_SITE: SiteConfig = {
+  ...TWO_COLLECTOR_SITE,
+  collectors: [
+    { id: 'mv1', connected_to: 'poi', feeder: { length_km: 0.3, r_ohm_per_km: 0.2, x_ohm_per_km: 0.3 } },
+    { id: 'mv2', connected_to: 'mv1', feeder: { length_km: 0.8, r_ohm_per_km: 0.2, x_ohm_per_km: 0.3 } },
+    { id: 'mv3', connected_to: 'mv2', feeder: null },
+  ],
+} as SiteConfig;

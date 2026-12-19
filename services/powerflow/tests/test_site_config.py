@@ -113,6 +113,47 @@ def test_invalid_meters_are_rejected(meters: list[dict[str, str]], message: str)
         SiteConfig.model_validate(raw)
 
 
+def chain_of(collectors: list[dict[str, Any]]) -> dict[str, Any]:
+    raw = site_config_dict()
+    raw["collectors"] = collectors
+    return raw
+
+
+def test_a_collector_can_hang_from_another() -> None:
+    config = SiteConfig.model_validate(
+        chain_of(
+            [
+                {"id": "mv1"},
+                {"id": "mv2", "connected_to": "mv1"},
+                {"id": "mv3", "connected_to": "mv2"},
+            ]
+        )
+    )
+    assert [collector.connected_to for collector in config.collectors] == ["poi", "mv1", "mv2"]
+
+
+@pytest.mark.parametrize(
+    ("collectors", "message"),
+    [
+        ([{"id": "mv1", "connected_to": "mv1"}], "can't be connected to itself"),
+        ([{"id": "mv1", "connected_to": "nope"}], "unknown collector 'nope'"),
+        (
+            [
+                {"id": "mv1"},
+                {"id": "mv2", "connected_to": "mv3"},
+                {"id": "mv3", "connected_to": "mv2"},
+            ],
+            "loop",
+        ),
+    ],
+)
+def test_collector_chains_must_end_at_the_poi(
+    collectors: list[dict[str, Any]], message: str
+) -> None:
+    with pytest.raises(ValidationError, match=message):
+        SiteConfig.model_validate(chain_of(collectors))
+
+
 def test_a_load_transformer_can_be_metered() -> None:
     raw = site_config_dict()
     raw["loads"][0]["transformer"] = raw["bess"][0]["transformer"]

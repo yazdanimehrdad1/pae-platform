@@ -3,7 +3,8 @@
 ```
 [source] ─ grid impedance (Z = V²/S_sc) ─ [poi]                     (no POI line)
 [source] ─ grid impedance ─ [grid] ─ POI line ─ [poi]               (with a POI line)
-[poi] ─ feeder line, or a closed switch ─ [col:<id>]                (one per collector)
+[poi | col:<parent>] ─ feeder line, or a closed switch ─ [col:<id>] (one per collector; a
+                                                                     chain hangs from its parent)
 [col:<id>] ─ step-up transformer ─ [lv:<asset>] ─ BESS/PV (+ BESS aux load)
 [poi | col:<id>] ─ (optional transformer ─ [lv:<load>]) ─ site load
 ```
@@ -238,11 +239,16 @@ def build_topology(config: SiteConfig) -> Topology:
     for collector in config.collectors:
         bus_name = collector_bus(collector.id)
         buses.append(BusSpec(bus_name, grid_kv))
+        parent_bus = (
+            POI_BUS_ID
+            if collector.connected_to == POI_BUS_ID
+            else collector_bus(collector.connected_to)
+        )
         if collector.feeder is None:
-            switches.append(SwitchSpec(f"sw:{collector.id}", POI_BUS_ID, bus_name))
+            switches.append(SwitchSpec(f"sw:{collector.id}", parent_bus, bus_name))
         else:
             feeder_name = f"feeder:{collector.id}"
-            lines.append(_line(feeder_name, bus_name, POI_BUS_ID, collector.feeder))
+            lines.append(_line(feeder_name, bus_name, parent_bus, collector.feeder))
             site_lines.append(feeder_name)
 
     for bess in config.bess:

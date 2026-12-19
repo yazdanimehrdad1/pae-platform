@@ -104,9 +104,15 @@ class PoiConfig(StrictModel):
 
 
 class CollectorConfig(StrictModel):
-    """An MV collector bus. Without a feeder it is tied to the POI bus by a closed switch."""
+    """An MV collector bus, hanging from the POI bus or from another collector (a chain): by its
+    feeder line, or without one by a closed switch."""
 
     id: str = Field(min_length=1, pattern=r"^[A-Za-z0-9_-]+$")
+    connected_to: str = Field(
+        default=POI_BUS_ID,
+        description='"poi", or the id of the collector this one hangs from. Collectors form a '
+        "tree: every chain ends at the POI (no loops).",
+    )
     feeder: LineConfig | None = None
 
 
@@ -371,6 +377,7 @@ class SiteConfig(StrictModel):
             raise ValueError("collector ids must be unique")
         if POI_BUS_ID in collector_ids:
             raise ValueError(f'"{POI_BUS_ID}" is reserved and can\'t be a collector id')
+        self._check_collector_chains()
 
         asset_ids = [asset.id for asset in [*self.bess, *self.pv, *self.loads]]
         duplicates = sorted({asset_id for asset_id in asset_ids if asset_ids.count(asset_id) > 1})
@@ -392,6 +399,27 @@ class SiteConfig(StrictModel):
         self._check_meters()
         self._check_modbus_slots()
         return self
+
+    def _check_collector_chains(self) -> None:
+        """Every collector hangs from the POI or an existing collector, and following them up
+        always reaches the POI (no loops)."""
+        parents = {collector.id: collector.connected_to for collector in self.collectors}
+        for collector_id, parent in parents.items():
+            if parent == collector_id:
+                raise ValueError(f"collector {collector_id}: can't be connected to itself")
+            if parent != POI_BUS_ID and parent not in parents:
+                raise ValueError(f"collector {collector_id}: unknown collector {parent!r}")
+        for collector_id in parents:
+            chain: list[str] = []
+            current = collector_id
+            while current != POI_BUS_ID:
+                if current in chain:
+                    loop = " → ".join([*chain[chain.index(current) :], current])
+                    raise ValueError(
+                        f"collectors connect in a loop ({loop}): a chain must end at the POI"
+                    )
+                chain.append(current)
+                current = parents[current]
 
     def _check_modbus_slots(self) -> None:
         groups: list[tuple[str, list[ModbusSlotted], int]] = [

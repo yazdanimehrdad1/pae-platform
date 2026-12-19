@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { layoutSite, type SldShape } from '@/features/simulation/lib/sldLayout';
-import { REFERENCE_SITE, TWO_COLLECTOR_SITE } from '../fixtures';
+import type { SiteConfig } from '@/api/types/powerflow';
+import { collectorTree, layoutSite, type SldShape } from '@/features/simulation/lib/sldLayout';
+import { CHAINED_SITE, REFERENCE_SITE, TWO_COLLECTOR_SITE } from '../fixtures';
 
 const ids = (shapes: SldShape[]) => shapes.map((shape) => shape.id);
 
@@ -37,7 +38,7 @@ describe('layoutSite', () => {
   });
 
   it('keeps asset boxes apart and inside the diagram', () => {
-    for (const site of [REFERENCE_SITE, TWO_COLLECTOR_SITE]) {
+    for (const site of [REFERENCE_SITE, TWO_COLLECTOR_SITE, CHAINED_SITE]) {
       const layout = layoutSite(site);
       const boxes = layout.shapes.filter((shape) => ['bess', 'pv', 'load'].includes(shape.kind));
       for (const [index, box] of boxes.entries()) {
@@ -91,5 +92,42 @@ describe('layoutSite breakers and live conditions', () => {
     const site = structuredClone(REFERENCE_SITE);
     site.pv![0].breaker = { closed: false };
     expect(breakers(layoutSite(site).shapes).find(([id]) => id === 'pv1')).toEqual(['pv1', false]);
+  });
+});
+
+describe('layoutSite collector chains', () => {
+  const byId = (site: SiteConfig) => new Map(layoutSite(site).shapes.map((shape) => [shape.id, shape]));
+
+  it('hangs a chained collector one level below its parent, under its bus', () => {
+    const shapes = byId(CHAINED_SITE);
+    const [mv1, mv2, mv3] = ['bus:col:mv1', 'bus:col:mv2', 'bus:col:mv3'].map((id) => shapes.get(id)!);
+    expect(mv2.y).toBeGreaterThan(mv1.y);
+    expect(mv3.y).toBeGreaterThan(mv2.y);
+    // mv2's feeder sits between the two buses, within mv1's bus.
+    const feeder = shapes.get('feeder:mv2')!;
+    expect(feeder.y).toBeGreaterThan(mv1.y);
+    expect(feeder.y).toBeLessThan(mv2.y);
+    expect(feeder.x).toBeGreaterThanOrEqual(mv1.x);
+    expect(feeder.x).toBeLessThanOrEqual(mv1.x + mv1.width);
+    expect(shapes.get('sw:mv3')).toBeTruthy();
+    // Asset boxes line up below the deepest level.
+    expect(shapes.get('bess:bess1')!.y).toBe(shapes.get('bess:bess3')!.y);
+    expect(shapes.get('bess:bess1')!.y).toBeGreaterThan(mv3.y);
+  });
+
+  it('still draws collectors in a loop powerflow would reject, from the POI', () => {
+    const looped = {
+      ...CHAINED_SITE,
+      collectors: [
+        { id: 'mv1', connected_to: 'poi' },
+        { id: 'mv2', connected_to: 'mv3' },
+        { id: 'mv3', connected_to: 'mv2' },
+      ],
+    } as SiteConfig;
+    const tree = collectorTree(looped.collectors!);
+    expect(tree.roots.map((root) => root.id)).toEqual(['mv1', 'mv2']);
+    expect(tree.children.get('mv2')!.map((child) => child.id)).toEqual(['mv3']);
+    const shapes = byId(looped);
+    for (const id of ['mv1', 'mv2', 'mv3']) expect(shapes.get(`bus:col:${id}`)).toBeTruthy();
   });
 });

@@ -1460,9 +1460,16 @@ export interface components {
         };
         /**
          * CollectorConfig
-         * @description An MV collector bus. Without a feeder it is tied to the POI bus by a closed switch.
+         * @description An MV collector bus, hanging from the POI bus or from another collector (a chain): by its
+         *     feeder line, or without one by a closed switch.
          */
         CollectorConfig: {
+            /**
+             * Connected To
+             * @description "poi", or the id of the collector this one hangs from. Collectors form a tree: every chain ends at the POI (no loops).
+             * @default poi
+             */
+            connected_to: string;
             feeder?: components["schemas"]["LineConfig"] | null;
             /** Id */
             id: string;

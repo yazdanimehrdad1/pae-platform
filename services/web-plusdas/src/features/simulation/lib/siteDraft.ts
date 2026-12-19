@@ -153,10 +153,10 @@ export function addAsset<G extends AssetGroup>(draft: SiteConfig, group: G, asse
   return { ...draft, [group]: [...((draft[group] ?? []) as AssetOf<G>[]), asset] };
 }
 
-/** A new collector tied to the POI by a closed switch (no feeder line). */
+/** A new collector hanging from the POI by a closed switch (no feeder line). */
 export function newCollector(draft: SiteConfig): CollectorConfig {
   const taken = new Set([...(draft.collectors ?? []).map((collector) => collector.id), POI_BUS_ID]);
-  return { id: nextId('mv', taken), feeder: null };
+  return { id: nextId('mv', taken), connected_to: POI_BUS_ID, feeder: null };
 }
 
 /** The BESS/PV/loads (with a transformer) that have no feeder meter yet: what a new meter can meter. */
@@ -207,6 +207,38 @@ export function collectorUsers(draft: SiteConfig, collectorId: string): string[]
   ].map((asset) => asset.id);
 }
 
+/** The bus a collector hangs from: "poi" or another collector's id. */
+export const collectorParent = (collector: { connected_to?: string }) => collector.connected_to ?? POI_BUS_ID;
+
+/** The collectors that hang directly from `collectorId`. */
+export function collectorChildren(draft: SiteConfig, collectorId: string): string[] {
+  return (draft.collectors ?? []).filter((collector) => collectorParent(collector) === collectorId).map((collector) => collector.id);
+}
+
+/** Every collector below `collectorId` in its chain (children, their children, ...). */
+export function collectorDescendants(draft: SiteConfig, collectorId: string): Set<string> {
+  const found = new Set<string>();
+  const pending = [collectorId];
+  while (pending.length > 0) {
+    for (const child of collectorChildren(draft, pending.pop() as string)) {
+      if (!found.has(child) && child !== collectorId) {
+        found.add(child);
+        pending.push(child);
+      }
+    }
+  }
+  return found;
+}
+
+/** Where a collector may hang from: the POI, or any collector but itself and those below it (no loops). */
+export function collectorParentOptions(draft: SiteConfig, collectorId: string): string[] {
+  const below = collectorDescendants(draft, collectorId);
+  return [
+    POI_BUS_ID,
+    ...(draft.collectors ?? []).map((collector) => collector.id).filter((id) => id !== collectorId && !below.has(id)),
+  ];
+}
+
 export function removeCollector(draft: SiteConfig, id: string): SiteConfig {
   return { ...draft, collectors: (draft.collectors ?? []).filter((collector) => collector.id !== id) };
 }
@@ -228,12 +260,19 @@ export function renameMeter(draft: SiteConfig, from: string, to: string): SiteCo
 
 /** Rename a new collector, and what connects to it. */
 export function renameCollector(draft: SiteConfig, from: string, to: string): SiteConfig {
-  return {
+  const renamed: SiteConfig = {
     ...draft,
     collectors: (draft.collectors ?? []).map((collector) => (collector.id === from ? { ...collector, id: to } : collector)),
     bess: (draft.bess ?? []).map((bess) => ((bess.collector ?? DEFAULT_COLLECTOR_ID) === from ? { ...bess, collector: to } : bess)),
     pv: (draft.pv ?? []).map((pv) => ((pv.collector ?? DEFAULT_COLLECTOR_ID) === from ? { ...pv, collector: to } : pv)),
     loads: (draft.loads ?? []).map((load) => (load.bus === from ? { ...load, bus: to } : load)),
+  };
+  // Collectors hanging from it follow the new name.
+  return {
+    ...renamed,
+    collectors: (renamed.collectors ?? []).map((collector) =>
+      collector.connected_to === from ? { ...collector, connected_to: to } : collector,
+    ),
   };
 }
 

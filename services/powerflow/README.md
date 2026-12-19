@@ -11,7 +11,7 @@ aggregator using the PAE point standard (see [Modbus server](#modbus-server)). D
 
 ```
 [utility source] ─ grid impedance (S_sc, X/R) ─ [POI] (─ optional POI line)
-[POI] ─ MV collector bus(es) ─ step-up transformer ─ [LV] ─ BESS / PV inverter
+[POI] ─ MV collector bus(es), chained or not ─ step-up transformer ─ [LV] ─ BESS / PV inverter
 [POI | collector] ─ (optional transformer) ─ site load (profile)
 ```
 
@@ -69,7 +69,7 @@ what's read back from the database, and `GET /api/schemas/site-config`. Unknown 
 rejected. The sections are:
 - **`simulation`:** `step_s`, `start_time` (the sim time of step 0: an ISO time, or `"now"` = the wall clock when a run starts fresh or is reset), `speed` (sim seconds per wall-clock second, up to 100), `start_step` (a fresh run starts after this step), `autostart`, `test_mode` (enables manual stepping), `seed`, `history_size`.
 - **`grid`:** `vn_kv` (12.47), `vm_pu`, `sc_mva`, `x_r`. The grid is modelled as a source behind |Z| = V²/S_sc.
-- **`poi.line`:** an optional POI cable. **`poi.breaker`:** `{closed}`, the POI breaker's initial position. **`collectors`:** MV buses, each with an optional feeder line, otherwise tied to the POI bus.
+- **`poi.line`:** an optional POI cable. **`poi.breaker`:** `{closed}`, the POI breaker's initial position. **`collectors`:** MV buses, each with an optional feeder line (otherwise a closed switch) to the bus it hangs from: `connected_to` is `poi` (default) or another collector, so collectors can form chains (POI → mv1 → mv2). Every chain ends at the POI; loops are rejected. A shared upstream feeder carries everything below it, so its losses and voltage rise add up.
 - **`breaker`** on every BESS, PV and load: `{closed}` (default true), the initial position of its breaker (on the HV side of its step-up; a load without a transformer: the load itself). Breakers are named by asset id, so `"poi"` can't be an asset id.
 - **`bess[]`:**
   - `inverter`: `s_rated_kva`, `p_discharge_max_kw`, `p_charge_max_kw`, `v_lv_kv`, `priority` (`p`|`q`), `ramp_kw_per_s`.

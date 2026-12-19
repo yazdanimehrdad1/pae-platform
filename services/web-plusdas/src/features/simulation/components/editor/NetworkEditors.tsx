@@ -2,8 +2,18 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { useDraftField, useSiteEditor } from "../../hooks/useSiteDraft";
-import { collectorUsers, idProblem, isStored, removeCollector, renameCollector } from "../../lib/siteDraft";
-import { FieldGroup, InspectorPanel, LineFields, NumberField, SwitchField, TextField } from "./fields";
+import {
+  collectorChildren,
+  collectorParent,
+  collectorParentOptions,
+  collectorUsers,
+  idProblem,
+  isStored,
+  POI_BUS_ID,
+  removeCollector,
+  renameCollector,
+} from "../../lib/siteDraft";
+import { FieldGroup, InspectorPanel, LineFields, NumberField, SelectField, SwitchField, TextField } from "./fields";
 import { IdField } from "./IdField";
 
 // The editor panel for the site-wide settings (name, simulation, interfaces: not on the diagram),
@@ -101,18 +111,24 @@ export function CollectorEditor({ id }: { id: string }) {
   const collector = collectors[index];
   if (!collector) return null;
   const users = collectorUsers(draft, id);
+  const children = collectorChildren(draft, id);
+  const parent = collectorParent(collector);
+  const parentLabel = parent === POI_BUS_ID ? "the POI" : parent;
   const reason =
     collectors.length === 1
       ? "A site needs at least one collector."
-      : users.length > 0
-        ? `Connected: ${users.join(", ")}. Move them to another collector first.`
+      : users.length + children.length > 0
+        ? `Connected: ${[...users, ...children].join(", ")}. Move them to another collector first.`
         : undefined;
   return (
     <InspectorPanel
       itemKey={`collector:${id}`}
       title={`Collector ${id}`}
-      description="An MV bus the BESS and PV connect to. Without a feeder line it is tied to the POI bus by a closed switch."
-      badges={[collector.feeder ? `feeder ${collector.feeder.length_km} km` : "switch to POI", `${users.length} connected`]}
+      description="An MV bus the BESS and PV connect to. It hangs from the POI or from another collector (a chain), by its feeder line or, without one, a closed switch."
+      badges={[
+        collector.feeder ? `feeder ${collector.feeder.length_km} km to ${parentLabel}` : `switch to ${parentLabel}`,
+        `${users.length + children.length} connected`,
+      ]}
       errorPath={["collectors", index]}
       removeLabel={`Remove collector ${id}`}
       removeDisabledReason={reason}
@@ -131,6 +147,15 @@ export function CollectorEditor({ id }: { id: string }) {
           select({ kind: "collector", id: to });
         }}
       />
+      <SelectField
+        path={["collectors", index, "connected_to"]}
+        label="Connected to"
+        options={collectorParentOptions(draft, id).map((option) => ({
+          value: option,
+          label: option === POI_BUS_ID ? "POI bus" : `Collector ${option}`,
+        }))}
+        fallback={POI_BUS_ID}
+      />
       <div className="flex items-center gap-2">
         <Switch
           id={`feeder-${id}`}
@@ -145,7 +170,7 @@ export function CollectorEditor({ id }: { id: string }) {
             }))
           }
         />
-        <Label htmlFor={`feeder-${id}`}>Feeder line to the POI</Label>
+        <Label htmlFor={`feeder-${id}`}>Feeder line to {parentLabel}</Label>
       </div>
       {collector.feeder && <LineFields path={["collectors", index, "feeder"]} />}
     </InspectorPanel>

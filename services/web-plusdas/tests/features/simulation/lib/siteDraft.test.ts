@@ -3,6 +3,9 @@ import type { AssetDefaults, SiteConfig } from '@/api/types/powerflow';
 import {
   addAsset,
   availableSlots,
+  collectorChildren,
+  collectorDescendants,
+  collectorParentOptions,
   collectorUsers,
   getAt,
   hasDraftChanges,
@@ -19,7 +22,7 @@ import {
   slotRegisters,
   unmeteredTransformers,
 } from '@/features/simulation/lib/siteDraft';
-import { MODBUS_LAYOUT, REFERENCE_SITE } from '../fixtures';
+import { CHAINED_SITE, MODBUS_LAYOUT, REFERENCE_SITE } from '../fixtures';
 
 const site = (): SiteConfig => structuredClone(REFERENCE_SITE);
 
@@ -94,7 +97,7 @@ describe('adding', () => {
   });
 
   it('adds a collector and a meter on a transformer that has none', () => {
-    expect(newCollector(site())).toEqual({ id: 'mv2', feeder: null });
+    expect(newCollector(site())).toEqual({ id: 'mv2', connected_to: 'poi', feeder: null });
     expect(newMeter(site(), MODBUS_LAYOUT)).toBeNull(); // every BESS and PV is metered
     const draft = addAsset(site(), 'bess', newAsset(site(), 'bess', DEFAULTS)!);
     expect(unmeteredTransformers(draft)).toEqual(['bess3']);
@@ -125,6 +128,20 @@ describe('removing and renaming', () => {
     expect(collector.collectors![0].id).toBe('north');
     expect(collector.bess!.every((bess) => bess.collector === 'north')).toBe(true);
     expect(collector.loads![0].bus).toBe('poi');
+    const chained = renameCollector(CHAINED_SITE, 'mv2', 'south');
+    expect(chained.collectors!.map((item) => [item.id, item.connected_to])).toEqual([
+      ['mv1', 'poi'],
+      ['south', 'mv1'],
+      ['mv3', 'south'],
+    ]);
+  });
+
+  it('offers only parents that keep the chain ending at the POI', () => {
+    expect(collectorChildren(CHAINED_SITE, 'mv1')).toEqual(['mv2']);
+    expect([...collectorDescendants(CHAINED_SITE, 'mv1')]).toEqual(['mv2', 'mv3']);
+    expect(collectorParentOptions(CHAINED_SITE, 'mv1')).toEqual(['poi']); // the others are below it
+    expect(collectorParentOptions(CHAINED_SITE, 'mv3')).toEqual(['poi', 'mv1', 'mv2']);
+    expect(collectorParentOptions(CHAINED_SITE, 'mv2')).toEqual(['poi', 'mv1']);
   });
 
   it('checks ids and site names', () => {

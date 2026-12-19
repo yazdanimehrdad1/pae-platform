@@ -754,6 +754,34 @@ describe('SimulationPage', () => {
       expect(saved.bess![1].collector).toBe('mv2');
     });
 
+    it('chains a new collector below another and saves it', async () => {
+      vi.spyOn(powerflowApi, 'getStatus').mockResolvedValue({ ...STATUS, state: 'stopped' });
+      vi.spyOn(powerflowApi, 'checkSite').mockResolvedValue({ stale_event_scenarios: [] });
+      const save = vi.spyOn(powerflowApi, 'saveSite').mockImplementation(async (_name, config) => config);
+      await openEditor();
+      fireEvent.click(await screen.findByRole('button', { name: 'Add collector' }));
+      const mv2 = await panel('collector:mv2');
+      expect(within(mv2).getByText('switch to the POI')).toBeTruthy();
+      fireEvent.click(within(mv2).getByRole('combobox', { name: 'Connected to' }));
+      fireEvent.click(await screen.findByRole('option', { name: 'Collector mv1' }));
+      await within(mv2).findByText('switch to mv1');
+      // Drawn one level below mv1.
+      const busY = (id: string) => Number(shape(`bus:col:${id}`)!.querySelector('rect:not([fill="transparent"])')!.getAttribute('y'));
+      expect(busY('mv2')).toBeGreaterThan(busY('mv1'));
+      // mv1 now has mv2 hanging from it, so it can't be removed.
+      await pickShape('bus:col:mv1');
+      const remove = await screen.findByRole('button', { name: 'Remove collector mv1' });
+      expect((remove as HTMLButtonElement).disabled).toBe(true);
+      expect(within(await panel('collector:mv1')).getAllByText(/mv2/).length).toBeGreaterThan(0);
+      fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+      await waitFor(() => expect(save).toHaveBeenCalled());
+      const saved = save.mock.calls[0][1] as SiteConfig;
+      expect(saved.collectors!.map((collector) => [collector.id, collector.connected_to])).toEqual([
+        ['mv1', undefined],
+        ['mv2', 'mv1'],
+      ]);
+    });
+
     it("won't remove a collector that still has assets", async () => {
       await openEditor();
       await pickShape('bus:col:mv1');

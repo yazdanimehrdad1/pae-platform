@@ -1260,8 +1260,14 @@
       },
       "CollectorConfig": {
         "additionalProperties": false,
-        "description": "An MV collector bus. Without a feeder it is tied to the POI bus by a closed switch.",
+        "description": "An MV collector bus, hanging from the POI bus or from another collector (a chain): by its\nfeeder line, or without one by a closed switch.",
         "properties": {
+          "connected_to": {
+            "default": "poi",
+            "description": "\"poi\", or the id of the collector this one hangs from. Collectors form a tree: every chain ends at the POI (no loops).",
+            "title": "Connected To",
+            "type": "string"
+          },
           "feeder": {
             "anyOf": [
               {
