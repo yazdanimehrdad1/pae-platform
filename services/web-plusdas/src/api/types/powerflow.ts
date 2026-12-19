@@ -15,12 +15,27 @@ export type SiteConfig = Schemas['SiteConfig'];
 export type SimulationConfig = Schemas['SimulationConfig'];
 export type GridConfig = Schemas['GridConfig'];
 export type LineConfig = Schemas['LineConfig'];
-export type CollectorConfig = Schemas['CollectorConfig'];
+export type NodeConfig = Schemas['NodeConfig'];
 export type TransformerConfig = Schemas['TransformerConfig'];
 export type BessConfig = Schemas['BessConfig'];
 export type PvConfig = Schemas['PvConfig'];
 export type LoadConfig = Schemas['LoadConfig'];
 export type MeterConfig = Schemas['MeterConfig'];
+export type PoiConfig = Schemas['PoiConfig'];
+export type BreakerConfig = Schemas['BreakerConfig'];
+export type BessInverterConfig = Schemas['BessInverterConfig'];
+export type BatteryConfig = Schemas['BatteryConfig'];
+export type EfficiencyConfig = Schemas['EfficiencyConfig'];
+export type PvInverterConfig = Schemas['PvInverterConfig'];
+export type PvAvailabilityConfig = Schemas['PvAvailabilityConfig'];
+export type ProfileRef = Schemas['ProfileRef'];
+export type NoiseConfig = Schemas['NoiseConfig'];
+// Starting values for an asset added to a stored site (a free id and Modbus slot, its grid voltage).
+export type AssetDefaults = Schemas['AssetDefaults'];
+export type ModbusLayout = Schemas['ModbusLayout'];
+// What saving an edited site would make stale (its event scenarios that name a removed asset).
+export type SiteEditCheck = Schemas['SiteEditCheck'];
+export type StaleEventScenario = Schemas['StaleEventScenario'];
 
 // Profile scenarios (CSV files)
 export type ProfileScenarios = Schemas['ProfileScenarios'];

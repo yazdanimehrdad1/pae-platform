@@ -9,6 +9,9 @@ serves them:
 - pymodbus serves a single shared register block, so FC03 (holding) and FC04 (input) read the
   same values. The device's `action` hook copies the current image into the block on every read.
 - Read-only: writes are answered with ILLEGAL_FUNCTION. Setpoints stay on HTTP for now.
+- A read that touches a 100-register block no device owns (an empty slot, e.g. a removed BESS)
+  is answered with ILLEGAL_ADDRESS, like a real device with nothing there. Unused registers
+  inside a device's block read 0.
 """
 
 import asyncio
@@ -21,6 +24,7 @@ from pymodbus.simulator import DataType, SimData, SimDevice
 
 from powerflow.interfaces.base import AdapterContext, ProtocolAdapter
 from powerflow.point_standard import (
+    CHUNK_REGISTERS,
     REGISTER_SPACE,
     Device,
     build_image,
@@ -42,6 +46,7 @@ class ModbusAdapter(ProtocolAdapter):
         self._unit_id = unit_id
         self._config: SiteConfig | None = None
         self._devices: tuple[Device, ...] = ()
+        self._occupied_blocks: frozenset[int] = frozenset()
         self._step_id: int | None = None
         self._image: dict[int, int] = {}
         self._server: ModbusTcpServer | None = None
@@ -93,6 +98,9 @@ class ModbusAdapter(ProtocolAdapter):
         if engine.config is not self._config:
             self._config = engine.config
             self._devices = build_layout(engine.config, self._context.point_standard)
+            self._occupied_blocks = frozenset(
+                device.base // CHUNK_REGISTERS for device in self._devices
+            )
             self._step_id = None
         latest = engine.store.latest
         if latest is None:
@@ -126,6 +134,9 @@ class ModbusAdapter(ProtocolAdapter):
         if set_values is not None:
             logger.warning("modbus: write to %d refused (read-only server)", address)
             return ExcCodes.ILLEGAL_FUNCTION
+        blocks = range(address // CHUNK_REGISTERS, (address + count - 1) // CHUNK_REGISTERS + 1)
+        if any(block not in self._occupied_blocks for block in blocks):
+            return ExcCodes.ILLEGAL_ADDRESS
         for offset in range(count):
             registers[address - start_address + offset] = self._image.get(address + offset, 0)
         return None

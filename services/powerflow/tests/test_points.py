@@ -25,6 +25,7 @@ from powerflow.errors import (
 )
 from powerflow.interfaces.base import AdapterContext, AdapterRegistry, ProtocolAdapter
 from powerflow.network.pandapower_solver import PandapowerSolver
+from powerflow.point_standard.layout import modbus_layout
 from powerflow.points import POINT_LISTS, PointSource
 from powerflow.site_config import SiteConfig
 from powerflow.storage import InMemoryConfigRepository
@@ -47,7 +48,7 @@ def make_context(
     engine: Engine, service: SetpointService, registry: PointRegistry
 ) -> AdapterContext:
     repository = InMemoryConfigRepository()
-    library = SiteLibrary(repository, PROFILES, engine, "3bess_2pv")
+    library = SiteLibrary(repository, PROFILES, engine, "3bess_2pv", modbus_layout())
     return AdapterContext(
         engine=engine,
         points=registry,

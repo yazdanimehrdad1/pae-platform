@@ -57,6 +57,10 @@ class InUseError(InvalidStateError):
     """The item can't change now because it's in use (e.g. deleting the active site)."""
 
 
+class AlreadyExistsError(InvalidStateError):
+    """A new item would take a name that is already used (e.g. duplicating onto a stored site)."""
+
+
 class ProtectedSiteError(InvalidStateError):
     """A default site (it ships with powerflow) can't be deleted."""
 

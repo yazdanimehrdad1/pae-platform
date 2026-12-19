@@ -11,8 +11,8 @@ aggregator using the PAE point standard (see [Modbus server](#modbus-server)). D
 
 ```
 [utility source] ─ grid impedance (S_sc, X/R) ─ [POI] (─ optional POI line)
-[POI] ─ MV collector bus(es) ─ step-up transformer ─ [LV] ─ BESS / PV inverter
-[POI | collector] ─ (optional transformer) ─ site load (profile)
+[POI] ─ MV node(s), chained or not ─ step-up transformer ─ [LV] ─ BESS / PV inverter
+[POI | node] ─ (optional transformer) ─ site load (profile)
 ```
 
 ## Run
@@ -55,7 +55,8 @@ Units: kW, kvar, kVA, kWh, kV (line-to-line), pu where noted, seconds.
 
 - **Database:** powerflow owns its own Postgres, `powerflow-postgres` (host port 5436), set by `DATABASE_URL`. The SQL migrations in `src/powerflow/storage/migrations/` run at startup.
 - **Writes:** every write is validated before it's stored.
-- **The database is the only store for sites.** There are no site files: a fresh database gets the three default sites and the active site from the data migration `0003_default_sites.sql` (full configs, every field explicit). Sites are stored with every field, so a later change to a code default never changes a stored site. To change a default site for everyone, add a migration; to change it in one database, `PUT /api/sites/{name}`. A deleted site is gone.
+- **The database is the only store for sites.** There are no site files: a fresh database gets the three default sites and the active site from the data migration `0003_default_sites.sql` (full configs, every field explicit). Sites are stored with every field, so a later change to a code default never changes a stored site. To change a default site for everyone, add a migration (updating `default_site_configs` too); to change it in one database, `PUT /api/sites/{name}`. A default site can always be put back: `GET /api/sites/{name}/default-config` is its shipped config (`0008_default_site_configs.sql`), and saving that resets it. A deleted site is gone.
+- **Editing a site:** `PUT` replaces the whole config. Every BESS, PV, load and feeder meter is stored with its `modbus_slot` (`0007_modbus_slots.sql` gave the stored sites their list positions, so no address changed). An edit that removes an asset an event scenario names is saved anyway: check it first with `POST /api/sites/{name}/check`, and the scenario lists as invalid until it is fixed.
 - **Site categories:** every stored site is `default` or `custom` (`GET /api/sites` lists each with its category). The three default sites (`1bess_1pv`, `2bess_1pv`, `3bess_2pv`) are `default`: they can be edited but not deleted (409). Every site created through the API is `custom`; only a migration (`0004_site_categories.sql`) sets `default`.
 - **`ACTIVE_SITE`** overrides the stored active site for one run only; `GET /api/sites` then reports both (`active`, `stored_active`), and neither can be deleted.
 - **Profile edits:** `PUT /api/profiles/...` writes the CSV files. In the container they live on the `powerflow-profiles` volume, which Docker seeds from the image; on the host they go straight into the repo folder.
@@ -68,14 +69,14 @@ what's read back from the database, and `GET /api/schemas/site-config`. Unknown 
 rejected. The sections are:
 - **`simulation`:** `step_s`, `start_time` (the sim time of step 0: an ISO time, or `"now"` = the wall clock when a run starts fresh or is reset), `speed` (sim seconds per wall-clock second, up to 100), `start_step` (a fresh run starts after this step), `autostart`, `test_mode` (enables manual stepping), `seed`, `history_size`.
 - **`grid`:** `vn_kv` (12.47), `vm_pu`, `sc_mva`, `x_r`. The grid is modelled as a source behind |Z| = V²/S_sc.
-- **`poi.line`:** an optional POI cable. **`poi.breaker`:** `{closed}`, the POI breaker's initial position. **`collectors`:** MV buses, each with an optional feeder line, otherwise tied to the POI bus.
+- **`poi.line`:** an optional POI cable. **`poi.breaker`:** `{closed}`, the POI breaker's initial position. **`nodes`:** MV buses, each with an optional feeder line (otherwise a closed switch) to the bus it hangs from: `connected_to` is `poi` (default) or another node, so nodes can form chains (POI → mv1 → mv2). Every chain ends at the POI; loops are rejected. A shared upstream feeder carries everything below it, so its losses and voltage rise add up.
 - **`breaker`** on every BESS, PV and load: `{closed}` (default true), the initial position of its breaker (on the HV side of its step-up; a load without a transformer: the load itself). Breakers are named by asset id, so `"poi"` can't be an asset id.
 - **`bess[]`:**
   - `inverter`: `s_rated_kva`, `p_discharge_max_kw`, `p_charge_max_kw`, `v_lv_kv`, `priority` (`p`|`q`), `ramp_kw_per_s`.
   - `battery`: `capacity_kwh`, SOC min/max/initial, `efficiency` (`charge`+`discharge`, or `round_trip`, split as √η), `aux_load_kw`.
   - `transformer`: `s_rated_kva`, `vn_hv_kv`, `vn_lv_kv`, `z_pct`, `x_r`, `no_load_loss_kw`, `i0_pct`.
 - **`pv[]`:** `dc_kwp`, `loss_factor`, `inverter` (`s_rated_kva`, `p_max_kw`), `availability` (`source`: `ac_kw` | `irradiance`, plus a profile `scenario` from `profiles/pv/`, `scale` and `loop`), `transformer`.
-- **`loads[]`:** `bus` (`poi` or a collector id), `profile` (`scenario` from `profiles/load/`, `scale`, `loop`), optional `noise` (% std, seeded), optional `transformer`.
+- **`loads[]`:** `bus` (`poi` or a node id), `profile` (`scenario` from `profiles/load/`, `scale`, `loop`), optional `noise` (% std, seeded), optional `transformer`.
 - **`meters[]`:** feeder meters, each `{id, name?, transformer}`. `transformer` is the BESS, PV or load (with a transformer) whose transformer is metered on its HV side, between the MV bus and the transformer. A meter has no impedance: it reads the transformer's HV-terminal P/Q/I and the MV bus voltage.
 - **`interfaces`:** `http` is always on; `modbus` starts the Modbus server (enabled on `2bess_1pv`); `dnp3` isn't implemented yet, so enabling it only logs a warning.
 
@@ -142,7 +143,7 @@ Conditions are an input to every step, like setpoints, applied live or by an eve
 | Auto dispatch | `GET`/`PUT sim/auto-dispatch` |
 | Event scenarios | `GET sites/{site}/event-scenarios` · `GET`/`PUT`/`DELETE sites/{site}/event-scenarios/{name}` |
 | Active config | `GET config` · `GET schemas/site-config` |
-| Sites | `GET sites` (name + category) · `GET`/`PUT`/`DELETE sites/{name}` (DELETE: custom sites only) · `POST sites/{name}/activate` (while stopped) |
+| Sites | `GET sites` (name + category) · `GET`/`PUT`/`DELETE sites/{name}` (DELETE: custom sites only) · `POST sites/{name}/activate` (while stopped) · `POST sites/{name}/duplicate` (`{"name"}`: copies the config only, 409 if taken) · `POST sites/{name}/check` (an edited config: validated without saving, and the event scenarios it would make stale) · `GET sites/{name}/asset-defaults` (starting values for a new BESS, PV, load, node, feeder meter or line) · `GET sites/{name}/default-config` (a default site's shipped config; PUT it to reset; 404 for custom sites) |
 | Profiles | `GET profiles` · `GET`/`PUT`/`DELETE profiles/{load\|pv}/{scenario}` (text/csv; DELETE refused while a site uses it) |
 | Schemas | `GET schemas` · `GET schemas/{name}` (`site-config`; read-only) |
 | Assets | `GET assets` (includes `meters`) · `GET assets/{bess,pv,load}/{id}` · `PUT assets/{bess,pv}/{id}/setpoint` · `PUT assets/bess/{id}/battery` |
@@ -187,7 +188,7 @@ Conditions are an input to every step, like setpoints, applied live or by an eve
 
 ## Modbus server
 - **What:** one Modbus TCP aggregator (container port 502, host port `POWERFLOW_MODBUS_PORT` = 1502; unit id 1), started when the active site has `interfaces.modbus.enabled`. Settings: `MODBUS_HOST`, `MODBUS_PORT`, `MODBUS_UNIT_ID`, `POINT_STANDARD_DIR`.
-- **Register layout:** from the PAE point standard in `docs/point-standard/` (shipped in the image). Each device owns 100 registers: site 0 (met station 100), BESS from 1000, PV from 2000, loads from 3000, POI meter 4000 and feeder meters from 4100. The layout is published as the contract `contracts/modbus/powerflow.registers.json` (`make contract`), and `GET /api/modbus/registers` lists the active site's. Details are in `docs/point-standard/README.md`.
+- **Register layout:** from the PAE point standard in `docs/point-standard/` (shipped in the image). Each device owns 100 registers: site 0 (met station 100), BESS from 1000, PV from 2000, loads from 3000, POI meter 4000 and feeder meters from 4100. A BESS, PV, load or feeder meter sits at its group base + 100 × its `modbus_slot`, fixed once stored, so removing or reordering assets never moves another device; a read of an empty block gets exception 2 (illegal address). The layout is published as the contract `contracts/modbus/powerflow.registers.json` (`make contract`), and `GET /api/modbus/registers` lists the active site's. Details are in `docs/point-standard/README.md`.
 - **Frequency:** the snapshot's `poi.hz`: nominal 60 Hz or an injected excursion, plus a seeded ± 0.02 Hz wander (a new value every sim second, `models/grid.py` on the reusable `RandomSignal`); 0 on a de-energised device.
 - **Injected conditions:** `BrkPos` (the last row of every device, IEC 61850 Dbpos) is the device's breaker; a faulted inverter reports InvSt FAULT, its cause's Alrm/Evt1 bits (PV: `FltCode`) and counts in the site's `NInvFlt`; an open POI breaker is site `GridMode` BLACKOUT; a comm-lost device's values and `Hb` freeze and the site raises DEVICE_COMM_LOSS.
 - **Values:** the CSVs' `powerflow_server` column says which points are served: `yes` (a simulation value × a unit factor), `calc` (derived: per-phase values, SunSpec state and alarm codes, energy counters, fleet totals) or `no` (reads 0). All of that code is in `src/powerflow/point_standard/`.

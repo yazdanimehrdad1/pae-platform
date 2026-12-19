@@ -5,9 +5,22 @@ import { layoutSite, type SldLive, type SldShape } from "../lib/sldLayout";
 // Single line diagram of a powerflow site: names and ratings, plus (for the active site) the live
 // breaker positions, faults, offline assets and comm loss. Draws the shapes laid out by
 // lib/sldLayout.ts; theme colours come from the Tailwind tokens, so it works in light and dark
-// mode. With onToggleBreaker, clicking a breaker opens or closes it.
+// mode. With onToggleBreaker, clicking a breaker opens or closes it. With onSelectShape (the site
+// editor), every shape is a button that picks it, and highlightOf outlines the selected element
+// and the ones with errors.
 
 type ToggleBreaker = (id: string, close: boolean) => void;
+export type ShapeHighlight = "selected" | "error" | null;
+
+const SELECT_PADDING = 6;
+const MIN_SELECT_HEIGHT = 16; // buses are thin: a taller hit area
+
+function selectBounds(shape: SldShape) {
+  const height = Math.max(shape.height, MIN_SELECT_HEIGHT) + SELECT_PADDING * 2;
+  // A bus's x is its left end; every other shape's is its centre.
+  const left = shape.kind === "bus" ? shape.x : shape.x - shape.width / 2;
+  return { x: left - SELECT_PADDING, y: shape.y - height / 2, width: shape.width + SELECT_PADDING * 2, height };
+}
 
 const ASSET_ACCENT: Record<string, string> = {
   bess: "stroke-emerald-500",
@@ -163,14 +176,59 @@ function Shape({ shape, onToggleBreaker }: { shape: SldShape; onToggleBreaker?: 
   }
 }
 
+function SelectableShape({
+  shape,
+  highlight,
+  onSelect,
+}: {
+  shape: SldShape;
+  highlight: ShapeHighlight;
+  onSelect: (shapeId: string) => void;
+}) {
+  const bounds = selectBounds(shape);
+  const select = () => onSelect(shape.id);
+  return (
+    <g
+      role="button"
+      tabIndex={0}
+      aria-label={`Edit ${shape.label}`}
+      aria-pressed={highlight === "selected"}
+      data-select-shape={shape.id}
+      data-highlight={highlight ?? undefined}
+      className="cursor-pointer outline-none [&:focus-visible>rect:first-child]:stroke-ring"
+      onClick={select}
+      onKeyDown={(event) => {
+        if (event.key === "Enter" || event.key === " ") {
+          event.preventDefault();
+          select();
+        }
+      }}
+    >
+      <rect
+        {...bounds}
+        rx={6}
+        fill="transparent"
+        className={highlight === "selected" ? "stroke-primary" : highlight === "error" ? "stroke-destructive" : "stroke-transparent"}
+        strokeWidth={2}
+        strokeDasharray={highlight === "error" ? "4 3" : undefined}
+      />
+      <Shape shape={shape} />
+    </g>
+  );
+}
+
 export function SimulationSld({
   config,
   live,
   onToggleBreaker,
+  onSelectShape,
+  highlightOf,
 }: {
   config: SiteConfig;
   live?: SldLive;
   onToggleBreaker?: ToggleBreaker;
+  onSelectShape?: (shapeId: string) => void;
+  highlightOf?: (shapeId: string) => ShapeHighlight;
 }) {
   const layout = useMemo(() => layoutSite(config, live), [config, live]);
   return (
@@ -180,7 +238,7 @@ export function SimulationSld({
         viewBox={`0 0 ${layout.width} ${layout.height}`}
         className="w-full min-w-[640px]"
         style={{ maxHeight: 900 }}
-        role="img"
+        role={onSelectShape ? "group" : "img"}
         aria-label={`Single line diagram of ${config.site?.name ?? "the site"}`}
       >
         {layout.links.map((link, index) => (
@@ -194,9 +252,13 @@ export function SimulationSld({
             strokeWidth={2}
           />
         ))}
-        {layout.shapes.map((shape) => (
-          <Shape key={shape.id} shape={shape} onToggleBreaker={onToggleBreaker} />
-        ))}
+        {layout.shapes.map((shape) =>
+          onSelectShape ? (
+            <SelectableShape key={shape.id} shape={shape} highlight={highlightOf?.(shape.id) ?? null} onSelect={onSelectShape} />
+          ) : (
+            <Shape key={shape.id} shape={shape} onToggleBreaker={onToggleBreaker} />
+          ),
+        )}
       </svg>
     </div>
   );

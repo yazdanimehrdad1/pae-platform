@@ -6,10 +6,13 @@ One Modbus server, one unit id; each device owns a 100-register chunk:
 |------------------|------|-------------------------------------------------------|
 | Site             | 0    | plant controller at 0, met station at 100 (if any PV  |
 |                  |      | is irradiance-driven); the site group ends at 499     |
-| BESS             | 1000 | BESS n at 1000 + 100·(n−1)                            |
-| PV               | 2000 | PV n at 2000 + 100·(n−1)                              |
-| Gensets / loads  | 3000 | load n at 3000 + 100·(n−1) (powerflow has no gensets) |
-| Meters / relays  | 4000 | POI meter at 4000, feeder meters from 4100            |
+| BESS             | 1000 | each BESS at 1000 + 100·slot                          |
+| PV               | 2000 | each PV at 2000 + 100·slot                            |
+| Gensets / loads  | 3000 | each load at 3000 + 100·slot (powerflow has no gensets) |
+| Meters / relays  | 4000 | POI meter at 4000, each feeder meter at 4000 + 100·slot |
+
+A slot (`modbus_slot` in the site config, 0-9; feeder meters 1-9) is fixed once stored, so
+removing or reordering assets never moves another device: the removed one leaves an empty block.
 
 Within a chunk, points are packed in CSV order, followed by common.csv's rows. Every row gets an
 address, served or not, so serving more points later never moves an existing one.
@@ -18,9 +21,22 @@ address, served or not, so serving more points later never moves an existing one
 from dataclasses import dataclass
 from enum import StrEnum
 
+from powerflow.constants.modbus_layout import (
+    MODBUS_LAYOUT_ASSET_FIRST_SLOT,
+    MODBUS_LAYOUT_FEEDER_METER_FIRST_SLOT,
+    MODBUS_LAYOUT_SLOTS_PER_GROUP,
+)
+from powerflow.core.asset_defaults import ModbusGroupLayout, ModbusLayout
 from powerflow.errors import PointStandardError
 from powerflow.point_standard.catalog import COMMON_FILE, PointRow, PointStandard
-from powerflow.site_config import PvAvailabilitySource, SiteConfig
+from powerflow.site_config import (
+    PvAvailabilitySource,
+    SiteConfig,
+    bess_slots,
+    feeder_meter_slots,
+    load_slots,
+    pv_slots,
+)
 
 CHUNK_REGISTERS = 100
 REGISTER_SPACE = 5000  # 0..4999: the five groups of 1000
@@ -96,42 +112,52 @@ def _device(standard: PointStandard, kind: DeviceKind, asset_id: str, base: int)
 def _group(
     standard: PointStandard,
     kind: DeviceKind,
-    asset_ids: list[str],
+    slots: dict[str, int],
     group_base: int,
-    first_slot: int = 0,
 ) -> list[Device]:
-    """Consecutive chunks from `group_base + first_slot·100`, within the group's 1000."""
-    if (first_slot + len(asset_ids)) * CHUNK_REGISTERS > GROUP_SIZE:
-        raise PointStandardError(
-            f"{len(asset_ids)} {kind} devices don't fit the {GROUP_SIZE}-register group at "
-            f"{group_base}"
-        )
+    """asset id → slot: each device at `group_base + slot·100` (in address order), within the
+    group's 1000."""
+    for asset_id, slot in slots.items():
+        if not 0 <= slot * CHUNK_REGISTERS < GROUP_SIZE:
+            raise PointStandardError(
+                f"{kind} {asset_id}: slot {slot} is outside the {GROUP_SIZE}-register group at "
+                f"{group_base}"
+            )
     return [
-        _device(standard, kind, asset_id, group_base + (first_slot + index) * CHUNK_REGISTERS)
-        for index, asset_id in enumerate(asset_ids)
+        _device(standard, kind, asset_id, group_base + slot * CHUNK_REGISTERS)
+        for asset_id, slot in sorted(slots.items(), key=lambda item: item[1])
     ]
+
+
+def modbus_layout() -> ModbusLayout:
+    """The groups a BESS, PV, load or feeder meter is placed in (for the site editor)."""
+
+    def group(name: str, first_slot: int) -> ModbusGroupLayout:
+        return ModbusGroupLayout(
+            base=GROUP_BASE[name], first_slot=first_slot, slots=MODBUS_LAYOUT_SLOTS_PER_GROUP
+        )
+
+    return ModbusLayout(
+        registers_per_device=CHUNK_REGISTERS,
+        bess=group("bess", MODBUS_LAYOUT_ASSET_FIRST_SLOT),
+        pv=group("pv", MODBUS_LAYOUT_ASSET_FIRST_SLOT),
+        loads=group("gen_load", MODBUS_LAYOUT_ASSET_FIRST_SLOT),
+        meters=group("meter", MODBUS_LAYOUT_FEEDER_METER_FIRST_SLOT),
+    )
 
 
 def build_layout(config: SiteConfig, standard: PointStandard) -> tuple[Device, ...]:
     """Every device of the site, at its base address."""
-    devices = _group(standard, DeviceKind.SITE, [SITE_DEVICE_ID], GROUP_BASE["site"])
+    devices = _group(standard, DeviceKind.SITE, {SITE_DEVICE_ID: 0}, GROUP_BASE["site"])
     if any(pv.availability.source is PvAvailabilitySource.IRRADIANCE for pv in config.pv):
         devices += _group(
-            standard, DeviceKind.MET_STATION, [MET_STATION_DEVICE_ID], 0, first_slot=1
+            standard, DeviceKind.MET_STATION, {MET_STATION_DEVICE_ID: 1}, GROUP_BASE["site"]
         )
+    devices += _group(standard, DeviceKind.BESS, bess_slots(config), GROUP_BASE["bess"])
+    devices += _group(standard, DeviceKind.PV, pv_slots(config), GROUP_BASE["pv"])
+    devices += _group(standard, DeviceKind.LOAD, load_slots(config), GROUP_BASE["gen_load"])
+    devices += _group(standard, DeviceKind.POI_METER, {POI_METER_DEVICE_ID: 0}, GROUP_BASE["meter"])
     devices += _group(
-        standard, DeviceKind.BESS, [bess.id for bess in config.bess], GROUP_BASE["bess"]
-    )
-    devices += _group(standard, DeviceKind.PV, [pv.id for pv in config.pv], GROUP_BASE["pv"])
-    devices += _group(
-        standard, DeviceKind.LOAD, [load.id for load in config.loads], GROUP_BASE["gen_load"]
-    )
-    devices += _group(standard, DeviceKind.POI_METER, [POI_METER_DEVICE_ID], GROUP_BASE["meter"])
-    devices += _group(
-        standard,
-        DeviceKind.FEEDER_METER,
-        [meter.id for meter in config.meters],
-        GROUP_BASE["meter"],
-        first_slot=1,
+        standard, DeviceKind.FEEDER_METER, feeder_meter_slots(config), GROUP_BASE["meter"]
     )
     return tuple(devices)

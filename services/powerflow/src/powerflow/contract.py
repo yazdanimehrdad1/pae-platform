@@ -22,7 +22,7 @@ POINTS_CONTRACT_VERSION = 1
 # Breaking: a moved offset or base, a removed point, or a changed type, scale or unit.
 REGISTERS_CONTRACT_VERSION = 1
 # Breaking: a removed site, asset or field, or a changed meaning.
-SITES_CONTRACT_VERSION = 1
+SITES_CONTRACT_VERSION = 2
 
 
 def _dump(document: object) -> str:
@@ -57,13 +57,13 @@ GROUPS = [
         "base": 0,
         "devices": "site at 0; met_station at 100 if a PV uses irradiance",
     },
-    {"group": "bess", "base": 1000, "devices": "bess n at 1000 + 100·(n−1)"},
-    {"group": "pv", "base": 2000, "devices": "pv n at 2000 + 100·(n−1)"},
-    {"group": "gen_load", "base": 3000, "devices": "load n at 3000 + 100·(n−1)"},
+    {"group": "bess", "base": 1000, "devices": "each bess at 1000 + 100·modbus_slot"},
+    {"group": "pv", "base": 2000, "devices": "each pv at 2000 + 100·modbus_slot"},
+    {"group": "gen_load", "base": 3000, "devices": "each load at 3000 + 100·modbus_slot"},
     {
         "group": "meter",
         "base": 4000,
-        "devices": "poi_meter at 4000, feeder_meter n at 4000 + 100·n",
+        "devices": "poi_meter at 4000, each feeder_meter at 4000 + 100·modbus_slot (1-9)",
     },
 ]
 
@@ -146,15 +146,12 @@ def _site_topology(config: SiteConfig, standard: PointStandard) -> dict[str, obj
         "display_name": config.site.name,
         "grid": {"vn_kv": config.grid.vn_kv, "sc_mva": config.grid.sc_mva, "x_r": config.grid.x_r},
         "poi": {"has_line": config.poi.line is not None},
-        "collectors": [
-            {"id": collector.id, "has_feeder": collector.feeder is not None}
-            for collector in config.collectors
-        ],
+        "nodes": [{"id": node.id, "has_feeder": node.feeder is not None} for node in config.nodes],
         "bess": [
             {
                 "id": bess.id,
                 "name": bess.name or bess.id,
-                "collector": bess.collector,
+                "node": bess.node,
                 "s_rated_kva": bess.inverter.s_rated_kva,
                 "p_discharge_max_kw": bess.inverter.p_discharge_max_kw,
                 "p_charge_max_kw": bess.inverter.p_charge_max_kw,
@@ -168,7 +165,7 @@ def _site_topology(config: SiteConfig, standard: PointStandard) -> dict[str, obj
             {
                 "id": pv.id,
                 "name": pv.name or pv.id,
-                "collector": pv.collector,
+                "node": pv.node,
                 "dc_kwp": pv.dc_kwp,
                 "p_max_kw": pv.inverter.p_max_kw,
                 "s_rated_kva": pv.inverter.s_rated_kva,
@@ -203,7 +200,7 @@ def _site_topology(config: SiteConfig, standard: PointStandard) -> dict[str, obj
 
 
 def render_sites_contract(standard: PointStandard, sites: dict[str, SiteConfig]) -> str:
-    """The shipped default sites' topology (assets, ratings, meters, collectors) and their
+    """The shipped default sites' topology (assets, ratings, meters, nodes) and their
     Modbus devices, for consumers that model a site from it (backend-ot's dev seed)."""
     return _dump(
         {

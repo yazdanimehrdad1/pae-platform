@@ -118,7 +118,9 @@ def json_body(method: str, path: str) -> object | None:
                 },
             ],
         }
-    if method == "put" and path == "/api/sites/{name}":
+    if method == "post" and path == "/api/sites/{name}/duplicate":
+        return {"name": "my_site"}
+    if (method, path) in (("put", "/api/sites/{name}"), ("post", "/api/sites/{name}/check")):
         site = default_sites()["1bess_1pv"].model_dump(mode="json")
         site["site"]["name"] = "My site (copy of 1bess_1pv)"
         site["simulation"]["autostart"] = False

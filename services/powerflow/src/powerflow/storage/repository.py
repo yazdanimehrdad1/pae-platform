@@ -15,7 +15,7 @@ from pydantic import BaseModel, Field
 from powerflow.conditions.scenario import EventScenario, EventScenarioCategory
 from powerflow.errors import NotFoundError
 from powerflow.site_config import SiteConfig
-from powerflow.storage.seed_data import default_active_site, default_sites
+from powerflow.storage.seed_data import default_active_site, default_site_configs, default_sites
 
 
 class SiteCategory(StrEnum):
@@ -52,6 +52,10 @@ class ConfigRepository(ABC):
     @abstractmethod
     async def delete_site(self, name: str) -> None:
         """Raises NotFoundError. Deleting the active site clears the active-site choice."""
+
+    @abstractmethod
+    async def get_default_config(self, name: str) -> SiteConfig | None:
+        """The shipped config of a default site (what it resets to); None for any other name."""
 
     @abstractmethod
     async def get_active_site(self) -> str | None: ...
@@ -95,6 +99,7 @@ class InMemoryConfigRepository(ConfigRepository):
         self._sites: dict[str, SiteConfig] = {}
         self._categories: dict[str, SiteCategory] = {}
         self._active: str | None = None
+        self._default_configs: dict[str, SiteConfig] = {}
         self._event_scenarios: dict[tuple[str, str], EventScenario] = {}
         self._scenario_categories: dict[tuple[str, str], EventScenarioCategory] = {}
 
@@ -105,6 +110,7 @@ class InMemoryConfigRepository(ConfigRepository):
         repository._sites = default_sites()
         repository._categories = dict.fromkeys(repository._sites, SiteCategory.DEFAULT)
         repository._active = default_active_site()
+        repository._default_configs = default_site_configs()
         return repository
 
     async def list_sites(self) -> list[StoredSite]:
@@ -129,6 +135,9 @@ class InMemoryConfigRepository(ConfigRepository):
             del self._scenario_categories[key]
         if self._active == name:
             self._active = None
+
+    async def get_default_config(self, name: str) -> SiteConfig | None:
+        return self._default_configs.get(name)
 
     async def get_active_site(self) -> str | None:
         return self._active

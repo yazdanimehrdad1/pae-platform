@@ -13,7 +13,7 @@ import { ProfilesPanel } from "./components/ProfilesPanel";
 import { RunControls, RunStateBadge } from "./components/RunControls";
 import { ScenariosPanel } from "./components/ScenariosPanel";
 import { SimulationSld } from "./components/SimulationSld";
-import { SiteSettingsForm } from "./components/SiteSettingsForm";
+import { SiteEditor } from "./components/editor/SiteEditor";
 import { SitesPanel } from "./components/SitesPanel";
 import {
   useActivateSite,
@@ -27,8 +27,8 @@ import type { SldLive } from "./lib/sldLayout";
 import { EDIT_ON_LARGER_SCREEN, HideOnPhone } from "@/shared/components/HideOnPhone";
 
 // The powerflow simulator: pick one of the stored sites, run it, send setpoints, and look at its
-// profiles and Modbus layout. Sites can't be created here, only selected (and a few selection
-// fields edited). Talks to powerflow through the same-origin /powerflow-api prefix.
+// profiles and Modbus layout. Site settings edits a whole stored site (assets, nodes, ratings);
+// Sites duplicates one into a new site. Talks to powerflow through the same-origin /powerflow-api prefix.
 const SimulationPage = () => {
   const sites = useSites();
   const status = useSimStatus();
@@ -151,11 +151,12 @@ const SimulationPage = () => {
         <TabsContent value="settings">
           <HideOnPhone note={EDIT_ON_LARGER_SCREEN}>
           {site.data && selected && (
-            <SiteSettingsForm
+            <SiteEditor
               key={selected}
               siteName={selected}
               config={site.data}
               isActive={selectedIsActive}
+              isDefault={sites.data.sites.some((stored) => stored.name === selected && stored.category === "default")}
               runState={runState}
             />
           )}

@@ -182,8 +182,8 @@ export function AssetsPanel({ selectedIsActive }: { selectedIsActive: boolean })
             <CardTitle className="text-base">BESS · {bess.name ?? bess.id}</CardTitle>
             <CardDescription>
               {bess.inverter.s_rated_kva} kVA · +{bess.inverter.p_discharge_max_kw} / −{bess.inverter.p_charge_max_kw} kW ·{" "}
-              {bess.battery.capacity_kwh} kWh · SoC {bess.battery.soc_min_pct ?? 5}–{bess.battery.soc_max_pct ?? 95}% · collector{" "}
-              {bess.collector ?? "mv1"}
+              {bess.battery.capacity_kwh} kWh · SoC {bess.battery.soc_min_pct ?? 5}–{bess.battery.soc_max_pct ?? 95}% · node{" "}
+              {bess.node ?? "mv1"}
             </CardDescription>
           </CardHeader>
           <CardContent>
@@ -197,7 +197,7 @@ export function AssetsPanel({ selectedIsActive }: { selectedIsActive: boolean })
             <CardTitle className="text-base">PV · {pv.name ?? pv.id}</CardTitle>
             <CardDescription>
               {pv.inverter.s_rated_kva} kVA · {pv.inverter.p_max_kw} kW · {pv.dc_kwp} kWp · {pv.availability.scenario} (
-              {pv.availability.source ?? "ac_kw"}) · collector {pv.collector ?? "mv1"}
+              {pv.availability.source ?? "ac_kw"}) · node {pv.node ?? "mv1"}
             </CardDescription>
           </CardHeader>
           <CardContent>
@@ -233,7 +233,7 @@ export function AssetsPanel({ selectedIsActive }: { selectedIsActive: boolean })
                 <TableRow key={`meter-${meter.id}`}>
                   <TableCell>Meter</TableCell>
                   <TableCell>{meter.name ?? meter.id}</TableCell>
-                  <TableCell>HV side of tx:{meter.transformer} (+ toward the collector)</TableCell>
+                  <TableCell>HV side of tx:{meter.transformer} (+ toward the node)</TableCell>
                 </TableRow>
               ))}
             </TableBody>

@@ -54,6 +54,13 @@ sites_table = Table(
     Column("category", Text, nullable=False, server_default=SiteCategory.CUSTOM.value),
     Column("updated_at", DateTime(timezone=True), nullable=False, server_default=func.now()),
 )
+default_site_configs_table = Table(
+    "default_site_configs",
+    metadata,
+    Column("name", Text, primary_key=True),
+    Column("config", JSONB, nullable=False),
+    Column("updated_at", DateTime(timezone=True), nullable=False, server_default=func.now()),
+)
 event_scenarios_table = Table(
     "event_scenarios",
     metadata,
@@ -185,6 +192,15 @@ class PostgresConfigRepository(ConfigRepository):
                     state_table.c.value["site"].astext == name,
                 )
             )
+
+    async def get_default_config(self, name: str) -> SiteConfig | None:
+        async with self._engine.connect() as connection:
+            config = await connection.scalar(
+                select(default_site_configs_table.c.config).where(
+                    default_site_configs_table.c.name == name
+                )
+            )
+        return None if config is None else _validate(SiteConfig, config, f"default config {name!r}")
 
     async def get_active_site(self) -> str | None:
         async with self._engine.connect() as connection:

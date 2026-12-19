@@ -198,11 +198,11 @@ class TestFeederMeters:
         assert meters["m_pv1"].p_kw == pytest.approx(
             snapshot.pv[0].p_kw - transformers["tx:pv1"].p_loss_kw
         )
-        collector = next(bus for bus in snapshot.buses if bus.name == "col:mv1")
-        assert meters["m_bess1"].v_kv == pytest.approx(collector.v_kv)
+        node = next(bus for bus in snapshot.buses if bus.name == "node:mv1")
+        assert meters["m_bess1"].v_kv == pytest.approx(node.v_kv)
         # I = S / (√3·V) on the HV side.
         assert meters["m_bess1"].i_a == pytest.approx(
-            meters["m_bess1"].s_kva / (math.sqrt(3) * collector.v_kv), rel=1e-3
+            meters["m_bess1"].s_kva / (math.sqrt(3) * node.v_kv), rel=1e-3
         )
         assert meters["m_bess1"].meter_state_name == "OK"
 

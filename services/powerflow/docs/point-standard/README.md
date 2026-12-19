@@ -100,7 +100,7 @@ Many revenue meters, and SunSpec meter devices, report **+ = import** (delivered
   - the `FltTms` timestamp.
 
   Every other alarm word is bitfield16.
-- **Default 16-bit scales,** sized for the reference sites (assets up to 5.5 MVA and 10 MWh, a 690 V LV bus, a 12.47 kV collector):
+- **Default 16-bit scales,** sized for the reference sites (assets up to 5.5 MVA and 10 MWh, a 690 V LV bus, a 12.47 kV node):
 
   | Quantity | Type | Scale | Resolution | Range |
   |---|---|---|---|---|
@@ -158,10 +158,13 @@ powerflow serves the simulated site as one Modbus TCP aggregator: one port (502 
 | Group | Base address | Devices (100 registers each) |
 |---|---|---|
 | Site | 0 | plant controller (`plant_controller.csv`) at 0; met station (`met_station.csv`) at 100 when a PV is irradiance-driven |
-| BESS | 1000 | BESS n at 1000 + 100·(n−1) |
-| PV | 2000 | PV n at 2000 + 100·(n−1) |
-| Gensets / loads | 3000 | load n at 3000 + 100·(n−1) (no gensets in powerflow) |
-| Meters / relays | 4000 | POI meter at 4000, feeder meters from 4100 in config order |
+| BESS | 1000 | each BESS at 1000 + 100·slot |
+| PV | 2000 | each PV at 2000 + 100·slot |
+| Gensets / loads | 3000 | each load at 3000 + 100·slot (no gensets in powerflow) |
+| Meters / relays | 4000 | POI meter at 4000, each feeder meter at 4000 + 100·slot (slots 1-9) |
+
+- **Slots:** every BESS, PV, load and feeder meter has a `modbus_slot` in the site config (0-9; feeder meters 1-9). It is written in when the site is saved (the lowest free slot for one left out) and then stays put: removing or reordering assets never moves another device.
+- **Empty slots:** a read that touches a 100-register block no device owns (e.g. a removed BESS) gets exception 2 (illegal address), like a real device with nothing there.
 
 - **Inside a chunk:** the device's CSV rows in file order, then `common.csv`'s rows. Every row gets an address whether served or not, so serving more points later moves nothing. String rows (identity text) are left out; `_<n>` rows are instance 1.
 - **Addresses** are zero-based wire addresses, and holding (FC03) and input (FC04) registers return the same values.

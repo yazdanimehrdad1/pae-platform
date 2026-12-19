@@ -10,6 +10,12 @@ from typing import Literal, Self
 
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, model_validator
 
+from powerflow.constants.modbus_layout import (
+    MODBUS_LAYOUT_ASSET_FIRST_SLOT,
+    MODBUS_LAYOUT_FEEDER_METER_FIRST_SLOT,
+    MODBUS_LAYOUT_SLOTS_PER_GROUP,
+)
+
 # A transformer's rated voltage may differ from the bus it connects to by at most this fraction.
 VOLTAGE_MATCH_TOLERANCE = 0.01
 POI_BUS_ID = "poi"
@@ -97,10 +103,16 @@ class PoiConfig(StrictModel):
     )
 
 
-class CollectorConfig(StrictModel):
-    """An MV collector bus. Without a feeder it is tied to the POI bus by a closed switch."""
+class NodeConfig(StrictModel):
+    """An MV node (a bus), hanging from the POI bus or from another node (a chain): by its
+    feeder line, or without one by a closed switch."""
 
     id: str = Field(min_length=1, pattern=r"^[A-Za-z0-9_-]+$")
+    connected_to: str = Field(
+        default=POI_BUS_ID,
+        description='"poi", or the id of the node this one hangs from. Nodes form a '
+        "tree: every chain ends at the POI (no loops).",
+    )
     feeder: LineConfig | None = None
 
 
@@ -190,11 +202,27 @@ class BatteryConfig(StrictModel):
 
 AssetId = str
 
+MODBUS_SLOT_DESCRIPTION = (
+    "The device's 100-register block in its Modbus group (address = group base + 100 x slot). "
+    "Fixed once assigned, so removing or reordering assets never moves another device. Omitted: "
+    "the lowest free slot, written into the stored site."
+)
+
+
+def _asset_modbus_slot() -> int | None:
+    return Field(
+        default=None,
+        ge=MODBUS_LAYOUT_ASSET_FIRST_SLOT,
+        lt=MODBUS_LAYOUT_SLOTS_PER_GROUP,
+        description=MODBUS_SLOT_DESCRIPTION,
+    )
+
 
 class BessConfig(StrictModel):
     id: AssetId = Field(min_length=1, pattern=r"^[A-Za-z0-9_-]+$")
     name: str | None = None
-    collector: str = "mv1"
+    modbus_slot: int | None = _asset_modbus_slot()
+    node: str = "mv1"
     inverter: BessInverterConfig
     battery: BatteryConfig
     transformer: TransformerConfig
@@ -243,7 +271,8 @@ class PvInverterConfig(StrictModel):
 class PvConfig(StrictModel):
     id: AssetId = Field(min_length=1, pattern=r"^[A-Za-z0-9_-]+$")
     name: str | None = None
-    collector: str = "mv1"
+    modbus_slot: int | None = _asset_modbus_slot()
+    node: str = "mv1"
     dc_kwp: float = Field(gt=0)
     loss_factor: float = Field(default=0.0, ge=0, lt=1, description="Fraction lost before AC.")
     inverter: PvInverterConfig
@@ -263,7 +292,8 @@ class NoiseConfig(StrictModel):
 class LoadConfig(StrictModel):
     id: AssetId = Field(min_length=1, pattern=r"^[A-Za-z0-9_-]+$")
     name: str | None = None
-    bus: str = Field(default=POI_BUS_ID, description='"poi" or a collector id.')
+    modbus_slot: int | None = _asset_modbus_slot()
+    bus: str = Field(default=POI_BUS_ID, description='"poi" or a node id.')
     profile: ProfileRef
     noise: NoiseConfig | None = None
     transformer: TransformerConfig | None = Field(
@@ -281,6 +311,12 @@ class MeterConfig(StrictModel):
 
     id: str = Field(min_length=1, pattern=r"^[A-Za-z0-9_-]+$")
     name: str | None = None
+    modbus_slot: int | None = Field(
+        default=None,
+        ge=MODBUS_LAYOUT_FEEDER_METER_FIRST_SLOT,
+        lt=MODBUS_LAYOUT_SLOTS_PER_GROUP,
+        description=MODBUS_SLOT_DESCRIPTION + " Slot 0 is the POI meter's.",
+    )
     transformer: AssetId = Field(
         description="The BESS, PV or load (with a transformer) whose transformer is metered."
     )
@@ -308,8 +344,11 @@ class InterfacesConfig(StrictModel):
     dnp3: InterfaceToggle = Field(default_factory=InterfaceToggle)
 
 
-def _default_collectors() -> list[CollectorConfig]:
-    return [CollectorConfig(id="mv1")]
+ModbusSlotted = BessConfig | PvConfig | LoadConfig | MeterConfig
+
+
+def _default_nodes() -> list[NodeConfig]:
+    return [NodeConfig(id="mv1")]
 
 
 def _close(value: float, reference: float) -> bool:
@@ -317,14 +356,14 @@ def _close(value: float, reference: float) -> bool:
 
 
 class SiteConfig(StrictModel):
-    """A grid-connected site: the utility feeder, the POI, MV collectors and N BESS/PV/loads."""
+    """A grid-connected site: the utility feeder, the POI, MV nodes and N BESS/PV/loads."""
 
     schema_version: Literal[1] = 1
     site: SiteInfo = Field(default_factory=SiteInfo)
     simulation: SimulationConfig = Field(default_factory=SimulationConfig)
     grid: GridConfig = Field(default_factory=GridConfig)
     poi: PoiConfig = Field(default_factory=PoiConfig)
-    collectors: list[CollectorConfig] = Field(default_factory=_default_collectors, min_length=1)
+    nodes: list[NodeConfig] = Field(default_factory=_default_nodes, min_length=1)
     bess: list[BessConfig] = Field(default_factory=list)
     pv: list[PvConfig] = Field(default_factory=list)
     loads: list[LoadConfig] = Field(default_factory=list)
@@ -333,11 +372,12 @@ class SiteConfig(StrictModel):
 
     @model_validator(mode="after")
     def _references(self) -> Self:
-        collector_ids = [collector.id for collector in self.collectors]
-        if len(set(collector_ids)) != len(collector_ids):
-            raise ValueError("collector ids must be unique")
-        if POI_BUS_ID in collector_ids:
-            raise ValueError(f'"{POI_BUS_ID}" is reserved and can\'t be a collector id')
+        node_ids = [node.id for node in self.nodes]
+        if len(set(node_ids)) != len(node_ids):
+            raise ValueError("node ids must be unique")
+        if POI_BUS_ID in node_ids:
+            raise ValueError(f'"{POI_BUS_ID}" is reserved and can\'t be a node id')
+        self._check_node_chains()
 
         asset_ids = [asset.id for asset in [*self.bess, *self.pv, *self.loads]]
         duplicates = sorted({asset_id for asset_id in asset_ids if asset_ids.count(asset_id) > 1})
@@ -348,16 +388,57 @@ class SiteConfig(StrictModel):
             raise ValueError(f'"{POI_BUS_ID}" is reserved and can\'t be an asset id')
 
         for asset in [*self.bess, *self.pv]:
-            if asset.collector not in collector_ids:
-                raise ValueError(f"{asset.id}: unknown collector {asset.collector!r}")
+            if asset.node not in node_ids:
+                raise ValueError(f"{asset.id}: unknown node {asset.node!r}")
             self._check_step_up(asset.id, asset.transformer, asset.inverter.v_lv_kv)
         for load in self.loads:
-            if load.bus != POI_BUS_ID and load.bus not in collector_ids:
+            if load.bus != POI_BUS_ID and load.bus not in node_ids:
                 raise ValueError(f"{load.id}: unknown bus {load.bus!r}")
             if load.transformer is not None:
                 self._check_hv(load.id, load.transformer)
         self._check_meters()
+        self._check_modbus_slots()
         return self
+
+    def _check_node_chains(self) -> None:
+        """Every node hangs from the POI or an existing node, and following them up
+        always reaches the POI (no loops)."""
+        parents = {node.id: node.connected_to for node in self.nodes}
+        for node_id, parent in parents.items():
+            if parent == node_id:
+                raise ValueError(f"node {node_id}: can't be connected to itself")
+            if parent != POI_BUS_ID and parent not in parents:
+                raise ValueError(f"node {node_id}: unknown node {parent!r}")
+        for node_id in parents:
+            chain: list[str] = []
+            current = node_id
+            while current != POI_BUS_ID:
+                if current in chain:
+                    loop = " → ".join([*chain[chain.index(current) :], current])
+                    raise ValueError(
+                        f"nodes connect in a loop ({loop}): a chain must end at the POI"
+                    )
+                chain.append(current)
+                current = parents[current]
+
+    def _check_modbus_slots(self) -> None:
+        groups: list[tuple[str, list[ModbusSlotted], int]] = [
+            ("bess", list(self.bess), MODBUS_LAYOUT_ASSET_FIRST_SLOT),
+            ("pv", list(self.pv), MODBUS_LAYOUT_ASSET_FIRST_SLOT),
+            ("loads", list(self.loads), MODBUS_LAYOUT_ASSET_FIRST_SLOT),
+            ("meters", list(self.meters), MODBUS_LAYOUT_FEEDER_METER_FIRST_SLOT),
+        ]
+        for group_name, members, first_slot in groups:
+            free_slots = MODBUS_LAYOUT_SLOTS_PER_GROUP - first_slot
+            if len(members) > free_slots:
+                raise ValueError(
+                    f"{group_name}: {len(members)} don't fit the Modbus layout (at most "
+                    f"{free_slots})"
+                )
+            taken = [member.modbus_slot for member in members if member.modbus_slot is not None]
+            duplicates = sorted({slot for slot in taken if taken.count(slot) > 1})
+            if duplicates:
+                raise ValueError(f"{group_name}: modbus_slot used more than once: {duplicates}")
 
     def _check_meters(self) -> None:
         meter_ids = [meter.id for meter in self.meters]

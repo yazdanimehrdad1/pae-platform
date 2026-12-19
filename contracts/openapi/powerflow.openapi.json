@@ -89,6 +89,72 @@
         "title": "AlarmResetChange",
         "type": "object"
       },
+      "AssetDefaults": {
+        "description": "One ready-to-add item of each kind for this site. A null item can't be added now: its\nModbus group is full, or (meter) every BESS/PV/load transformer already has a meter.",
+        "properties": {
+          "bess": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BessConfig"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "line": {
+            "$ref": "#/components/schemas/LineConfig",
+            "description": "Starting values for a line the user adds: a node's feeder or the POI line."
+          },
+          "load": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LoadConfig"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "meter": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MeterConfig"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "modbus_layout": {
+            "$ref": "#/components/schemas/ModbusLayout"
+          },
+          "node": {
+            "$ref": "#/components/schemas/NodeConfig"
+          },
+          "pv": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PvConfig"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "bess",
+          "pv",
+          "load",
+          "node",
+          "meter",
+          "line",
+          "modbus_layout"
+        ],
+        "title": "AssetDefaults",
+        "type": "object"
+      },
       "AssetFaultChange": {
         "additionalProperties": false,
         "properties": {
@@ -744,11 +810,6 @@
             "$ref": "#/components/schemas/BreakerConfig",
             "description": "Breaker on the HV side of the step-up transformer."
           },
-          "collector": {
-            "default": "mv1",
-            "title": "Collector",
-            "type": "string"
-          },
           "id": {
             "minLength": 1,
             "pattern": "^[A-Za-z0-9_-]+$",
@@ -757,6 +818,20 @@
           },
           "inverter": {
             "$ref": "#/components/schemas/BessInverterConfig"
+          },
+          "modbus_slot": {
+            "anyOf": [
+              {
+                "exclusiveMaximum": 10.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The device's 100-register block in its Modbus group (address = group base + 100 x slot). Fixed once assigned, so removing or reordering assets never moves another device. Omitted: the lowest free slot, written into the stored site.",
+            "title": "Modbus Slot"
           },
           "name": {
             "anyOf": [
@@ -768,6 +843,11 @@
               }
             ],
             "title": "Name"
+          },
+          "node": {
+            "default": "mv1",
+            "title": "Node",
+            "type": "string"
           },
           "transformer": {
             "$ref": "#/components/schemas/TransformerConfig"
@@ -1176,33 +1256,6 @@
           "angle_deg"
         ],
         "title": "BusMeasurement",
-        "type": "object"
-      },
-      "CollectorConfig": {
-        "additionalProperties": false,
-        "description": "An MV collector bus. Without a feeder it is tied to the POI bus by a closed switch.",
-        "properties": {
-          "feeder": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/LineConfig"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "id": {
-            "minLength": 1,
-            "pattern": "^[A-Za-z0-9_-]+$",
-            "title": "Id",
-            "type": "string"
-          }
-        },
-        "required": [
-          "id"
-        ],
-        "title": "CollectorConfig",
         "type": "object"
       },
       "CommLossChange": {
@@ -2487,7 +2540,7 @@
           },
           "bus": {
             "default": "poi",
-            "description": "\"poi\" or a collector id.",
+            "description": "\"poi\" or a node id.",
             "title": "Bus",
             "type": "string"
           },
@@ -2496,6 +2549,20 @@
             "pattern": "^[A-Za-z0-9_-]+$",
             "title": "Id",
             "type": "string"
+          },
+          "modbus_slot": {
+            "anyOf": [
+              {
+                "exclusiveMaximum": 10.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The device's 100-register block in its Modbus group (address = group base + 100 x slot). Fixed once assigned, so removing or reordering assets never moves another device. Omitted: the lowest free slot, written into the stored site.",
+            "title": "Modbus Slot"
           },
           "name": {
             "anyOf": [
@@ -2630,6 +2697,20 @@
             "pattern": "^[A-Za-z0-9_-]+$",
             "title": "Id",
             "type": "string"
+          },
+          "modbus_slot": {
+            "anyOf": [
+              {
+                "exclusiveMaximum": 10.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The device's 100-register block in its Modbus group (address = group base + 100 x slot). Fixed once assigned, so removing or reordering assets never moves another device. Omitted: the lowest free slot, written into the stored site. Slot 0 is the POI meter's.",
+            "title": "Modbus Slot"
           },
           "name": {
             "anyOf": [
@@ -2767,6 +2848,32 @@
         "title": "ModbusDevice",
         "type": "object"
       },
+      "ModbusGroupLayout": {
+        "properties": {
+          "base": {
+            "description": "The group's first register address.",
+            "title": "Base",
+            "type": "integer"
+          },
+          "first_slot": {
+            "description": "The lowest slot a device of this group may take.",
+            "title": "First Slot",
+            "type": "integer"
+          },
+          "slots": {
+            "description": "Slots in the group: 0 to slots - 1 (from first_slot).",
+            "title": "Slots",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "base",
+          "first_slot",
+          "slots"
+        ],
+        "title": "ModbusGroupLayout",
+        "type": "object"
+      },
       "ModbusInterfaceConfig": {
         "additionalProperties": false,
         "description": "The Modbus TCP server: one read-only aggregator laid out by the PAE point standard (see\nGET /api/modbus/registers). Started or stopped when the site is activated or saved.",
@@ -2778,6 +2885,37 @@
           }
         },
         "title": "ModbusInterfaceConfig",
+        "type": "object"
+      },
+      "ModbusLayout": {
+        "description": "Where a BESS, PV, load or feeder meter sits on Modbus: group base + slot ×\nregisters_per_device.",
+        "properties": {
+          "bess": {
+            "$ref": "#/components/schemas/ModbusGroupLayout"
+          },
+          "loads": {
+            "$ref": "#/components/schemas/ModbusGroupLayout"
+          },
+          "meters": {
+            "$ref": "#/components/schemas/ModbusGroupLayout",
+            "description": "Feeder meters (the POI meter holds slot 0)."
+          },
+          "pv": {
+            "$ref": "#/components/schemas/ModbusGroupLayout"
+          },
+          "registers_per_device": {
+            "title": "Registers Per Device",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "registers_per_device",
+          "bess",
+          "pv",
+          "loads",
+          "meters"
+        ],
+        "title": "ModbusLayout",
         "type": "object"
       },
       "ModbusRegister": {
@@ -2871,6 +3009,39 @@
           "devices"
         ],
         "title": "ModbusRegistersResponse",
+        "type": "object"
+      },
+      "NodeConfig": {
+        "additionalProperties": false,
+        "description": "An MV node (a bus), hanging from the POI bus or from another node (a chain): by its\nfeeder line, or without one by a closed switch.",
+        "properties": {
+          "connected_to": {
+            "default": "poi",
+            "description": "\"poi\", or the id of the node this one hangs from. Nodes form a tree: every chain ends at the POI (no loops).",
+            "title": "Connected To",
+            "type": "string"
+          },
+          "feeder": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LineConfig"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "id": {
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9_-]+$",
+            "title": "Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "title": "NodeConfig",
         "type": "object"
       },
       "NoiseConfig": {
@@ -3006,7 +3177,7 @@
             "type": "number"
           },
           "p_loss_total_kw": {
-            "description": "Site losses: transformers + collector feeders.",
+            "description": "Site losses: transformers + feeder lines.",
             "title": "P Loss Total Kw",
             "type": "number"
           },
@@ -3490,11 +3661,6 @@
             "$ref": "#/components/schemas/BreakerConfig",
             "description": "Breaker on the HV side of the step-up transformer."
           },
-          "collector": {
-            "default": "mv1",
-            "title": "Collector",
-            "type": "string"
-          },
           "dc_kwp": {
             "exclusiveMinimum": 0.0,
             "title": "Dc Kwp",
@@ -3517,6 +3683,20 @@
             "title": "Loss Factor",
             "type": "number"
           },
+          "modbus_slot": {
+            "anyOf": [
+              {
+                "exclusiveMaximum": 10.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The device's 100-register block in its Modbus group (address = group base + 100 x slot). Fixed once assigned, so removing or reordering assets never moves another device. Omitted: the lowest free slot, written into the stored site.",
+            "title": "Modbus Slot"
+          },
           "name": {
             "anyOf": [
               {
@@ -3527,6 +3707,11 @@
               }
             ],
             "title": "Name"
+          },
+          "node": {
+            "default": "mv1",
+            "title": "Node",
+            "type": "string"
           },
           "transformer": {
             "$ref": "#/components/schemas/TransformerConfig"
@@ -4389,21 +4574,13 @@
       },
       "SiteConfig": {
         "additionalProperties": false,
-        "description": "A grid-connected site: the utility feeder, the POI, MV collectors and N BESS/PV/loads.",
+        "description": "A grid-connected site: the utility feeder, the POI, MV nodes and N BESS/PV/loads.",
         "properties": {
           "bess": {
             "items": {
               "$ref": "#/components/schemas/BessConfig"
             },
             "title": "Bess",
-            "type": "array"
-          },
-          "collectors": {
-            "items": {
-              "$ref": "#/components/schemas/CollectorConfig"
-            },
-            "minItems": 1,
-            "title": "Collectors",
             "type": "array"
           },
           "grid": {
@@ -4424,6 +4601,14 @@
               "$ref": "#/components/schemas/MeterConfig"
             },
             "title": "Meters",
+            "type": "array"
+          },
+          "nodes": {
+            "items": {
+              "$ref": "#/components/schemas/NodeConfig"
+            },
+            "minItems": 1,
+            "title": "Nodes",
             "type": "array"
           },
           "poi": {
@@ -4450,6 +4635,37 @@
           }
         },
         "title": "SiteConfig",
+        "type": "object"
+      },
+      "SiteDuplicateRequest": {
+        "properties": {
+          "name": {
+            "description": "The new site's name.",
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "title": "SiteDuplicateRequest",
+        "type": "object"
+      },
+      "SiteEditCheck": {
+        "properties": {
+          "stale_event_scenarios": {
+            "description": "The site's event scenarios that fit it as stored but not as edited (e.g. they fault a removed BESS). Saving still works; they are listed as invalid until they are fixed or the asset comes back.",
+            "items": {
+              "$ref": "#/components/schemas/StaleEventScenario"
+            },
+            "title": "Stale Event Scenarios",
+            "type": "array"
+          }
+        },
+        "required": [
+          "stale_event_scenarios"
+        ],
+        "title": "SiteEditCheck",
         "type": "object"
       },
       "SiteInfo": {
@@ -4625,6 +4841,32 @@
           "speed"
         ],
         "title": "SpeedRequest",
+        "type": "object"
+      },
+      "StaleEventScenario": {
+        "properties": {
+          "category": {
+            "$ref": "#/components/schemas/EventScenarioCategory"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "problems": {
+            "description": "What no longer fits the edited site.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Problems",
+            "type": "array"
+          }
+        },
+        "required": [
+          "name",
+          "category",
+          "problems"
+        ],
+        "title": "StaleEventScenario",
         "type": "object"
       },
       "StartRequest": {
@@ -4930,7 +5172,7 @@
   "info": {
     "description": "Grid-connected microgrid power flow simulator (pandapower, balanced positive sequence,\nquasi-static). The EMS writes setpoints; every step the simulator applies the asset limits,\nsolves the network and publishes a measurement snapshot.\n\n**Sign conventions**\n- BESS / PV P and Q: generator convention. P > 0 injects (BESS discharging, PV producing),\n  P < 0 is a charging BESS. Q > 0 injects vars.\n- Load P and Q: P > 0 consumes, Q > 0 consumes vars (lagging).\n- POI: P > 0 exports to the utility, P < 0 imports. The same for Q.\n- Transformers: P/Q > 0 flows toward the grid (LV → HV).\n- pf = |P|/S, signed with Q in the element's own convention.\n\n**Units:** kW, kvar, kVA, kWh, kV (line-to-line), pu where noted, s.\n\n**Points:** `<asset_type>.<asset_id>.<point>`, listed at GET /api/points.\n",
     "title": "powerflow",
-    "version": "0.6.0"
+    "version": "0.7.0"
   },
   "openapi": "3.1.0",
   "paths": {
@@ -7073,7 +7315,7 @@
         ]
       },
       "put": {
-        "description": "Validated (schema, references, profile scenarios exist) before it's written. Saving the active site reloads it and restarts its protocol interfaces, so the simulation must be stopped (409 otherwise).",
+        "description": "Validated (schema, references, profile scenarios exist) before it's written. Every BESS, PV, load and feeder meter is stored with its `modbus_slot` (one left out gets the lowest free slot). Saving the active site reloads it and restarts its protocol interfaces, so the simulation must be stopped (409 otherwise). Event scenarios an edit makes stale don't block it: see POST /api/sites/{name}/check.",
         "operationId": "put_site_api_sites__name__put",
         "parameters": [
           {
@@ -7202,6 +7444,278 @@
           }
         },
         "summary": "Load a stored site (only while stopped)",
+        "tags": [
+          "sites"
+        ]
+      }
+    },
+    "/api/sites/{name}/asset-defaults": {
+      "get": {
+        "description": "One BESS, PV, load, node and feeder meter ready to add to the stored site: a free id and Modbus slot, the first node, transformers matched to the grid voltage, reference ratings. A null item can't be added (its Modbus group is full, or no transformer is left to meter).",
+        "operationId": "get_asset_defaults_api_sites__name__asset_defaults_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "title": "Name",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssetDefaults"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "No such site or scenario."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not allowed now (running, or in use)."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Invalid name or content."
+          }
+        },
+        "summary": "Starting values for an asset added to a site",
+        "tags": [
+          "sites"
+        ]
+      }
+    },
+    "/api/sites/{name}/check": {
+      "post": {
+        "description": "Validates the config as PUT /api/sites/{name} would (422 if it can't be saved) without saving it, and lists the site's event scenarios the edit would make stale. A name with no stored site is a new site (no scenarios).",
+        "operationId": "check_site_api_sites__name__check_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "title": "Name",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SiteConfig"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SiteEditCheck"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "No such site or scenario."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not allowed now (running, or in use)."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Invalid name or content."
+          }
+        },
+        "summary": "Check an edited site before saving it",
+        "tags": [
+          "sites"
+        ]
+      }
+    },
+    "/api/sites/{name}/default-config": {
+      "get": {
+        "description": "The config the default site shipped with (404 for a custom site). Saving it with PUT /api/sites/{name} resets the site; its event scenarios are left as they are.",
+        "operationId": "get_default_config_api_sites__name__default_config_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "title": "Name",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SiteConfig"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "No such site or scenario."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not allowed now (running, or in use)."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Invalid name or content."
+          }
+        },
+        "summary": "A default site's shipped config",
+        "tags": [
+          "sites"
+        ]
+      }
+    },
+    "/api/sites/{name}/duplicate": {
+      "post": {
+        "description": "Stores a copy of the site's config as a new custom site (409 if the name is taken). Its event scenarios are not copied.",
+        "operationId": "duplicate_site_api_sites__name__duplicate_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "title": "Name",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SiteDuplicateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SiteConfig"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "No such site or scenario."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not allowed now (running, or in use)."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Invalid name or content."
+          }
+        },
+        "summary": "Copy a site under a new name",
         "tags": [
           "sites"
         ]

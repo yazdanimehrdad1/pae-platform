@@ -26,6 +26,7 @@ from powerflow.interfaces.modbus.adapter import ModbusAdapter
 from powerflow.network.pandapower_solver import PandapowerSolver
 from powerflow.point_standard import load_point_standard
 from powerflow.point_standard.expectations import expected_point_check
+from powerflow.point_standard.layout import modbus_layout
 from powerflow.settings import settings
 from powerflow.site_config import SiteConfig
 from powerflow.storage import ConfigRepository, ProfileStore
@@ -38,7 +39,7 @@ from powerflow.storage.postgres import (
 
 # The OpenAPI `info.version` is this service's contract version: bump it for a breaking change
 # (see contracts/README.md).
-API_VERSION = "0.6.0"
+API_VERSION = "0.7.0"
 DESCRIPTION = """\
 Grid-connected microgrid power flow simulator (pandapower, balanced positive sequence,
 quasi-static). The EMS writes setpoints; every step the simulator applies the asset limits,
@@ -95,7 +96,7 @@ def create_app(
         runtime = SiteRuntime.build(config, profile_store, PandapowerSolver)
         engine = Engine(runtime, PandapowerSolver, profile_store)
         setpoints = SetpointService(engine)
-        library = SiteLibrary(store, profile_store, engine, active_site)
+        library = SiteLibrary(store, profile_store, engine, active_site, modbus_layout())
         point_standard = load_point_standard(settings.resolved_point_standard_dir())
         context = AdapterContext(
             engine=engine,

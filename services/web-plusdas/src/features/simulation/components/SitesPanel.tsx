@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useMutation } from "@tanstack/react-query";
-import { Trash2 } from "lucide-react";
+import { Copy, Trash2 } from "lucide-react";
 import { powerflowApi } from "@/api";
 import { getErrorMessage } from "@/api/client";
 import type { RunState, SiteList } from "@/api/types/powerflow";
@@ -20,6 +20,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { toast } from "@/shared/hooks/useToast";
 import { useActivateSite, useRefreshPowerflow } from "../hooks/usePowerflow";
+import { DuplicateSiteDialog } from "./DuplicateSiteDialog";
 
 interface Props {
   sites: SiteList;
@@ -32,6 +33,7 @@ function StoredSites({ sites, selected, runState, onSelect }: Props) {
   const refresh = useRefreshPowerflow();
   const activate = useActivateSite();
   const [deleting, setDeleting] = useState<string | null>(null);
+  const [duplicating, setDuplicating] = useState<string | null>(null);
   const remove = useMutation({
     mutationFn: (name: string) => powerflowApi.deleteSite(name),
     onSuccess: (_result, name) => {
@@ -48,7 +50,8 @@ function StoredSites({ sites, selected, runState, onSelect }: Props) {
         <CardTitle>Stored sites</CardTitle>
         <CardDescription>
           Site configurations stored in powerflow's database, the only place they live. One is active (loaded
-          into the simulator). Default sites ship with powerflow: they can be edited but not deleted.
+          into the simulator). Default sites ship with powerflow: they can be edited but not deleted. Duplicate
+          one to start a new site from it, then change it in Site settings.
         </CardDescription>
       </CardHeader>
       <CardContent>
@@ -92,6 +95,15 @@ function StoredSites({ sites, selected, runState, onSelect }: Props) {
                       size="sm"
                       variant="outline"
                       className="gap-1"
+                      aria-label={`Duplicate ${name}`}
+                      onClick={() => setDuplicating(name)}
+                    >
+                      <Copy className="w-4 h-4" /> Duplicate
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      className="gap-1"
                       disabled={isDefault || isActive || isStoredActive || remove.isPending}
                       title={isDefault ? "Default sites can't be deleted" : undefined}
                       aria-label={`Delete ${name}`}
@@ -105,6 +117,14 @@ function StoredSites({ sites, selected, runState, onSelect }: Props) {
             })}
           </TableBody>
         </Table>
+        {duplicating && (
+          <DuplicateSiteDialog
+            source={duplicating}
+            taken={sites.sites.map((site) => site.name)}
+            onClose={() => setDuplicating(null)}
+            onCreated={onSelect}
+          />
+        )}
         <AlertDialog open={deleting !== null} onOpenChange={(open) => !open && setDeleting(null)}>
           <AlertDialogContent>
             <AlertDialogHeader>
@@ -125,7 +145,7 @@ function StoredSites({ sites, selected, runState, onSelect }: Props) {
   );
 }
 
-// The stored sites (powerflow's database is the only store): activate or delete one.
+// The stored sites (powerflow's database is the only store): activate, duplicate or delete one.
 export function SitesPanel(props: Props) {
   return <StoredSites {...props} />;
 }

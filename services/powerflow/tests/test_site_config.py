@@ -38,7 +38,7 @@ def test_reference_site_matches_the_spec() -> None:
 def test_defaults_fill_in() -> None:
     config = SiteConfig.model_validate({})
     assert config.grid.vn_kv == 12.47
-    assert [collector.id for collector in config.collectors] == ["mv1"]
+    assert [node.id for node in config.nodes] == ["mv1"]
     assert config.simulation.step_s == 1.0
 
 
@@ -67,7 +67,7 @@ def mutate(path: list[str | int], value: Any) -> dict[str, Any]:
     ("path", "value", "message"),
     [
         (["bess", 1, "id"], "bess1", "unique"),
-        (["bess", 0, "collector"], "nope", "unknown collector"),
+        (["bess", 0, "node"], "nope", "unknown node"),
         (["loads", 0, "bus"], "nope", "unknown bus"),
         (["bess", 0, "transformer", "vn_hv_kv"], 13.8, "vn_hv_kv"),
         (["bess", 0, "transformer", "vn_lv_kv"], 0.48, "vn_lv_kv"),
@@ -111,6 +111,45 @@ def test_invalid_meters_are_rejected(meters: list[dict[str, str]], message: str)
     raw["meters"] = meters
     with pytest.raises(ValidationError, match=message):
         SiteConfig.model_validate(raw)
+
+
+def chain_of(nodes: list[dict[str, Any]]) -> dict[str, Any]:
+    raw = site_config_dict()
+    raw["nodes"] = nodes
+    return raw
+
+
+def test_a_node_can_hang_from_another() -> None:
+    config = SiteConfig.model_validate(
+        chain_of(
+            [
+                {"id": "mv1"},
+                {"id": "mv2", "connected_to": "mv1"},
+                {"id": "mv3", "connected_to": "mv2"},
+            ]
+        )
+    )
+    assert [node.connected_to for node in config.nodes] == ["poi", "mv1", "mv2"]
+
+
+@pytest.mark.parametrize(
+    ("nodes", "message"),
+    [
+        ([{"id": "mv1", "connected_to": "mv1"}], "can't be connected to itself"),
+        ([{"id": "mv1", "connected_to": "nope"}], "unknown node 'nope'"),
+        (
+            [
+                {"id": "mv1"},
+                {"id": "mv2", "connected_to": "mv3"},
+                {"id": "mv3", "connected_to": "mv2"},
+            ],
+            "loop",
+        ),
+    ],
+)
+def test_node_chains_must_end_at_the_poi(nodes: list[dict[str, Any]], message: str) -> None:
+    with pytest.raises(ValidationError, match=message):
+        SiteConfig.model_validate(chain_of(nodes))
 
 
 def test_a_load_transformer_can_be_metered() -> None:

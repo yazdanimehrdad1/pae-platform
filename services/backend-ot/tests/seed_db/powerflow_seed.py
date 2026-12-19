@@ -108,10 +108,10 @@ from schemas.tests_models import (
 )
 from schemas.tests_models.powerflow_contract import (
     PowerflowBess,
-    PowerflowCollector,
     PowerflowDeviceKind,
     PowerflowDeviceRef,
     PowerflowLoad,
+    PowerflowNode,
     PowerflowPv,
 )
 
@@ -392,7 +392,7 @@ def _transformer_rating(s_rated_kva: float, vn_hv_kv: float, vn_lv_kv: float) ->
 def build_sld(site_key: str, site: PowerflowSite, point_id: PointIdResolver,
               device_id: DeviceIdResolver) -> SiteSld:
     """The site's single line diagram, top to bottom the way powerflow builds its network:
-    utility, POI (line), POI meter and breaker, POI bus (and loads on it), each collector's tie
+    utility, POI (line), POI meter and breaker, POI bus (and loads on it), each node's tie
     and bus, then per asset its feeder meter, breaker, step-up transformer and the asset."""
     devices = {(device.kind, device.asset_id): device for device in site.devices}
     meters_by_asset = {meter.asset: meter for meter in site.meters}
@@ -412,14 +412,14 @@ def build_sld(site_key: str, site: PowerflowSite, point_id: PointIdResolver,
         connections.extend(SldConnection(from_id=a, to_id=b) for a, b in zip(chain, chain[1:], strict=False))
 
     poi_loads = [load for load in site.loads if load.bus == "poi"]
-    groups: list[tuple[PowerflowCollector, list[tuple[AssetKind, PowerflowBess | PowerflowPv | PowerflowLoad]]]] = [
+    groups: list[tuple[PowerflowNode, list[tuple[AssetKind, PowerflowBess | PowerflowPv | PowerflowLoad]]]] = [
         (
-            collector,
-            [("bess", item) for item in site.bess if item.collector == collector.id]
-            + [("pv", item) for item in site.pv if item.collector == collector.id]
-            + [("load", item) for item in site.loads if item.bus == collector.id],
+            site_node,
+            [("bess", item) for item in site.bess if item.node == site_node.id]
+            + [("pv", item) for item in site.pv if item.node == site_node.id]
+            + [("load", item) for item in site.loads if item.bus == site_node.id],
         )
-        for collector in site.collectors
+        for site_node in site.nodes
     ]
     columns = len(poi_loads) + sum(max(len(assets), 1) for _, assets in groups)
     centre = (columns - 1) / 2
@@ -474,15 +474,15 @@ def build_sld(site_key: str, site: PowerflowSite, point_id: PointIdResolver,
                      "load")
         column += 1
 
-    for collector, assets in groups:
+    for site_node, assets in groups:
         span = max(len(assets), 1)
         middle = column + (span - 1) / 2
-        tie = f"tie_{collector.id}"
+        tie = f"tie_{site_node.id}"
         nodes.append(SldNode(id=tie, type="switch",
-                             name=f"{collector.id} feeder" if collector.has_feeder else f"{collector.id} tie",
+                             name=f"{site_node.id} feeder" if site_node.has_feeder else f"{site_node.id} tie",
                              col=middle, row=5))
-        bus = f"bus_{collector.id}"
-        buses.append(SldBus(id=bus, name=f"{collector.id} bus", voltage=grid_kv, row=6,
+        bus = f"bus_{site_node.id}"
+        buses.append(SldBus(id=bus, name=f"{site_node.id} bus", voltage=grid_kv, row=6,
                             col_start=column - 0.5, col_end=column + span - 0.5))
         connect("poi_bus", tie, bus)
         for index, (kind, item) in enumerate(assets):
@@ -930,7 +930,7 @@ def build_dashboards(site_key: str, site: PowerflowSite, registers: PowerflowReg
                 "shows 59.5-60.5 Hz.",
                 f"- **Voltage**: nominal {site.grid.vn_kv:g} kV line to line; the chart shows ±10 %.",
                 "- **Assets** is the sum of BESS 1, BESS 2 and PV, measured at their inverters.",
-                "- **Feeders**: one meter per asset, between the asset and its collector bus.",
+                "- **Feeders**: one meter per asset, between the asset and its node bus.",
             ),
         ],
     )
