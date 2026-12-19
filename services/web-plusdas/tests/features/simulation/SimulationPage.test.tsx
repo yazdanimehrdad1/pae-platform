@@ -1,11 +1,23 @@
 // @vitest-environment jsdom
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { powerflowApi } from '@/api';
 import type { AutoDispatchBess, AutoDispatchReport, BessBatteryState, ConditionsReport, DevicesSnapshot, EngineStatus, FaultCauseInfo, SetpointResult } from '@/api/types/powerflow';
 import SimulationPage from '@/features/simulation/SimulationPage';
-import { REFERENCE_SITE } from './fixtures';
+import type { AssetDefaults, SiteConfig } from '@/api/types/powerflow';
+import { ApiError } from '@/api/client';
+import { MODBUS_LAYOUT, REFERENCE_SITE } from './fixtures';
+
+const ASSET_DEFAULTS = {
+  bess: { ...structuredClone(REFERENCE_SITE.bess![0]), id: 'bess3', name: null, modbus_slot: 2 },
+  pv: { ...structuredClone(REFERENCE_SITE.pv![0]), id: 'pv2', name: null, modbus_slot: 1 },
+  load: { ...structuredClone(REFERENCE_SITE.loads![0]), id: 'load2', name: null, modbus_slot: 1 },
+  collector: { id: 'mv2', feeder: null },
+  meter: null,
+  line: { length_km: 1, r_ohm_per_km: 0.306, x_ohm_per_km: 0.35, c_nf_per_km: 0, max_i_ka: 0.6 },
+  modbus_layout: MODBUS_LAYOUT,
+} as AssetDefaults;
 
 const STATUS: EngineStatus = {
   state: 'running',
@@ -180,6 +192,7 @@ beforeEach(() => {
     },
   ]);
   vi.spyOn(powerflowApi, 'getSite').mockResolvedValue(REFERENCE_SITE);
+  vi.spyOn(powerflowApi, 'getAssetDefaults').mockResolvedValue(ASSET_DEFAULTS);
   vi.spyOn(powerflowApi, 'listProfiles').mockResolvedValue({
     load: ['high_demand', 'low_demand'],
     pv: ['clear_sky_high', 'overcast_low'],
@@ -566,6 +579,7 @@ describe('SimulationPage', () => {
     renderPage(queryClient);
     await screen.findByRole('heading', { name: 'Simulation' });
     openTab('Site settings');
+    fireEvent.click(await screen.findByRole('button', { name: 'Site load (load1)' }));
     fireEvent.change(await screen.findByLabelText('Load Site load scale'), { target: { value: '0.5' } });
     const calls = getSite.mock.calls.length;
     await queryClient.invalidateQueries();
@@ -585,5 +599,168 @@ describe('SimulationPage', () => {
     const excluded = await findElement('[data-bess-form="bess2"]');
     expect(within(excluded).queryByText(/Auto dispatch is on/)).toBeNull();
     expect((within(excluded).getByLabelText('P kW (+ discharge)') as HTMLInputElement).disabled).toBe(false);
+  });
+
+  describe('site editor', () => {
+    const openEditor = async () => {
+      renderPage();
+      await screen.findByRole('heading', { name: 'Simulation' });
+      openTab('Site settings');
+      return findElement('[data-site-editor="2bess_1pv"]');
+    };
+
+    it("places devices with powerflow's Modbus layout, once it arrives", async () => {
+      let sendDefaults: (defaults: AssetDefaults) => void = () => {};
+      vi.spyOn(powerflowApi, 'getAssetDefaults').mockReturnValue(
+        new Promise((resolve) => {
+          sendDefaults = resolve;
+        }),
+      );
+      await openEditor();
+      const bess1 = await findElement('[data-editor-item="bess:bess1"]');
+      expect(within(bess1).getByText('Modbus …')).toBeTruthy();
+      await act(async () =>
+        sendDefaults({ ...ASSET_DEFAULTS, modbus_layout: { ...MODBUS_LAYOUT, bess: { base: 5000, first_slot: 0, slots: 10 } } }),
+      );
+      expect(await within(bess1).findByText('Modbus 5000')).toBeTruthy();
+    });
+
+    it('adds a BESS from powerflow\'s starting values and saves after the check', async () => {
+      vi.spyOn(powerflowApi, 'getStatus').mockResolvedValue({ ...STATUS, state: 'stopped' });
+      const check = vi.spyOn(powerflowApi, 'checkSite').mockResolvedValue({ stale_event_scenarios: [] });
+      const save = vi.spyOn(powerflowApi, 'saveSite').mockImplementation(async (_name, config) => config);
+      await openEditor();
+      const add = await screen.findByRole('button', { name: /Add BESS/ });
+      await waitFor(() => expect((add as HTMLButtonElement).disabled).toBe(false));
+      fireEvent.click(add);
+      const card = await findElement('[data-editor-item="bess:bess3"]');
+      expect(within(card).getByText('Modbus 1200')).toBeTruthy();
+      fireEvent.change(within(card).getByLabelText(/^Capacity/), { target: { value: '20000' } });
+      fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+      await waitFor(() => expect(save).toHaveBeenCalled());
+      expect(check).toHaveBeenCalledBefore(save);
+      const saved = save.mock.calls[0][1] as SiteConfig;
+      expect(saved.bess!.map((bess) => bess.id)).toEqual(['bess1', 'bess2', 'bess3']);
+      expect(saved.bess![2].battery.capacity_kwh).toBe(20000);
+      expect(saved.bess![2].modbus_slot).toBe(2);
+    });
+
+    it('asks before removing a BESS with its meter, and warns about stale scenarios', async () => {
+      vi.spyOn(powerflowApi, 'getStatus').mockResolvedValue({ ...STATUS, state: 'stopped' });
+      vi.spyOn(powerflowApi, 'checkSite').mockResolvedValue({
+        stale_event_scenarios: [{ name: 'trip', category: 'custom', problems: ["event 1: no BESS 'bess1'"] }],
+      });
+      const save = vi.spyOn(powerflowApi, 'saveSite').mockImplementation(async (_name, config) => config);
+      await openEditor();
+      fireEvent.click(await screen.findByRole('button', { name: 'Remove BESS bess1' }));
+      const confirm = await screen.findByRole('alertdialog');
+      expect(within(confirm).getByText(/m_bess1/)).toBeTruthy();
+      fireEvent.click(within(confirm).getByRole('button', { name: 'Remove both' }));
+      await waitFor(() => expect(document.querySelector('[data-editor-item="bess:bess1"]')).toBeNull());
+      expect(document.querySelector('[data-editor-item="meter:m_bess1"]')).toBeNull();
+
+      fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+      const warning = await findElement('[data-stale-scenarios]');
+      expect(within(warning).getByText('trip')).toBeTruthy();
+      expect(save).not.toHaveBeenCalled();
+      fireEvent.click(screen.getByRole('button', { name: 'Save anyway' }));
+      await waitFor(() => expect(save).toHaveBeenCalled());
+      const saved = save.mock.calls[0][1] as SiteConfig;
+      expect(saved.bess!.map((bess) => bess.id)).toEqual(['bess2']);
+      expect(saved.meters!.map((meter) => meter.id)).toEqual(['m_bess2', 'm_pv1']);
+    });
+
+    it("shows powerflow's validation messages at their fields and doesn't save", async () => {
+      vi.spyOn(powerflowApi, 'getStatus').mockResolvedValue({ ...STATUS, state: 'stopped' });
+      vi.spyOn(powerflowApi, 'checkSite').mockRejectedValue(
+        new ApiError(422, { detail: [{ loc: ['body', 'grid', 'sc_mva'], msg: 'Input should be greater than 0' }] }),
+      );
+      const save = vi.spyOn(powerflowApi, 'saveSite');
+      await openEditor();
+      fireEvent.change(await screen.findByLabelText(/^Short-circuit power/), { target: { value: '0' } });
+      fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+      expect(await screen.findByText('grid.sc_mva: Input should be greater than 0')).toBeTruthy();
+      expect(screen.getByText('Input should be greater than 0')).toBeTruthy();
+      expect(save).not.toHaveBeenCalled();
+    });
+
+    it('adds a collector from an asset and stops the running site before saving', async () => {
+      const stop = vi.spyOn(powerflowApi, 'stop').mockResolvedValue({ ...STATUS, state: 'stopped' });
+      vi.spyOn(powerflowApi, 'checkSite').mockResolvedValue({ stale_event_scenarios: [] });
+      const save = vi.spyOn(powerflowApi, 'saveSite').mockImplementation(async (_name, config) => config);
+      await openEditor();
+      const card = await findElement('[data-editor-item="bess:bess2"]');
+      fireEvent.click(within(card).getByRole('button', { name: /BESS2/ }));
+      fireEvent.click(within(card).getByRole('combobox', { name: 'Collector' }));
+      fireEvent.click(await screen.findByRole('option', { name: '+ New collector…' }));
+      await findElement('[data-editor-item="collector:mv2"]');
+      fireEvent.click(screen.getByRole('button', { name: 'Stop & save' }));
+      await waitFor(() => expect(save).toHaveBeenCalled());
+      expect(stop).toHaveBeenCalled();
+      const saved = save.mock.calls[0][1] as SiteConfig;
+      expect(saved.collectors!.map((collector) => collector.id)).toEqual(['mv1', 'mv2']);
+      expect(saved.bess![1].collector).toBe('mv2');
+    });
+
+    it("won't remove a collector that still has assets", async () => {
+      await openEditor();
+      const remove = await screen.findByRole('button', { name: 'Remove collector mv1' });
+      expect((remove as HTMLButtonElement).disabled).toBe(true);
+    });
+  });
+
+  it('resets a default site by loading its shipped config into the editor and saving it', async () => {
+    vi.spyOn(powerflowApi, 'getStatus').mockResolvedValue({ ...STATUS, state: 'stopped' });
+    vi.spyOn(powerflowApi, 'checkSite').mockResolvedValue({ stale_event_scenarios: [] });
+    const save = vi.spyOn(powerflowApi, 'saveSite').mockImplementation(async (_name, config) => config);
+    const shipped: SiteConfig = {
+      ...structuredClone(REFERENCE_SITE),
+      bess: [structuredClone(REFERENCE_SITE.bess![0])],
+      meters: REFERENCE_SITE.meters!.filter((meter) => meter.transformer !== 'bess2'),
+    };
+    const getDefault = vi.spyOn(powerflowApi, 'getDefaultConfig').mockResolvedValue(shipped);
+    renderPage();
+    await screen.findByRole('heading', { name: 'Simulation' });
+    openTab('Site settings');
+    const editor = await findElement('[data-site-editor="2bess_1pv"]');
+    expect(within(editor).queryByText('Unsaved changes')).toBeNull();
+    fireEvent.click(within(editor).getByRole('button', { name: /Reset to default/ }));
+    await waitFor(() => expect(getDefault).toHaveBeenCalledWith('2bess_1pv'));
+    // Nothing is saved yet: the draft shows the shipped site until Save.
+    await within(editor).findByText('Unsaved changes');
+    expect(editor.querySelector('[data-editor-item="bess:bess2"]')).toBeNull();
+    expect(save).not.toHaveBeenCalled();
+    fireEvent.click(within(editor).getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(save).toHaveBeenCalled());
+    expect(save.mock.calls[0][1]).toEqual(shipped);
+  });
+
+  it('offers no reset for a custom site', async () => {
+    renderPage();
+    await screen.findByRole('heading', { name: 'Simulation' });
+    openTab('Site settings');
+    await findElement('[data-site-editor="2bess_1pv"]');
+    expect(screen.getByRole('button', { name: /Reset to default/ })).toBeTruthy();
+    openTab('Sites');
+    const row = await findElement('[data-site-row="my_site"]');
+    fireEvent.click(within(row).getByRole('button', { name: 'my_site' }));
+    openTab('Site settings');
+    await findElement('[data-site-editor="my_site"]');
+    expect(screen.queryByRole('button', { name: /Reset to default/ })).toBeNull();
+  });
+
+  it('duplicates a site under a new name and selects it', async () => {
+    const duplicate = vi.spyOn(powerflowApi, 'duplicateSite').mockResolvedValue(REFERENCE_SITE);
+    renderPage();
+    await screen.findByRole('heading', { name: 'Simulation' });
+    openTab('Sites');
+    fireEvent.click(await screen.findByRole('button', { name: 'Duplicate 2bess_1pv' }));
+    const name = await screen.findByLabelText('New site name');
+    expect((name as HTMLInputElement).value).toBe('2bess_1pv_copy');
+    fireEvent.change(name, { target: { value: 'my_site' } });
+    expect(screen.getByText('my_site already exists')).toBeTruthy();
+    fireEvent.change(name, { target: { value: 'bigger_site' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Duplicate' }));
+    await waitFor(() => expect(duplicate).toHaveBeenCalledWith('2bess_1pv', 'bigger_site'));
   });
 });

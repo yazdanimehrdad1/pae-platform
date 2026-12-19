@@ -27,6 +27,28 @@ describe('powerflowApi', () => {
     expect(init.method).toBe('POST');
   });
 
+  it('duplicates a site with the new name in the body', async () => {
+    const fetchMock = stubFetch(201, {});
+    await powerflowApi.duplicateSite('2bess_1pv', 'my_copy');
+    const [url, init] = fetchMock.mock.calls[0];
+    expect(url).toBe('/powerflow-api/sites/2bess_1pv/duplicate');
+    expect(init.method).toBe('POST');
+    expect(JSON.parse(init.body)).toEqual({ name: 'my_copy' });
+  });
+
+  it('checks an edited site and reads the asset defaults', async () => {
+    const fetchMock = stubFetch(200, { stale_event_scenarios: [] });
+    await expect(powerflowApi.checkSite('my site', { schema_version: 1 })).resolves.toEqual({ stale_event_scenarios: [] });
+    const [url, init] = fetchMock.mock.calls[0];
+    expect(url).toBe('/powerflow-api/sites/my%20site/check');
+    expect(init.method).toBe('POST');
+    expect(JSON.parse(init.body)).toEqual({ schema_version: 1 });
+    await powerflowApi.getAssetDefaults('2bess_1pv');
+    expect(fetchMock.mock.calls[1][0]).toBe('/powerflow-api/sites/2bess_1pv/asset-defaults');
+    await powerflowApi.getDefaultConfig('2bess_1pv');
+    expect(fetchMock.mock.calls[2][0]).toBe('/powerflow-api/sites/2bess_1pv/default-config');
+  });
+
   it('sends a BESS setpoint as a JSON PUT', async () => {
     const fetchMock = stubFetch(200, { clamped: false, flags: [], accepted: {}, requested: {}, asset_id: 'bess1', asset_type: 'bess' });
     await powerflowApi.setBess('bess1', { p_kw: 1500, mode: 'pq' });

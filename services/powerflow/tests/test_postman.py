@@ -16,6 +16,7 @@ from powerflow.core.random_events import RandomEventsRequest
 from powerflow.core.run_presets import RunPresetRequest
 from powerflow.core.setpoints import BessSetpointRequest, PvSetpointRequest
 from powerflow.interfaces.http.routes_conditions import StartScenarioRequest, StopScenarioRequest
+from powerflow.interfaces.http.routes_library import SiteDuplicateRequest
 from powerflow.interfaces.http.routes_sim import SpeedRequest, StartRequest
 from powerflow.profiles import ProfileKind, parse_profile_csv
 from powerflow.site_config import SiteConfig
@@ -66,6 +67,8 @@ def test_example_bodies_are_valid() -> None:
         ("PUT", "assets/bess/:asset_id/battery"): BessBatteryRequest.model_validate_json,
         ("PUT", "assets/pv/:asset_id/setpoint"): PvSetpointRequest.model_validate_json,
         ("PUT", "sites/:name"): SiteConfig.model_validate_json,
+        ("POST", "sites/:name/check"): SiteConfig.model_validate_json,
+        ("POST", "sites/:name/duplicate"): SiteDuplicateRequest.model_validate_json,
         ("POST", "sim/conditions"): TypeAdapter(ConditionChange).validate_json,
         ("POST", "sim/start"): StartRequest.model_validate_json,
         ("PUT", "sim/speed"): SpeedRequest.model_validate_json,
@@ -91,6 +94,7 @@ def test_example_bodies_are_valid() -> None:
                 validate = validators[(request["method"], "/".join(path[1:]))]
                 validate(body["raw"])
             checked += 1
-    # BESS/PV setpoints, a BESS battery override, a site, a condition, start, speed, auto
-    # dispatch, a run preset, random events, a scenario + its start, a CSV
-    assert checked == 14
+    # BESS/PV setpoints, a BESS battery override, a site (+ its check and a duplicate), a
+    # condition, start, speed, auto dispatch, a run preset, random events, a scenario + its
+    # start, a CSV
+    assert checked == 16

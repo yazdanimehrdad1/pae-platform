@@ -1,4 +1,4 @@
-import type { SiteConfig } from '@/api/types/powerflow';
+import type { ModbusLayout, SiteConfig } from '@/api/types/powerflow';
 
 const transformer = (kva: number) => ({
   s_rated_kva: kva,
@@ -21,6 +21,15 @@ const bess = (id: string) => ({
 
 // Shaped like powerflow's 2bess_1pv: POI line, one collector tied by a switch, two BESS
 // and a PV with feeder meters, and a load on the POI.
+// What powerflow sends in AssetDefaults.modbus_layout.
+export const MODBUS_LAYOUT: ModbusLayout = {
+  registers_per_device: 100,
+  bess: { base: 1000, first_slot: 0, slots: 10 },
+  pv: { base: 2000, first_slot: 0, slots: 10 },
+  loads: { base: 3000, first_slot: 0, slots: 10 },
+  meters: { base: 4000, first_slot: 1, slots: 10 },
+};
+
 export const REFERENCE_SITE: SiteConfig = {
   schema_version: 1,
   site: { name: 'Reference site' },

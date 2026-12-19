@@ -10,6 +10,12 @@ from typing import Literal, Self
 
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, model_validator
 
+from powerflow.constants.modbus_layout import (
+    MODBUS_LAYOUT_ASSET_FIRST_SLOT,
+    MODBUS_LAYOUT_FEEDER_METER_FIRST_SLOT,
+    MODBUS_LAYOUT_SLOTS_PER_GROUP,
+)
+
 # A transformer's rated voltage may differ from the bus it connects to by at most this fraction.
 VOLTAGE_MATCH_TOLERANCE = 0.01
 POI_BUS_ID = "poi"
@@ -190,10 +196,26 @@ class BatteryConfig(StrictModel):
 
 AssetId = str
 
+MODBUS_SLOT_DESCRIPTION = (
+    "The device's 100-register block in its Modbus group (address = group base + 100 x slot). "
+    "Fixed once assigned, so removing or reordering assets never moves another device. Omitted: "
+    "the lowest free slot, written into the stored site."
+)
+
+
+def _asset_modbus_slot() -> int | None:
+    return Field(
+        default=None,
+        ge=MODBUS_LAYOUT_ASSET_FIRST_SLOT,
+        lt=MODBUS_LAYOUT_SLOTS_PER_GROUP,
+        description=MODBUS_SLOT_DESCRIPTION,
+    )
+
 
 class BessConfig(StrictModel):
     id: AssetId = Field(min_length=1, pattern=r"^[A-Za-z0-9_-]+$")
     name: str | None = None
+    modbus_slot: int | None = _asset_modbus_slot()
     collector: str = "mv1"
     inverter: BessInverterConfig
     battery: BatteryConfig
@@ -243,6 +265,7 @@ class PvInverterConfig(StrictModel):
 class PvConfig(StrictModel):
     id: AssetId = Field(min_length=1, pattern=r"^[A-Za-z0-9_-]+$")
     name: str | None = None
+    modbus_slot: int | None = _asset_modbus_slot()
     collector: str = "mv1"
     dc_kwp: float = Field(gt=0)
     loss_factor: float = Field(default=0.0, ge=0, lt=1, description="Fraction lost before AC.")
@@ -263,6 +286,7 @@ class NoiseConfig(StrictModel):
 class LoadConfig(StrictModel):
     id: AssetId = Field(min_length=1, pattern=r"^[A-Za-z0-9_-]+$")
     name: str | None = None
+    modbus_slot: int | None = _asset_modbus_slot()
     bus: str = Field(default=POI_BUS_ID, description='"poi" or a collector id.')
     profile: ProfileRef
     noise: NoiseConfig | None = None
@@ -281,6 +305,12 @@ class MeterConfig(StrictModel):
 
     id: str = Field(min_length=1, pattern=r"^[A-Za-z0-9_-]+$")
     name: str | None = None
+    modbus_slot: int | None = Field(
+        default=None,
+        ge=MODBUS_LAYOUT_FEEDER_METER_FIRST_SLOT,
+        lt=MODBUS_LAYOUT_SLOTS_PER_GROUP,
+        description=MODBUS_SLOT_DESCRIPTION + " Slot 0 is the POI meter's.",
+    )
     transformer: AssetId = Field(
         description="The BESS, PV or load (with a transformer) whose transformer is metered."
     )
@@ -306,6 +336,9 @@ class InterfacesConfig(StrictModel):
     http: HttpInterfaceConfig = Field(default_factory=HttpInterfaceConfig)
     modbus: ModbusInterfaceConfig = Field(default_factory=ModbusInterfaceConfig)
     dnp3: InterfaceToggle = Field(default_factory=InterfaceToggle)
+
+
+ModbusSlotted = BessConfig | PvConfig | LoadConfig | MeterConfig
 
 
 def _default_collectors() -> list[CollectorConfig]:
@@ -357,7 +390,27 @@ class SiteConfig(StrictModel):
             if load.transformer is not None:
                 self._check_hv(load.id, load.transformer)
         self._check_meters()
+        self._check_modbus_slots()
         return self
+
+    def _check_modbus_slots(self) -> None:
+        groups: list[tuple[str, list[ModbusSlotted], int]] = [
+            ("bess", list(self.bess), MODBUS_LAYOUT_ASSET_FIRST_SLOT),
+            ("pv", list(self.pv), MODBUS_LAYOUT_ASSET_FIRST_SLOT),
+            ("loads", list(self.loads), MODBUS_LAYOUT_ASSET_FIRST_SLOT),
+            ("meters", list(self.meters), MODBUS_LAYOUT_FEEDER_METER_FIRST_SLOT),
+        ]
+        for group_name, members, first_slot in groups:
+            free_slots = MODBUS_LAYOUT_SLOTS_PER_GROUP - first_slot
+            if len(members) > free_slots:
+                raise ValueError(
+                    f"{group_name}: {len(members)} don't fit the Modbus layout (at most "
+                    f"{free_slots})"
+                )
+            taken = [member.modbus_slot for member in members if member.modbus_slot is not None]
+            duplicates = sorted({slot for slot in taken if taken.count(slot) > 1})
+            if duplicates:
+                raise ValueError(f"{group_name}: modbus_slot used more than once: {duplicates}")
 
     def _check_meters(self) -> None:
         meter_ids = [meter.id for meter in self.meters]

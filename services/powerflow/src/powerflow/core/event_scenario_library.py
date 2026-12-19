@@ -8,10 +8,16 @@ it's started. Its expected points are checked against the site's point-standard 
 The built-in library (conditions/builtin_scenarios.py) is synced to every default site at
 startup, as category `default`: added or updated from the code, and removed when the library
 drops one. Built-ins are read-only (no save, no delete); duplicate one to customize it.
+
+A site edit is never blocked by its scenarios (the built-ins name bess1, pv1 and load1 and are
+read-only): `check_site_edit` tells the editor, before it saves, which scenarios the edit would
+make stale.
 """
 
 import logging
 from collections.abc import Callable
+
+from pydantic import BaseModel, Field
 
 from powerflow.conditions.builtin_scenarios import BUILTIN_SCENARIOS
 from powerflow.conditions.scenario import (
@@ -33,6 +39,20 @@ logger = logging.getLogger(__name__)
 
 # The problems with a scenario's expected points on a site (empty = fine).
 PointCheck = Callable[[EventScenario, SiteConfig], list[str]]
+
+
+class StaleEventScenario(BaseModel):
+    name: str
+    category: EventScenarioCategory
+    problems: list[str] = Field(description="What no longer fits the edited site.")
+
+
+class SiteEditCheck(BaseModel):
+    stale_event_scenarios: list[StaleEventScenario] = Field(
+        description="The site's event scenarios that fit it as stored but not as edited (e.g. "
+        "they fault a removed BESS). Saving still works; they are listed as invalid until "
+        "they are fixed or the asset comes back."
+    )
 
 
 def _no_point_check(_scenario: EventScenario, _config: SiteConfig) -> list[str]:
@@ -73,6 +93,28 @@ class EventScenarioLibrary:
                 )
             )
         return summaries
+
+    async def check_site_edit(self, site: str, edited: SiteConfig) -> SiteEditCheck:
+        """What saving `edited` as `site` would do to its event scenarios (a new site has
+        none). Also raises what the save itself would (unknown profile scenarios)."""
+        check_site_name(site)
+        self._site_library.check_site(edited)
+        if site not in {stored.name for stored in await self._repository.list_sites()}:
+            return SiteEditCheck(stale_event_scenarios=[])
+        current = await self._repository.get_site(site)
+        stale: list[StaleEventScenario] = []
+        for stored in await self._repository.list_event_scenarios(site):
+            scenario = await self._repository.get_event_scenario(site, stored.name)
+            if self._problems(scenario, current):
+                continue  # already invalid: the edit changes nothing
+            problems = self._problems(scenario, edited)
+            if problems:
+                stale.append(
+                    StaleEventScenario(
+                        name=stored.name, category=stored.category, problems=problems
+                    )
+                )
+        return SiteEditCheck(stale_event_scenarios=stale)
 
     async def get(self, site: str, name: str) -> EventScenario:
         return await self._repository.get_event_scenario(

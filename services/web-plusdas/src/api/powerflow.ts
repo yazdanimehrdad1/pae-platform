@@ -1,4 +1,5 @@
 import type {
+  AssetDefaults,
   AssetsResponse,
   AutoDispatchReport,
   AutoDispatchRequest,
@@ -28,6 +29,7 @@ import type {
   PvSetpointRequest,
   SetpointResult,
   SiteConfig,
+  SiteEditCheck,
   SiteList,
   Snapshot,
 } from './types/powerflow';
@@ -93,6 +95,15 @@ export const powerflowApi = {
   // Replaces the whole stored config (the active site needs the simulation stopped).
   saveSite: (name: string, config: SiteConfig) => api.put<SiteConfig>(site(name), config),
   deleteSite: (name: string) => api.delete(site(name)),
+  // Copies a stored site's config (not its event scenarios) under a new name; 409 if it's taken.
+  duplicateSite: (name: string, newName: string) => api.post<SiteConfig>(`${site(name)}/duplicate`, { name: newName }),
+  // Validates an edited config without saving it (422 like a save would) and lists the site's
+  // event scenarios the edit would make stale. Saving is never blocked by them.
+  checkSite: (name: string, config: SiteConfig) => api.post<SiteEditCheck>(`${site(name)}/check`, config),
+  // Ratings and a free id / Modbus slot for a new BESS, PV, load, collector or meter on the stored site.
+  getAssetDefaults: (name: string) => api.get<AssetDefaults>(`${site(name)}/asset-defaults`),
+  // A default site's shipped config (404 for a custom site): saving it resets the site.
+  getDefaultConfig: (name: string) => api.get<SiteConfig>(`${site(name)}/default-config`),
   // The config the engine is simulating now (the active site as loaded).
   getActiveConfig: () => api.get<SiteConfig>('/config'),
   // Loads a stored site into the engine (simulation must be stopped) and restarts the interfaces.

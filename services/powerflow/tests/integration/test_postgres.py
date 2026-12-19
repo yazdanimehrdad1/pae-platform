@@ -54,6 +54,7 @@ def test_fresh_database_has_the_default_sites() -> None:
             assert await repository.get_active_site() == DEFAULT_ACTIVE_SITE
             for name, config in default_sites().items():
                 assert await repository.get_site(name) == config
+                assert await repository.get_default_config(name) == config
         finally:
             await repository.close()
 
@@ -78,6 +79,43 @@ def test_default_sites_migration_refreshes_a_stale_database() -> None:
             repository = PostgresConfigRepository(engine)
             site = await repository.get_site("2bess_1pv")
             assert [meter.id for meter in site.meters] == ["m_bess1", "m_bess2", "m_pv1"]
+        finally:
+            await engine.dispose()
+
+    asyncio.run(body())
+
+
+def test_modbus_slots_migration_keeps_every_address() -> None:
+    """A site stored before slots existed gets each asset's list position as its slot (feeder
+    meters from 1), so no address changes; a slot already there is kept."""
+
+    async def body() -> None:
+        await reset_database(empty=False)
+        engine = create_database_engine(DATABASE_URL)
+        try:
+            async with engine.begin() as connection:
+                for field in ("bess", "pv", "loads", "meters"):
+                    await connection.exec_driver_sql(
+                        f"UPDATE sites SET config = jsonb_set(config, '{{{field}}}', (SELECT "
+                        f"COALESCE(jsonb_agg(element - 'modbus_slot'), '[]'::jsonb) FROM "
+                        f"jsonb_array_elements(config->'{field}') AS element))"
+                    )
+                await connection.exec_driver_sql(
+                    "UPDATE sites SET config = jsonb_set(config, '{pv,0,modbus_slot}', '7') "
+                    "WHERE name = '3bess_2pv'"
+                )
+                await connection.exec_driver_sql(
+                    "DELETE FROM schema_migrations WHERE version = '0007_modbus_slots'"
+                )
+            assert await migrate(engine) == ["0007_modbus_slots"]
+            repository = PostgresConfigRepository(engine)
+            site = await repository.get_site("2bess_1pv")
+            assert [item.modbus_slot for item in site.bess] == [0, 1]
+            assert [item.modbus_slot for item in site.pv] == [0]
+            assert [item.modbus_slot for item in site.loads] == [0]
+            assert [item.modbus_slot for item in site.meters] == [1, 2, 3]
+            site = await repository.get_site("3bess_2pv")
+            assert [item.modbus_slot for item in site.pv] == [7, 1]
         finally:
             await engine.dispose()
 

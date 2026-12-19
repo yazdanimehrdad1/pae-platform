@@ -38,6 +38,7 @@ async def check_sites(repository: ConfigRepository) -> None:
         await repository.get_site("alpha")
     with pytest.raises(NotFoundError):
         await repository.delete_site("alpha")
+    assert await repository.get_default_config("beta") is None  # only migrations ship defaults
 
 
 async def check_active_site(repository: ConfigRepository) -> None:

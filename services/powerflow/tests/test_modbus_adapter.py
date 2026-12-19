@@ -1,4 +1,5 @@
-"""The Modbus adapter over a real TCP socket: reads, word order, holding = input, read-only."""
+"""The Modbus adapter over a real TCP socket: reads, word order, holding = input, read-only,
+empty slots."""
 
 import asyncio
 from datetime import UTC, datetime
@@ -20,13 +21,15 @@ from powerflow.interfaces.modbus.adapter import ModbusAdapter
 from powerflow.models.bess import BessMode, BessSetpoint
 from powerflow.network.pandapower_solver import PandapowerSolver
 from powerflow.point_standard import build_layout
+from powerflow.point_standard.layout import modbus_layout
+from powerflow.site_config import SiteConfig
 from powerflow.storage import InMemoryConfigRepository
 
 UNIT_ID = 1
 
 
-def make_adapter() -> tuple[ModbusAdapter, Engine]:
-    config = default_site("2bess_1pv")
+def make_adapter(config: SiteConfig | None = None) -> tuple[ModbusAdapter, Engine]:
+    config = config or default_site("2bess_1pv")
     simulation = config.simulation.model_copy(
         update={"test_mode": True, "start_time": datetime(2026, 1, 1, 12, tzinfo=UTC)}
     )
@@ -36,7 +39,7 @@ def make_adapter() -> tuple[ModbusAdapter, Engine]:
     )
     setpoints = SetpointService(engine)
     repository = InMemoryConfigRepository()
-    library = SiteLibrary(repository, PROFILES, engine, "2bess_1pv")
+    library = SiteLibrary(repository, PROFILES, engine, "2bess_1pv", modbus_layout())
     scenarios = EventScenarioLibrary(repository, engine, library)
     context = AdapterContext(
         engine, PointRegistry(engine, setpoints), setpoints, library, POINT_STANDARD, scenarios
@@ -120,6 +123,51 @@ def test_writes_are_refused() -> None:
             response = await client.write_register(target, 100, device_id=UNIT_ID)
             assert response.isError() and response.exception_code == 1  # ILLEGAL_FUNCTION
             assert engine.setpoints.bess("bess1").p_kw == 0
+        finally:
+            client.close()
+            await adapter.stop()
+
+    asyncio.run(scenario())
+
+
+def without_bess1() -> SiteConfig:
+    """2bess_1pv with bess1 (and its feeder meter) removed: bess2 keeps slot 1."""
+    config = default_site("2bess_1pv")
+    return SiteConfig.model_validate(
+        config.model_copy(
+            update={
+                "bess": [item for item in config.bess if item.id != "bess1"],
+                "meters": [item for item in config.meters if item.transformer != "bess1"],
+            }
+        ).model_dump()
+    )
+
+
+def test_an_empty_slot_answers_illegal_address() -> None:
+    async def scenario() -> None:
+        adapter, engine = make_adapter(without_bess1())
+        await adapter.start()
+        client = AsyncModbusTcpClient("127.0.0.1", port=adapter.port)
+        try:
+            await engine.step(1)
+            adapter.refresh()
+            await client.connect()
+
+            # bess1's old block (1000-1099) is empty now: a real device answers exception 2.
+            response = await client.read_holding_registers(1000, count=1, device_id=UNIT_ID)
+            assert response.isError() and response.exception_code == 2  # ILLEGAL_ADDRESS
+            # A read that runs from bess2's block into the empty one after it is refused too.
+            response = await client.read_holding_registers(1195, count=10, device_id=UNIT_ID)
+            assert response.isError() and response.exception_code == 2
+
+            # bess2 didn't move, and still serves its SOC.
+            soc = address_of(engine, "bess.bess2", "SoC")
+            assert 1100 <= soc < 1200
+            response = await client.read_holding_registers(soc, count=1, device_id=UNIT_ID)
+            assert not response.isError()
+            # Unused registers inside a device's block still read 0 (BESS uses 98 of 100).
+            response = await client.read_holding_registers(1198, count=2, device_id=UNIT_ID)
+            assert not response.isError() and response.registers == [0, 0]
         finally:
             client.close()
             await adapter.stop()

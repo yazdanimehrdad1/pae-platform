@@ -739,7 +739,7 @@ export interface paths {
         get: operations["get_site_api_sites__name__get"];
         /**
          * Create or replace a stored site
-         * @description Validated (schema, references, profile scenarios exist) before it's written. Saving the active site reloads it and restarts its protocol interfaces, so the simulation must be stopped (409 otherwise).
+         * @description Validated (schema, references, profile scenarios exist) before it's written. Every BESS, PV, load and feeder meter is stored with its `modbus_slot` (one left out gets the lowest free slot). Saving the active site reloads it and restarts its protocol interfaces, so the simulation must be stopped (409 otherwise). Event scenarios an edit makes stale don't block it: see POST /api/sites/{name}/check.
          */
         put: operations["put_site_api_sites__name__put"];
         post?: never;
@@ -764,6 +764,86 @@ export interface paths {
          * @description Rebuilds the network, resets the simulation, restarts the protocol interfaces the site enables (e.g. Modbus) and records the site as the one to load at startup. The engine stays stopped: POST /api/sim/start.
          */
         post: operations["activate_site_api_sites__name__activate_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sites/{name}/asset-defaults": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Starting values for an asset added to a site
+         * @description One BESS, PV, load, collector and feeder meter ready to add to the stored site: a free id and Modbus slot, the first collector, transformers matched to the grid voltage, reference ratings. A null item can't be added (its Modbus group is full, or no transformer is left to meter).
+         */
+        get: operations["get_asset_defaults_api_sites__name__asset_defaults_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sites/{name}/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Check an edited site before saving it
+         * @description Validates the config as PUT /api/sites/{name} would (422 if it can't be saved) without saving it, and lists the site's event scenarios the edit would make stale. A name with no stored site is a new site (no scenarios).
+         */
+        post: operations["check_site_api_sites__name__check_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sites/{name}/default-config": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A default site's shipped config
+         * @description The config the default site shipped with (404 for a custom site). Saving it with PUT /api/sites/{name} resets the site; its event scenarios are left as they are.
+         */
+        get: operations["get_default_config_api_sites__name__default_config_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sites/{name}/duplicate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Copy a site under a new name
+         * @description Stores a copy of the site's config as a new custom site (409 if the name is taken). Its event scenarios are not copied.
+         */
+        post: operations["duplicate_site_api_sites__name__duplicate_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -875,6 +955,21 @@ export interface components {
              * @enum {string}
              */
             type: "alarm_reset";
+        };
+        /**
+         * AssetDefaults
+         * @description One ready-to-add item of each kind for this site. A null item can't be added now: its
+         *     Modbus group is full, or (meter) every BESS/PV/load transformer already has a meter.
+         */
+        AssetDefaults: {
+            bess: components["schemas"]["BessConfig"] | null;
+            collector: components["schemas"]["CollectorConfig"];
+            /** @description Starting values for a line the user adds: a collector's feeder or the POI line. */
+            line: components["schemas"]["LineConfig"];
+            load: components["schemas"]["LoadConfig"] | null;
+            meter: components["schemas"]["MeterConfig"] | null;
+            modbus_layout: components["schemas"]["ModbusLayout"];
+            pv: components["schemas"]["PvConfig"] | null;
         };
         /** AssetFaultChange */
         AssetFaultChange: {
@@ -1162,6 +1257,11 @@ export interface components {
             /** Id */
             id: string;
             inverter: components["schemas"]["BessInverterConfig"];
+            /**
+             * Modbus Slot
+             * @description The device's 100-register block in its Modbus group (address = group base + 100 x slot). Fixed once assigned, so removing or reordering assets never moves another device. Omitted: the lowest free slot, written into the stored site.
+             */
+            modbus_slot?: number | null;
             /** Name */
             name?: string | null;
             transformer: components["schemas"]["TransformerConfig"];
@@ -1993,6 +2093,11 @@ export interface components {
             bus: string;
             /** Id */
             id: string;
+            /**
+             * Modbus Slot
+             * @description The device's 100-register block in its Modbus group (address = group base + 100 x slot). Fixed once assigned, so removing or reordering assets never moves another device. Omitted: the lowest free slot, written into the stored site.
+             */
+            modbus_slot?: number | null;
             /** Name */
             name?: string | null;
             noise?: components["schemas"]["NoiseConfig"] | null;
@@ -2051,6 +2156,11 @@ export interface components {
         MeterConfig: {
             /** Id */
             id: string;
+            /**
+             * Modbus Slot
+             * @description The device's 100-register block in its Modbus group (address = group base + 100 x slot). Fixed once assigned, so removing or reordering assets never moves another device. Omitted: the lowest free slot, written into the stored site. Slot 0 is the POI meter's.
+             */
+            modbus_slot?: number | null;
             /** Name */
             name?: string | null;
             /**
@@ -2122,6 +2232,24 @@ export interface components {
             /** Registers */
             registers: components["schemas"]["ModbusRegister"][];
         };
+        /** ModbusGroupLayout */
+        ModbusGroupLayout: {
+            /**
+             * Base
+             * @description The group's first register address.
+             */
+            base: number;
+            /**
+             * First Slot
+             * @description The lowest slot a device of this group may take.
+             */
+            first_slot: number;
+            /**
+             * Slots
+             * @description Slots in the group: 0 to slots - 1 (from first_slot).
+             */
+            slots: number;
+        };
         /**
          * ModbusInterfaceConfig
          * @description The Modbus TCP server: one read-only aggregator laid out by the PAE point standard (see
@@ -2133,6 +2261,20 @@ export interface components {
              * @default false
              */
             enabled: boolean;
+        };
+        /**
+         * ModbusLayout
+         * @description Where a BESS, PV, load or feeder meter sits on Modbus: group base + slot ×
+         *     registers_per_device.
+         */
+        ModbusLayout: {
+            bess: components["schemas"]["ModbusGroupLayout"];
+            loads: components["schemas"]["ModbusGroupLayout"];
+            /** @description Feeder meters (the POI meter holds slot 0). */
+            meters: components["schemas"]["ModbusGroupLayout"];
+            pv: components["schemas"]["ModbusGroupLayout"];
+            /** Registers Per Device */
+            registers_per_device: number;
         };
         /** ModbusRegister */
         ModbusRegister: {
@@ -2503,6 +2645,11 @@ export interface components {
              * @default 0
              */
             loss_factor: number;
+            /**
+             * Modbus Slot
+             * @description The device's 100-register block in its Modbus group (address = group base + 100 x slot). Fixed once assigned, so removing or reordering assets never moves another device. Omitted: the lowest free slot, written into the stored site.
+             */
+            modbus_slot?: number | null;
             /** Name */
             name?: string | null;
             transformer: components["schemas"]["TransformerConfig"];
@@ -2904,6 +3051,22 @@ export interface components {
             simulation?: components["schemas"]["SimulationConfig"];
             site?: components["schemas"]["SiteInfo"];
         };
+        /** SiteDuplicateRequest */
+        SiteDuplicateRequest: {
+            /**
+             * Name
+             * @description The new site's name.
+             */
+            name: string;
+        };
+        /** SiteEditCheck */
+        SiteEditCheck: {
+            /**
+             * Stale Event Scenarios
+             * @description The site's event scenarios that fit it as stored but not as edited (e.g. they fault a removed BESS). Saving still works; they are listed as invalid until they are fixed or the asset comes back.
+             */
+            stale_event_scenarios: components["schemas"]["StaleEventScenario"][];
+        };
         /** SiteInfo */
         SiteInfo: {
             /**
@@ -2980,6 +3143,17 @@ export interface components {
              * @description Sim seconds per wall-clock second.
              */
             speed: number;
+        };
+        /** StaleEventScenario */
+        StaleEventScenario: {
+            category: components["schemas"]["EventScenarioCategory"];
+            /** Name */
+            name: string;
+            /**
+             * Problems
+             * @description What no longer fits the edited site.
+             */
+            problems: string[];
         };
         /** StartRequest */
         StartRequest: {
@@ -4811,6 +4985,210 @@ export interface operations {
         responses: {
             /** @description Successful Response */
             200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SiteConfig"];
+                };
+            };
+            /** @description No such site or scenario. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not allowed now (running, or in use). */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Invalid name or content. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    get_asset_defaults_api_sites__name__asset_defaults_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssetDefaults"];
+                };
+            };
+            /** @description No such site or scenario. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not allowed now (running, or in use). */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Invalid name or content. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    check_site_api_sites__name__check_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SiteConfig"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SiteEditCheck"];
+                };
+            };
+            /** @description No such site or scenario. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not allowed now (running, or in use). */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Invalid name or content. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    get_default_config_api_sites__name__default_config_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SiteConfig"];
+                };
+            };
+            /** @description No such site or scenario. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not allowed now (running, or in use). */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Invalid name or content. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    duplicate_site_api_sites__name__duplicate_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SiteDuplicateRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };

@@ -4,7 +4,7 @@
 
 1. **Forecasts** of load and PV. These stay in intelli-gateway, which already produces 72 h forecasts at 15-minute resolution.
 2. **A rolling-horizon economic MPC scheduler.** This is the new `optimizer` service on port 8010. Every 15 minutes it solves a linear program (LP) over the next 24–48 h and publishes a setpoint schedule.
-3. **A fast real-time dispatcher.** It runs every 1–5 s, follows the schedule, corrects for forecast error, enforces the export and peak limits, and falls back to a safe state when the schedule or the communication link goes stale.
+3. **A fast real-time dispatcher.** It runs every 1–5 s, follows the schedule, corrects for forecast error and enforces the export and peak limits.
 
 LSTM and rolling horizon are not competing choices, because they belong to different layers. An LSTM is a candidate **forecaster** for layer 1. Rolling horizon (MPC) is the **control strategy** in layer 2. Each layer has its own path from simple to advanced (§3), and each step must beat the previous one on **dispatch cost**, not only on forecast error.
 
@@ -35,19 +35,17 @@ The research converges on a hierarchy. A slower economic planner runs above a fa
                                        │        ▼                         │
                                        │ L3 Real-time dispatcher (1–5 s)  │
                                        │  track · correct · export cap ·  │
-                                       │  peak cap · watchdog / fallback  │
+                                       │  peak cap                        │
                                        └────────┬─────────────────────────┘
                                                 │ setpoints
-                          dev: powerflow HTTP ──┤── field: Modbus/edge (Phase 8)
+                          dev: powerflow HTTP ──┤
                                                 ▼
                                L4 PCS / BMS (own limits; may clamp the request)
 ```
 
-Field lessons that the design has to copy:
+Field lesson that the design has to copy:
 
 - **The EMS only requests power.** The PCS, the BMS and the export limit can each be the binding constraint. The dispatcher must read back what was actually delivered, as powerflow's `clamped`/`flags` already do, and never assume the setpoint was met ([Solar Power World, who controls what in a BESS](https://www.solarpowerworldonline.com/2026/08/who-controls-what-in-a-bess-understanding-the-bms-pcs-and-ems/)).
-- **Communication loss needs a defined behavior per site:** hold the last setpoint, ramp to zero, or switch to a local rule. There is no universal answer (same source). Use a setpoint time-to-live with a heartbeat, so a stale schedule expires into a safe mode.
-- **BMS trips, operator stops, grid disturbances and comm loss are different events** and need different responses (same source). powerflow can already inject all of them.
 
 ## 3. The model ladder for each layer
 
@@ -84,8 +82,7 @@ These are the gaps that would otherwise make results look better than the field:
 2. **Year-long profiles.** Monthly demand charges, seasons and weekday patterns need at least 12 months of load and PV profiles in powerflow, not one day.
 3. **Simulation clock.** At 100× speed or in `test_mode` stepping, the optimizer must run on **simulation time**, not wall-clock time. powerflow should expose its clock, for example `/api/sim/status`, and the optimizer should take a clock interface: wall clock in the field, powerflow's clock in simulation.
 4. **Realistic control loop.** Add Modbus or command latency, setpoint read-back, PCS clamping (already in powerflow), ramp limits, and inaccurate SOC (a measured-vs-true SOC offset). Disable auto-dispatch whenever the optimizer drives a BESS.
-5. **Fault scenarios as tests.** Comm loss, BMS trip, breaker open and grid V/Hz events, all injected through powerflow's existing scenarios. Each one has an expected fallback behavior that a test checks.
-6. **Tariffs.** Add a per-site model: TOU energy prices, demand-charge windows and tiers, export credit, and the export/import limit. Store it in a database, not files.
+5. **Tariffs.** Add a per-site model: TOU energy prices, demand-charge windows and tiers, export credit, and the export/import limit. Store it in a database, not files.
 
 ## 5. Phased roadmap
 
@@ -96,7 +93,7 @@ Each phase is a separate PR that you review. Every phase ships its web-plusdas U
 | **P0 Decisions** | Answer §6. Define the tariff model, optimizer API and setpoint schedule format. Decide where device writes live. | Design approved |
 | **P1 Scaffold + shadow mode** | `new-service optimizer` (FastAPI, Postgres, backend-ot layout, constants file). Tariff and site-limit config in its database. Clock interface. C0 rule-based policy. Reads backend-ot and gateway over the API. **Computes but does not write.** UI: the schedule next to the actuals. | Shows a 48 h plan on the dev stack. `make check` is green. |
 | **P2 powerflow realism** (powerflow PR) | Exposed sim clock, year-long profiles, synthetic forecast-error feed (§4.1 A), command latency, measured-vs-true SOC offset. | A deterministic 30-day run at 100× |
-| **P3 C1 MPC in closed loop (dev only)** | LP MPC plus the L3 dispatcher writing powerflow HTTP setpoints. Setpoint time-to-live, heartbeat and fallback to C0. | Runs 30 simulated days with no constraint violations. Every fault scenario ends in the expected safe state. |
+| **P3 C1 MPC in closed loop (dev only)** | LP MPC plus the L3 dispatcher writing powerflow HTTP setpoints. | Runs 30 simulated days with no constraint violations. |
 | **P4 Evaluation harness** | Backtest runner (test_mode stepping). KPIs: bill, peak, cycles, SOC violations, % of perfect hindsight, and **forecast loss vs control loss** (re-optimize with the forecasts available at the time). Matches the existing analytics report design. UI: comparison page. | C0 vs C1 scored on 3 default sites × 12 months |
 | **P5 Forecast upgrades** (gateway PRs) | F1 LightGBM, then F2 quantiles + conformal, then F4 intraday. F3 LSTM as a bake-off. | Each one is kept only if it lowers P4 dispatch cost |
 | **P6 Economic depth** | C3 demand-charge state, C4 degradation cost, C2 MILP where needed, then C5 stochastic MPC | Each one beats the previous step in P4 |

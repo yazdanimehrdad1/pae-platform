@@ -57,13 +57,13 @@ GROUPS = [
         "base": 0,
         "devices": "site at 0; met_station at 100 if a PV uses irradiance",
     },
-    {"group": "bess", "base": 1000, "devices": "bess n at 1000 + 100·(n−1)"},
-    {"group": "pv", "base": 2000, "devices": "pv n at 2000 + 100·(n−1)"},
-    {"group": "gen_load", "base": 3000, "devices": "load n at 3000 + 100·(n−1)"},
+    {"group": "bess", "base": 1000, "devices": "each bess at 1000 + 100·modbus_slot"},
+    {"group": "pv", "base": 2000, "devices": "each pv at 2000 + 100·modbus_slot"},
+    {"group": "gen_load", "base": 3000, "devices": "each load at 3000 + 100·modbus_slot"},
     {
         "group": "meter",
         "base": 4000,
-        "devices": "poi_meter at 4000, feeder_meter n at 4000 + 100·n",
+        "devices": "poi_meter at 4000, each feeder_meter at 4000 + 100·modbus_slot (1-9)",
     },
 ]
 

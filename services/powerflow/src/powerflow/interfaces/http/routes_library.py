@@ -6,8 +6,10 @@ from code. Every write is validated before it's stored.
 """
 
 from fastapi import APIRouter, Depends, Request, Response
-from pydantic import JsonValue
+from pydantic import BaseModel, Field, JsonValue
 
+from powerflow.core.asset_defaults import AssetDefaults
+from powerflow.core.event_scenario_library import SiteEditCheck
 from powerflow.core.site_library import ProfileSaveResult, ProfileScenarios, SiteList
 from powerflow.interfaces.base import AdapterContext
 from powerflow.interfaces.http.dependencies import get_context
@@ -55,13 +57,83 @@ async def get_site(name: str, context: AdapterContext = Depends(get_context)) ->
     tags=["sites"],
     summary="Create or replace a stored site",
     description="Validated (schema, references, profile scenarios exist) before it's written. "
-    "Saving the active site reloads it and restarts its protocol interfaces, so the simulation "
-    "must be stopped (409 otherwise).",
+    "Every BESS, PV, load and feeder meter is stored with its `modbus_slot` (one left out gets "
+    "the lowest free slot). Saving the active site reloads it and restarts its protocol "
+    "interfaces, so the simulation must be stopped (409 otherwise). Event scenarios an edit "
+    "makes stale don't block it: see POST /api/sites/{name}/check.",
 )
 async def put_site(
     name: str, config: SiteConfig, context: AdapterContext = Depends(get_context)
 ) -> SiteConfig:
     return await context.library.save_site(name, config)
+
+
+class SiteDuplicateRequest(BaseModel):
+    name: str = Field(description="The new site's name.")
+
+
+@router.post(
+    "/sites/{name}/duplicate",
+    response_model=SiteConfig,
+    status_code=201,
+    responses=ERRORS,
+    tags=["sites"],
+    summary="Copy a site under a new name",
+    description="Stores a copy of the site's config as a new custom site (409 if the name is "
+    "taken). Its event scenarios are not copied.",
+)
+async def duplicate_site(
+    name: str, request: SiteDuplicateRequest, context: AdapterContext = Depends(get_context)
+) -> SiteConfig:
+    return await context.library.duplicate_site(name, request.name)
+
+
+@router.post(
+    "/sites/{name}/check",
+    response_model=SiteEditCheck,
+    responses=ERRORS,
+    tags=["sites"],
+    summary="Check an edited site before saving it",
+    description="Validates the config as PUT /api/sites/{name} would (422 if it can't be "
+    "saved) without saving it, and lists the site's event scenarios the edit would make "
+    "stale. A name with no stored site is a new site (no scenarios).",
+)
+async def check_site(
+    name: str, config: SiteConfig, context: AdapterContext = Depends(get_context)
+) -> SiteEditCheck:
+    return await context.scenarios.check_site_edit(name, config)
+
+
+@router.get(
+    "/sites/{name}/default-config",
+    response_model=SiteConfig,
+    responses=ERRORS,
+    tags=["sites"],
+    summary="A default site's shipped config",
+    description="The config the default site shipped with (404 for a custom site). Saving it "
+    "with PUT /api/sites/{name} resets the site; its event scenarios are left as they are.",
+)
+async def get_default_config(
+    name: str, context: AdapterContext = Depends(get_context)
+) -> SiteConfig:
+    return await context.library.default_config(name)
+
+
+@router.get(
+    "/sites/{name}/asset-defaults",
+    response_model=AssetDefaults,
+    responses=ERRORS,
+    tags=["sites"],
+    summary="Starting values for an asset added to a site",
+    description="One BESS, PV, load, collector and feeder meter ready to add to the stored "
+    "site: a free id and Modbus slot, the first collector, transformers matched to the grid "
+    "voltage, reference ratings. A null item can't be added (its Modbus group is full, or no "
+    "transformer is left to meter).",
+)
+async def get_asset_defaults(
+    name: str, context: AdapterContext = Depends(get_context)
+) -> AssetDefaults:
+    return await context.library.asset_defaults(name)
 
 
 @router.delete(

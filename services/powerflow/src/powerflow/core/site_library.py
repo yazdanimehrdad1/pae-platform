@@ -4,6 +4,8 @@
   A fresh database gets the default sites from a data migration (0003_default_sites.sql); they
   are category `default` and can't be deleted (they can be edited).
 - **Profile scenarios** are CSV files (ProfileStore).
+- **Modbus slots** are written into every site saved (`with_modbus_slots`): an asset keeps its
+  register block when others are added, removed or reordered.
 
 Every write is validated before it's stored. Changing what's running goes through the engine:
 activating a site, saving the active site, and saving a profile scenario the active site uses
@@ -18,10 +20,17 @@ from datetime import UTC, datetime
 import pandas as pd
 from pydantic import BaseModel, Field, JsonValue
 
+from powerflow.core.asset_defaults import AssetDefaults, ModbusLayout, asset_defaults
 from powerflow.core.engine import Engine, RunState
-from powerflow.errors import InUseError, NotFoundError, ProfileError, ProtectedSiteError
+from powerflow.errors import (
+    AlreadyExistsError,
+    InUseError,
+    NotFoundError,
+    ProfileError,
+    ProtectedSiteError,
+)
 from powerflow.profiles import Profile, ProfileKind, parse_profile_csv
-from powerflow.site_config import SiteConfig
+from powerflow.site_config import SiteConfig, with_modbus_slots
 from powerflow.storage import (
     ConfigRepository,
     ProfileFolder,
@@ -71,9 +80,11 @@ class SiteLibrary:
         profile_store: ProfileStore,
         engine: Engine,
         active_site: str,
+        modbus_layout: ModbusLayout,
         on_config_replaced: ConfigReplacedHook = _nothing,
     ) -> None:
         self._repository = repository
+        self._modbus_layout = modbus_layout
         self._profile_store = profile_store
         self._engine = engine
         self._active = active_site
@@ -96,10 +107,11 @@ class SiteLibrary:
         return await self._repository.get_site(check_site_name(name))
 
     async def save_site(self, name: str, config: SiteConfig) -> SiteConfig:
-        """Validate and store a site. Saving the active site reloads it (stored first, then
-        loaded), so the simulation must be stopped first."""
+        """Validate and store a site, with every Modbus slot written in. Saving the active site
+        reloads it (stored first, then loaded), so the simulation must be stopped first."""
         check_site_name(name)
         self._check_scenarios(config)
+        config = with_modbus_slots(config)
         is_active = name == self._active
         if is_active and self._engine.run_state is not RunState.STOPPED:
             raise InUseError(f"{name!r} is the active site: stop the simulation first")
@@ -108,6 +120,42 @@ class SiteLibrary:
             await self._engine.replace_config(config)
             await self.on_config_replaced(config)
         return config
+
+    async def duplicate_site(self, name: str, new_name: str) -> SiteConfig:
+        """Store a copy of a site's config under a new name (a custom site). Only the config is
+        copied: the site's event scenarios stay with it."""
+        config = await self._repository.get_site(check_site_name(name))
+        check_site_name(new_name)
+        if new_name in {site.name for site in await self._repository.list_sites()}:
+            raise AlreadyExistsError(f"a site named {new_name!r} already exists")
+        config = with_modbus_slots(config)
+        await self._repository.put_site(new_name, config)
+        return config
+
+    async def default_config(self, name: str) -> SiteConfig:
+        """The config a default site shipped with: saving it puts the site back to default."""
+        check_site_name(name)
+        stored = {site.name: site.category for site in await self._repository.list_sites()}
+        if name not in stored:
+            raise NotFoundError(f"no site {name!r}")
+        shipped = await self._repository.get_default_config(name)
+        if stored[name] is not SiteCategory.DEFAULT or shipped is None:
+            raise NotFoundError(f"{name!r} is a custom site: only default sites have a default")
+        return shipped
+
+    async def asset_defaults(self, name: str) -> AssetDefaults:
+        """Starting values for an asset added to this site (as stored)."""
+        config = await self._repository.get_site(check_site_name(name))
+        return asset_defaults(
+            config,
+            load_scenarios=self._profile_store.list_profiles(ProfileFolder.LOAD),
+            pv_scenarios=self._profile_store.list_profiles(ProfileFolder.PV),
+            modbus_layout=self._modbus_layout,
+        )
+
+    def check_site(self, config: SiteConfig) -> None:
+        """Raise what save_site would for this config (the profile scenarios it names)."""
+        self._check_scenarios(config)
 
     async def delete_site(self, name: str) -> None:
         """Delete a stored custom site. Default sites, the running site and the database's

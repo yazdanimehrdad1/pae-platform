@@ -12,6 +12,7 @@ export const powerflowKeys = {
   status: ["powerflow", "status"] as const,
   sites: ["powerflow", "sites"] as const,
   site: (name: string) => ["powerflow", "site", name] as const,
+  assetDefaults: (name: string) => ["powerflow", "asset-defaults", name] as const,
   activeConfig: ["powerflow", "active-config"] as const,
   profiles: ["powerflow", "profiles"] as const,
   profileCsv: (folder: string, scenario: string) => ["powerflow", "profile", folder, scenario] as const,
@@ -93,6 +94,29 @@ export function useSaveSite(siteName: string, isActive: boolean) {
           ? `The active site was reloaded and the simulation reset${restart ? " and started again" : ""}.`
           : "It takes effect when the site is activated.",
       });
+    },
+  });
+}
+
+/** powerflow's starting values for an item added to a stored site (ratings, a free id and slot). */
+export function useAssetDefaults(name: string | undefined) {
+  return useQuery({
+    queryKey: powerflowKeys.assetDefaults(name ?? ""),
+    queryFn: () => powerflowApi.getAssetDefaults(name as string),
+    enabled: Boolean(name),
+    retry: false,
+  });
+}
+
+/** Copy a stored site's config under a new name (a custom site; its event scenarios stay behind). */
+export function useDuplicateSite(onDone?: (name: string) => void) {
+  const refresh = useRefreshPowerflow();
+  return useMutation({
+    mutationFn: ({ source, name }: { source: string; name: string }) => powerflowApi.duplicateSite(source, name),
+    onSuccess: (_config, { source, name }) => {
+      refresh();
+      toast({ title: `Created ${name}`, description: `A copy of ${source}'s config. Its event scenarios weren't copied.` });
+      onDone?.(name);
     },
   });
 }
