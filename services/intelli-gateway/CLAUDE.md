@@ -118,7 +118,8 @@ Recipes run in Git for Windows' sh. `make help` lists every target.
 - **Layout (same as backend-ot):** Pydantic models only in `schemas/`, Protocols only in
   `interfaces/`, external clients only in `services/<system>/`, routers only in `api/routers/`,
   logging and exceptions in `utils/`, every test double in `tests/doubles/` (never in `src/`). Feature folders (`agent/`,
-  `tools/`, `knowledge/`, `prompts/`, `solar_forecast/`, `load_forecast/`, `site_profile/`) hold functions only.
+  `tools/`, `knowledge/`, `prompts/`, `solar_forecast/`, `load_forecast/`, `site_profile/`,
+  `utility_rates/`) hold functions only.
 - **PV forecast:** routers and tools call only `ForecastService`. Only `services/<provider>/` (and
   its wire-format models in `schemas/<provider>/`) knows a provider's format. Every source returns
   the normalized `PVForecast`; a new one is a file + a `registry.py` entry + config, and must pass

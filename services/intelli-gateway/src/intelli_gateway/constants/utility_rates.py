@@ -1,6 +1,8 @@
 """Utility rate constants: the lookup of electricity tariffs in OpenEI's Utility Rate Database
 (URDB, services/urdb/), served to the BESS sizing page. The URL, key and timeouts are settings."""
 
+from typing import Literal
+
 # Rates one URDB request returns at most (URDB's own maximum).
 UTILITY_RATES_PAGE_LIMIT = 500
 # Default and largest search radius around a location, in miles. URDB matches a location to the
@@ -26,3 +28,13 @@ UTILITY_RATES_UNSUPPORTED_FIELDS = (
     "demandattrs",
     "fixedattrs",
 )
+# A rate's id in the rate database (URDB labels are 24 hex characters; some slack allowed).
+UTILITY_RATES_LABEL_PATTERN = r"^[A-Za-z0-9]{8,64}$"
+# URDB's charge units and the interval each one means.
+UTILITY_RATES_CHARGE_INTERVALS: dict[str, Literal["day", "month", "year"]] = {
+    "$/day": "day",
+    "$/month": "month",
+    "$/year": "year",
+}
+# Characters of a URDB error body kept in the log (it is logged, never shown to a client).
+UTILITY_RATES_ERROR_LOG_CHARS = 200

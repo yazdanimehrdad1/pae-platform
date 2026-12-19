@@ -203,6 +203,14 @@ class Settings(BaseSettings):
             return cls.model_fields[info.field_name or ""].default
         return value
 
+    @field_validator("urdb_api_key", mode="before")
+    @classmethod
+    def _no_empty_key(cls, value: object) -> object:
+        # An empty URDB_API_KEY= (compose or a cloud env line) means "not set up", not a key.
+        if isinstance(value, str) and not value.strip():
+            return None
+        return value
+
     @model_validator(mode="after")
     def _dev_headers_only_locally(self) -> "Settings":
         # The X-User-Id / X-Roles headers let any caller claim any user and role.

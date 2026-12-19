@@ -503,7 +503,7 @@ computes nothing; backend-ot runs its site functions and the gateway decides whi
 - **Local tooling:** `manage_users access-token --email ...` (DEPLOY_ENV=local only) prints a
   5-minute token; the root `make e2e`, `e2e-auth`, `seed-edge-site` and `mobile-dev` use it.
 
-### 25. Utility rates for BESS sizing (contract 0.9.0, 2026-12-19, staged, not committed)
+### 25. Utility rates for BESS sizing (contract 0.9.0, 2026-12-19)
 - **What:** electricity tariffs from OpenEI's Utility Rate Database (URDB) for the optimizer's
   sizing page. This service is the platform's door to URDB (it holds the key); it stores
   nothing. The page carries the chosen rate to the optimizer, which keeps the copies (the

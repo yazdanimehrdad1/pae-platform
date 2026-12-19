@@ -149,3 +149,7 @@ class TestAccess:
         assert response.json()["detail"] == (
             "This feature is not set up on this server. Ask your administrator."
         )
+
+    async def test_an_empty_key_is_not_set_up(self) -> None:
+        settings = make_settings(ANTHROPIC_API_KEY="test-key", URDB_API_KEY=" ")
+        assert settings.urdb_api_key is None

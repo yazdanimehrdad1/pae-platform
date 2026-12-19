@@ -17,13 +17,14 @@ import httpx
 from pydantic import SecretStr, ValidationError
 
 from intelli_gateway.constants.utility_rates import (
+    UTILITY_RATES_CHARGE_INTERVALS,
+    UTILITY_RATES_ERROR_LOG_CHARS,
     UTILITY_RATES_SCHEDULE_HOURS,
     UTILITY_RATES_SCHEDULE_MONTHS,
     UTILITY_RATES_UNSUPPORTED_FIELDS,
 )
 from intelli_gateway.schemas.urdb.responses import UrdbRate, UrdbResponse, UrdbTier
 from intelli_gateway.schemas.utility_rates import (
-    ChargeInterval,
     DemandCharges,
     EnergyCharges,
     FixedCharge,
@@ -36,8 +37,6 @@ from intelli_gateway.schemas.utility_rates import (
 )
 from intelli_gateway.utils.exceptions import UtilityRateSourceError
 from intelli_gateway.utils.http_retry import http_retrying
-
-CHARGE_INTERVALS: dict[str, ChargeInterval] = {"$/day": "day", "$/month": "month", "$/year": "year"}
 
 
 class UrdbClient:
@@ -116,7 +115,9 @@ class UrdbClient:
         except ValidationError as error:
             raise UtilityRateSourceError("urdb returned an unexpected payload") from error
         if response.error is not None:  # URDB may answer an error with 200
-            raise UtilityRateSourceError(f"urdb error: {response.error}")
+            raise UtilityRateSourceError(
+                f"urdb error: {str(response.error)[:UTILITY_RATES_ERROR_LOG_CHARS]}"
+            )
         return response.items
 
     async def _get(self, query: dict[str, str | int]) -> bytes:
@@ -231,7 +232,7 @@ def _charge(
 ) -> FixedCharge | None:
     if not amount:
         return None
-    per = CHARGE_INTERVALS.get(units or "$/month")
+    per = UTILITY_RATES_CHARGE_INTERVALS.get(units or "$/month")
     if per is None:
         problems.append(f"{name}: unknown unit {units!r} (left out)")
         return None

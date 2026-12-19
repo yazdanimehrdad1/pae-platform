@@ -9,6 +9,7 @@ from fastapi import APIRouter, Depends, Path, Query
 from intelli_gateway.api.dependencies import get_request_context, get_utility_rate_service
 from intelli_gateway.constants.utility_rates import (
     UTILITY_RATES_DEFAULT_RADIUS_MILES,
+    UTILITY_RATES_LABEL_PATTERN,
     UTILITY_RATES_MAX_RADIUS_MILES,
 )
 from intelli_gateway.schemas.api_models.responses import ErrorResponse
@@ -23,8 +24,7 @@ from intelli_gateway.utility_rates.service import UtilityRateService
 
 router = APIRouter(prefix="/v1/utility-rates", tags=["utility-rates"])
 
-# URDB labels are 24 hex characters; allow some slack, refuse anything that isn't an id.
-LABEL = Path(pattern=r"^[A-Za-z0-9]{8,64}$", description="The rate's id in the rate database")
+LABEL = Path(pattern=UTILITY_RATES_LABEL_PATTERN, description="The rate's id in the rate database")
 UNAVAILABLE: dict[int | str, dict[str, Any]] = {
     503: {"model": ErrorResponse, "description": "Not set up, or URDB is down"}
 }
