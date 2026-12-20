@@ -22,6 +22,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/sizing/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** The load and PV a run would size against, summarised (no study needed) */
+        post: operations["preview_profiles_api_sizing_preview_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/sizing/studies": {
         parameters: {
             query?: never;
@@ -225,6 +242,27 @@ export interface components {
              */
             round_trip_efficiency_pct: number;
         };
+        /**
+         * CandidateBasis
+         * @description Where the sizes tried came from. limits: need.power_kw x power_factors by need.energy_kwh
+         *     x energy_factors; peak: the peak x peak_fractions, for durations_h hours each; entered:
+         *     every entered power with every entered energy.
+         */
+        CandidateBasis: {
+            /** Durations H */
+            durations_h: number[];
+            /** Energy Factors */
+            energy_factors: number[];
+            /** Peak Fractions */
+            peak_fractions: number[];
+            /** Power Factors */
+            power_factors: number[];
+            /**
+             * Source
+             * @enum {string}
+             */
+            source: "entered" | "limits" | "peak";
+        };
         /** CandidateResult */
         CandidateResult: {
             /** Annual Bill After */
@@ -252,6 +290,7 @@ export interface components {
             power_kw: number;
             /** Simple Payback Years */
             simple_payback_years: number | null;
+            verdict: components["schemas"]["SizeVerdict"] | null;
         };
         /** Checklist */
         Checklist: {
@@ -623,6 +662,102 @@ export interface components {
             /** Shaved Peak Kw */
             shaved_peak_kw: number;
         };
+        /**
+         * PreviewDay
+         * @description An average day: 24 hourly means in the study's time zone (hour 0 = midnight).
+         */
+        PreviewDay: {
+            /** Days */
+            days: number;
+            /** Label */
+            label: string;
+            /** Load Kw */
+            load_kw: number[];
+            /** Pv Kw */
+            pv_kw: number[] | null;
+        };
+        /** PreviewMonth */
+        PreviewMonth: {
+            /** Load Kwh */
+            load_kwh: number;
+            /** Load Peak Kw */
+            load_peak_kw: number;
+            /** Month */
+            month: string;
+            /** Pv Kwh */
+            pv_kwh: number | null;
+        };
+        /**
+         * PreviewPeakDay
+         * @description The day of the highest load, 15 minutes at a time.
+         */
+        PreviewPeakDay: {
+            /** Date */
+            date: string;
+            /** Load Kw */
+            load_kw: number[];
+            /** Pv Kw */
+            pv_kw: number[] | null;
+            /** Times */
+            times: string[];
+        };
+        /**
+         * ProfilePreview
+         * @description The load (and PV) a run would size against, summarised: totals, monthly energy and
+         *     peaks, average days by season and day type, and the peak day.
+         */
+        ProfilePreview: {
+            /** Days */
+            days: number;
+            /**
+             * End
+             * Format: date-time
+             */
+            end: string;
+            /** Load Kwh */
+            load_kwh: number;
+            /** Load Mean Kw */
+            load_mean_kw: number;
+            /** Load Missing Pct */
+            load_missing_pct: number;
+            /** Load Peak Kw */
+            load_peak_kw: number;
+            /**
+             * Load Peak Time
+             * Format: date-time
+             */
+            load_peak_time: string;
+            /** Months */
+            months: components["schemas"]["PreviewMonth"][];
+            /** Notes */
+            notes: string[];
+            peak_day: components["schemas"]["PreviewPeakDay"];
+            /** Pv Kwh */
+            pv_kwh: number | null;
+            /** Pv Peak Kw */
+            pv_peak_kw: number | null;
+            /**
+             * Start
+             * Format: date-time
+             */
+            start: string;
+            /** Timezone */
+            timezone: string;
+            /** Typical Days */
+            typical_days: components["schemas"]["PreviewDay"][];
+        };
+        /**
+         * ProfilePreviewRequest
+         * @description The profile part of a study's inputs (saved or not), to see what a run would use.
+         */
+        ProfilePreviewRequest: {
+            /** Load */
+            load: components["schemas"]["HistorianProfileSource"] | components["schemas"]["ManualProfileSource"] | components["schemas"]["TypicalProfileSource"];
+            /** Pv */
+            pv?: (components["schemas"]["HistorianProfileSource"] | components["schemas"]["ManualProfileSource"] | components["schemas"]["TypicalPvSource"]) | null;
+            /** Timezone */
+            timezone?: string | null;
+        };
         /** RateTier */
         RateTier: {
             /**
@@ -651,6 +786,34 @@ export interface components {
              * @description e.g. kWh, kW
              */
             unit?: string | null;
+        };
+        /**
+         * Shortfall
+         * @description Why a size broke a limit: in every slot over the import limit the battery was either at
+         *     full power or empty; in every slot that curtailed PV it was either charging at full power or
+         *     full. Hours are per year; the worst slot and day are the data's own (UTC time).
+         */
+        Shortfall: {
+            /** Hours Energy */
+            hours_energy: number;
+            /** Hours Power */
+            hours_power: number;
+            /**
+             * Worst Cause
+             * @enum {string}
+             */
+            worst_cause: "power" | "energy";
+            /** Worst Day */
+            worst_day: string;
+            /** Worst Day Kwh */
+            worst_day_kwh: number;
+            /** Worst Kw */
+            worst_kw: number;
+            /**
+             * Worst Time
+             * Format: date-time
+             */
+            worst_time: string;
         };
         /**
          * SiteOutcome
@@ -692,6 +855,61 @@ export interface components {
             /** Power Kw */
             power_kw?: number[];
         };
+        /**
+         * SizeVerdict
+         * @description How one size did against the limits, for the results' "why" column. None without limits.
+         */
+        SizeVerdict: {
+            curtailment_shortfall: components["schemas"]["Shortfall"] | null;
+            /** Deliverable Kwh */
+            deliverable_kwh: number;
+            /** Hold Day */
+            hold_day: string | null;
+            /** Hold Day Kwh */
+            hold_day_kwh: number | null;
+            /** Hold Peak Kw */
+            hold_peak_kw: number | null;
+            import_shortfall: components["schemas"]["Shortfall"] | null;
+            /** Meets Limits */
+            meets_limits: boolean;
+            /** Storable Kwh */
+            storable_kwh: number;
+            /** Store Day */
+            store_day: string | null;
+            /** Store Day Kwh */
+            store_day_kwh: number | null;
+            /** Store Peak Kw */
+            store_peak_kw: number | null;
+        };
+        /**
+         * SizingNeed
+         * @description What the limits ask of a battery, from the site's year without one: the largest kW and
+         *     the worst day over each limit, and the size the suggestions are built around (power: the
+         *     larger kW; energy: the worse day through the battery's losses and usable window, at least
+         *     half an hour of the power). None fields: that limit isn't given or never broken.
+         */
+        SizingNeed: {
+            /** Energy Kwh */
+            energy_kwh: number;
+            /** Import Over Days */
+            import_over_days: number | null;
+            /** Import Over Kw */
+            import_over_kw: number | null;
+            /** Import Worst Day */
+            import_worst_day: string | null;
+            /** Import Worst Day Kwh */
+            import_worst_day_kwh: number | null;
+            /** Power Kw */
+            power_kw: number;
+            /** Pv Over Days */
+            pv_over_days: number | null;
+            /** Pv Over Kw */
+            pv_over_kw: number | null;
+            /** Pv Worst Day */
+            pv_worst_day: string | null;
+            /** Pv Worst Day Kwh */
+            pv_worst_day_kwh: number | null;
+        };
         /** SizingResult */
         SizingResult: {
             /** Annual Bill Before */
@@ -701,6 +919,7 @@ export interface components {
             baseline: components["schemas"]["SiteOutcome"];
             /** Best Npv Index */
             best_npv_index: number | null;
+            candidate_basis: components["schemas"]["CandidateBasis"];
             /** Candidates */
             candidates: components["schemas"]["CandidateResult"][];
             /** Candidates Suggested */
@@ -712,6 +931,7 @@ export interface components {
             /** Featured Months */
             featured_months: components["schemas"]["MonthResult"][];
             limits: components["schemas"]["GridLimits"] | null;
+            need: components["schemas"]["SizingNeed"] | null;
             /** Notes */
             notes: string[];
             /**
@@ -719,6 +939,8 @@ export interface components {
              * Format: date-time
              */
             ran_at: string;
+            /** Recommended By */
+            recommended_by: ("capex" | "size") | null;
             /** Recommended Index */
             recommended_index: number | null;
             tariff: components["schemas"]["SizingTariff"] | null;
@@ -1111,6 +1333,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HealthResponse"];
+                };
+            };
+        };
+    };
+    preview_profiles_api_sizing_preview_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProfilePreviewRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProfilePreview"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

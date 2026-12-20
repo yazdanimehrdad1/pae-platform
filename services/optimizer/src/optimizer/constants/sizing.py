@@ -49,3 +49,17 @@ SIZING_CURTAILMENT_TOLERANCE_PCT = 1e-6
 # With PV, the battery keeps a reserve for the import over the target in this many slots ahead
 # (24 hours) and uses the rest of its charge for the load.
 SIZING_RESERVE_LOOKAHEAD_SLOTS = 96
+
+# A battery within this many kW of its rated power counts as "at full power" when the results
+# say why a size fell short.
+SIZING_POWER_LIMIT_TOLERANCE_KW = 0.01
+
+# The data preview ("Show my data"): the months each group of average days covers (all the
+# data, then northern-hemisphere seasons: the sites are in the US), and the first weekend day
+# (Monday = 0).
+SIZING_PREVIEW_SEASONS: dict[str, tuple[int, ...]] = {
+    "All data,": tuple(range(1, 13)),
+    "Summer (Jun-Aug)": (6, 7, 8),
+    "Winter (Dec-Feb)": (12, 1, 2),
+}
+SIZING_PREVIEW_FIRST_WEEKEND_DAY = 5

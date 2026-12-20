@@ -1,11 +1,12 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { optimizerApi } from '@/api';
-import type { SizingStudy, SizingStudyWriteRequest } from '@/api/types/optimizer';
+import type { SizingProfilePreviewRequest, SizingStudy, SizingStudyWriteRequest } from '@/api/types/optimizer';
 
 export const sizingKeys = {
   studies: ['sizing', 'studies'] as const,
   study: (studyId: number) => ['sizing', 'study', studyId] as const,
   checklist: (studyId: number) => ['sizing', 'study', studyId, 'checklist'] as const,
+  preview: (body: SizingProfilePreviewRequest | null) => ['sizing', 'preview', body] as const,
 };
 
 export function useSizingStudies() {
@@ -25,6 +26,17 @@ export function useSizingChecklist(studyId: number | null) {
     queryKey: sizingKeys.checklist(studyId ?? 0),
     queryFn: () => optimizerApi.getChecklist(studyId ?? 0),
     enabled: studyId !== null,
+  });
+}
+
+/** The data preview of the given inputs (null: nothing to preview yet). The same inputs are
+ * read once: the historian isn't asked again until they change. */
+export function useProfilePreview(body: SizingProfilePreviewRequest | null) {
+  return useQuery({
+    queryKey: sizingKeys.preview(body),
+    queryFn: () => optimizerApi.previewProfiles(body ?? { load: { kind: 'manual', samples: [] } }),
+    enabled: body !== null,
+    staleTime: Infinity,
   });
 }
 

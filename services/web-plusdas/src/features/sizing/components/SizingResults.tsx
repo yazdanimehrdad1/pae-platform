@@ -1,3 +1,4 @@
+import { Fragment } from "react";
 import { CheckCircle2, XCircle } from "lucide-react";
 import { CartesianGrid, Legend, Line, LineChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import type { SizingResult, SizingSiteOutcome } from "@/api/types/optimizer";
@@ -6,6 +7,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { CHART_COLORS } from "@/shared/lib/chartPalette";
 import { cn } from "@/lib/utils";
 import { featuredTitle, formatAmount, formatHours, formatKw, formatPct, formatYears, peakDayRows, resultColumns } from "../lib/results";
+import { procedureSteps, sizeWhy } from "../lib/explain";
 
 /** The stored result of a run: the featured size against the site without a battery, every size
  * tried, the months and the hardest day. Columns appear only for what the study gave (limits,
@@ -19,6 +21,9 @@ export function SizingResults({ result }: { result: SizingResult }) {
   const exportLimit = limits?.export_limit_kw ?? null;
   const day = result.featured_day ? peakDayRows(result.featured_day, result.timezone) : [];
   const size = `${formatKw(featured.power_kw)} / ${formatKw(featured.energy_kwh, "kWh")}`;
+  const featuredWhy = sizeWhy(result, result.featured_index);
+  // The comparison table's columns, for the reason row under each size that spans them all.
+  const columnCount = 4 + [columns.limits, columns.importLimit, columns.pv, columns.pv, columns.capex, columns.bill, columns.npv, columns.npv].filter(Boolean).length;
 
   const rows: { label: string; without: string; with: string; show: boolean }[] = [
     { label: "Peak grid import", without: formatKw(result.baseline.peak_import_kw), with: formatKw(featured.outcome.peak_import_kw), show: true },
@@ -42,6 +47,11 @@ export function SizingResults({ result }: { result: SizingResult }) {
         </CardHeader>
         <CardContent className="space-y-4">
           {featured.outcome.meets_limits !== null && <MeetsLine meets={featured.outcome.meets_limits} />}
+          {featuredWhy.lines.length > 0 && (
+            <ul className="space-y-0.5 text-sm text-muted-foreground">
+              {featuredWhy.lines.map(line => <li key={line}>{line}</li>)}
+            </ul>
+          )}
           <div className="overflow-x-auto">
             <Table>
               <TableHeader>
@@ -73,6 +83,8 @@ export function SizingResults({ result }: { result: SizingResult }) {
         </CardContent>
       </Card>
 
+      <Procedure result={result} />
+
       {(result.notes.length > 0 || quality.warnings.length > 0) && (
         <ul className="list-disc space-y-1 pl-5 text-xs text-muted-foreground">
           {[...quality.warnings, ...result.notes].map(note => <li key={note}>{note}</li>)}
@@ -85,15 +97,18 @@ export function SizingResults({ result }: { result: SizingResult }) {
           <CardDescription>
             Data: {quality.days.toFixed(0)} days, load peak {formatKw(quality.peak_kw)}. Values per year; months in {result.timezone}.
             {result.recommended_index !== null ? " Green: recommended." : ""}
+            {columns.limits ? " Under each size: what it lacks, or how much it has to spare." : ""}
           </CardDescription>
         </CardHeader>
-        <CardContent className="overflow-x-auto">
+        {/* A size container: each reason wraps at the card's visible width (cqw) and stays in view
+            while the wider table scrolls sideways. */}
+        <CardContent className="overflow-x-auto [container-type:inline-size]">
           <Table>
             <TableHeader>
               <TableRow>
                 <TableHead>Power</TableHead>
                 <TableHead>Energy</TableHead>
-                {columns.limits && <TableHead>Limits</TableHead>}
+                {columns.limits && <TableHead>Result</TableHead>}
                 <TableHead className="text-right">Peak import</TableHead>
                 {columns.importLimit && <TableHead className="text-right">Over limit</TableHead>}
                 {columns.pv && <TableHead className="text-right">PV wasted</TableHead>}
@@ -107,9 +122,10 @@ export function SizingResults({ result }: { result: SizingResult }) {
             </TableHeader>
             <TableBody>
               {result.candidates.map((candidate, index) => (
+                <Fragment key={`${candidate.power_kw}-${candidate.energy_kwh}`}>
                 <TableRow
-                  key={`${candidate.power_kw}-${candidate.energy_kwh}`}
                   className={cn(
+                    columns.limits && "border-b-0",
                     index === result.recommended_index && "bg-emerald-500/10 font-medium",
                     index === result.featured_index && index !== result.recommended_index && "font-medium",
                   )}
@@ -119,8 +135,8 @@ export function SizingResults({ result }: { result: SizingResult }) {
                   {columns.limits && (
                     <TableCell>
                       {candidate.outcome.meets_limits
-                        ? <CheckCircle2 aria-label="Meets the limits" className="h-4 w-4 text-emerald-600" />
-                        : <XCircle aria-label="Doesn't meet the limits" className="h-4 w-4 text-red-500" />}
+                        ? <span className="flex items-center gap-1 text-emerald-700 dark:text-emerald-400"><CheckCircle2 aria-hidden className="h-4 w-4" />Meets</span>
+                        : <span className="flex items-center gap-1 text-red-600"><XCircle aria-hidden className="h-4 w-4" />Fails</span>}
                     </TableCell>
                   )}
                   <TableCell className="text-right">{formatKw(candidate.outcome.peak_import_kw)}</TableCell>
@@ -133,6 +149,16 @@ export function SizingResults({ result }: { result: SizingResult }) {
                   {columns.npv && <TableCell className="text-right">{formatAmount(candidate.npv)}</TableCell>}
                   {columns.npv && <TableCell className="text-right">{candidate.npv === null ? "—" : formatYears(candidate.simple_payback_years)}</TableCell>}
                 </TableRow>
+                {columns.limits && (
+                  <TableRow className={cn(index === result.recommended_index && "bg-emerald-500/10")}>
+                    <TableCell colSpan={columnCount} className="whitespace-normal pb-3 pt-0 text-xs text-muted-foreground">
+                      <div className="sticky left-0 max-w-[calc(100cqw-1rem)]">
+                        {sizeWhy(result, index).lines.map(line => <p key={line}>{line}</p>)}
+                      </div>
+                    </TableCell>
+                  </TableRow>
+                )}
+                </Fragment>
               ))}
             </TableBody>
           </Table>
@@ -224,6 +250,30 @@ function limitsText(importLimit: number | null, exportLimit: number | null, allo
     parts.push(`export at most ${formatKw(exportLimit)}${allowedPct > 0 ? ` (up to ${formatPct(allowedPct)} of PV may be wasted)` : ""}`);
   }
   return parts.length > 0 ? `Limits: ${parts.join(", ")}.` : "No grid limits given.";
+}
+
+/** How the run got to its answer, in four numbered steps with the run's own numbers. */
+function Procedure({ result }: { result: SizingResult }) {
+  return (
+    <Card>
+      <CardHeader className="pb-3">
+        <CardTitle className="text-base">How this size was chosen</CardTitle>
+      </CardHeader>
+      <CardContent>
+        <ol className="grid gap-4 md:grid-cols-2">
+          {procedureSteps(result).map((step, index) => (
+            <li key={step.title} className="space-y-1">
+              <p className="flex items-center gap-2 text-sm font-medium">
+                <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-primary text-xs text-primary-foreground">{index + 1}</span>
+                {step.title}
+              </p>
+              {step.lines.map(line => <p key={line} className="text-xs text-muted-foreground">{line}</p>)}
+            </li>
+          ))}
+        </ol>
+      </CardContent>
+    </Card>
+  );
 }
 
 function MeetsLine({ meets }: { meets: boolean }) {

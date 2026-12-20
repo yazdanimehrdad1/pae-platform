@@ -13,7 +13,7 @@ from optimizer.fake_data.fake_historian import FakeHistorian
 from optimizer.fake_data.in_memory_study_store import InMemoryStudyStore
 from optimizer.fake_data.in_memory_tariff_store import InMemoryTariffStore
 from optimizer.fake_data.tariffs import flat_tariff
-from optimizer.schemas.sizing import Checklist, Study, StudySummary
+from optimizer.schemas.sizing import Checklist, ProfilePreview, Study, StudySummary
 from optimizer.sizing.service import SizingService
 from optimizer.tariffs.service import TariffService
 from optimizer.wiring import Services
@@ -155,6 +155,60 @@ def test_a_historian_run_sizes_and_forwards_the_token() -> None:
 
     stored = Study.model_validate(api.call("GET", f"/api/sizing/studies/{study_id}").json())
     assert stored.result == result
+
+
+def test_the_preview_shows_what_a_run_would_size_against() -> None:
+    api = make_api(required_token="user-token")
+    inputs = historian_inputs(days=14)
+    load = {**inputs["load"], "components": [inputs["load"]["components"][0]]}
+    pv = {**load, "components": [{"device_id": 2, "point_id": PV_POINT, "label": "PV"}]}
+    body = {"timezone": "UTC", "load": load, "pv": pv}
+    response = api.call("POST", "/api/sizing/preview", body, token="user-token")
+    assert response.status_code == 200, response.text
+    preview = ProfilePreview.model_validate(response.json())
+    assert preview.days == 14
+    assert preview.load_peak_kw == 600
+    assert preview.load_kwh == pytest.approx(14 * (300 * 22 + 600 * 2))
+    assert preview.pv_kwh == pytest.approx(14 * 100 * 5)
+    assert [month.month for month in preview.months] == ["2026-03"]
+    # March only: the all-data average days, no season.
+    weekday = preview.typical_days[0]
+    assert weekday.label == "All data, weekday" and weekday.days == 10
+    assert weekday.load_kw[18] == 600 and weekday.load_kw[3] == 300
+    assert weekday.pv_kw is not None and weekday.pv_kw[12] == 100
+    assert [day.label for day in preview.typical_days] == ["All data, weekday", "All data, weekend"]
+    assert len(preview.peak_day.load_kw) == 96
+    assert set(api.historian.tokens) == {"user-token"}
+
+
+def test_the_preview_of_typical_profiles_has_seasons_and_notes() -> None:
+    body = {
+        "timezone": "America/Chicago",
+        "load": {
+            "kind": "typical",
+            "load_type": "office",
+            "min_kw": 50,
+            "max_kw": 300,
+            "year": 2025,
+        },
+        "pv": {"kind": "typical", "capacity_kwp": 200, "latitude": 41.9, "longitude": -87.6},
+    }
+    response = make_api().call("POST", "/api/sizing/preview", body)
+    assert response.status_code == 200, response.text
+    preview = ProfilePreview.model_validate(response.json())
+    assert preview.load_peak_kw == pytest.approx(300)
+    assert len(preview.months) == 12
+    assert [day.label for day in preview.typical_days] == [
+        "All data, weekday",
+        "All data, weekend",
+        "Summer (Jun-Aug) weekday",
+        "Summer (Jun-Aug) weekend",
+        "Winter (Dec-Feb) weekday",
+        "Winter (Dec-Feb) weekend",
+    ]
+    summer, winter = preview.typical_days[2].pv_kw, preview.typical_days[4].pv_kw
+    assert summer is not None and winter is not None and max(summer) > max(winter)
+    assert preview.notes[0].startswith("The load is estimated")
 
 
 def test_a_refused_historian_read_is_403() -> None:
@@ -315,6 +369,37 @@ def test_pv_and_grid_limits_recommend_the_smallest_size_that_meets_them() -> Non
     assert recommended.capex is None and recommended.npv is None
     too_small = next(c for c in result.candidates if (c.power_kw, c.energy_kwh) == (100, 600))
     assert too_small.outcome.meets_limits is False
+
+    # The procedure: 150 kW over the limit for 2 h (300 kWh) every day, with entered sizes.
+    need = result.need
+    assert need is not None
+    assert need.import_over_kw == pytest.approx(150)
+    assert need.import_over_days == 14
+    assert need.import_worst_day_kwh == pytest.approx(300)
+    assert need.pv_over_kw is None
+    assert need.power_kw == pytest.approx(150)
+    assert need.energy_kwh == pytest.approx(300 / 0.88**0.5 / 0.85)
+    assert result.candidate_basis.source == "entered"
+    assert result.recommended_by == "size"
+
+    # Why each size passed or failed.
+    weak = too_small.verdict
+    assert weak is not None and weak.import_shortfall is not None
+    assert weak.import_shortfall.worst_cause == "power"
+    assert weak.import_shortfall.worst_kw == pytest.approx(50)
+    assert weak.import_shortfall.hours_power == pytest.approx(2 * 365.25)
+    assert weak.import_shortfall.hours_energy == 0
+    short = next(c for c in result.candidates if (c.power_kw, c.energy_kwh) == (150, 350))
+    assert short.verdict is not None and short.verdict.import_shortfall is not None
+    assert short.verdict.import_shortfall.worst_cause == "energy"
+    assert short.verdict.import_shortfall.hours_power == 0
+    passing = recommended.verdict
+    assert passing is not None and passing.meets_limits
+    assert passing.import_shortfall is None and passing.curtailment_shortfall is None
+    # 150 kW for 2 h a day: all of its power, 300 of the ~478 kWh it can deliver.
+    assert passing.hold_peak_kw == pytest.approx(150)
+    assert passing.hold_day_kwh == pytest.approx(300)
+    assert passing.deliverable_kwh == pytest.approx(600 * 0.85 * 0.88**0.5)
     assert result.featured_day is not None and result.featured_day.pv_kw is not None
     assert any("No tariff" in note for note in result.notes)
 
@@ -327,6 +412,9 @@ def test_suggested_sizes_come_from_the_limit() -> None:
         api.call("POST", f"/api/sizing/studies/{study_id}/run").json()
     ).result
     assert result is not None and result.candidates_suggested
+    assert result.candidate_basis.source == "limits"
+    assert result.candidate_basis.power_factors == [0.5, 0.75, 1.0, 1.5]
+    assert result.need is not None and result.need.power_kw == pytest.approx(200)
     # 600 kW from 17:00 to 19:00 (no PV then): 200 kW over the limit; half of it is tried too.
     assert min(candidate.power_kw for candidate in result.candidates) == 100
     assert any(candidate.outcome.meets_limits is False for candidate in result.candidates)

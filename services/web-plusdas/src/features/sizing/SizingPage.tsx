@@ -123,8 +123,10 @@ function StudyEditor({ study, onDeleted }: { study: SizingStudy; onDeleted: () =
   const ready = checklist.data?.ready === true && !dirty;
 
   return (
-    <div className="grid gap-6 xl:grid-cols-[1fr_20rem]">
-      <div className="min-w-0 space-y-6">
+    // Side by side only on wide screens: with the nav and Notes open, a laptop leaves too little
+    // width for the form, its diagrams and the results next to the checklist.
+    <div className="grid gap-6 2xl:grid-cols-[1fr_20rem]">
+      <div className="order-last min-w-0 space-y-6 2xl:order-none">
         <StudyForm draft={draft} onChange={onChange} />
         {study.result ? (
           <SizingResults result={study.result} />
@@ -132,7 +134,7 @@ function StudyEditor({ study, onDeleted }: { study: SizingStudy; onDeleted: () =
           <p className="text-sm text-muted-foreground">No result yet: complete the checklist, save, then run.</p>
         )}
       </div>
-      <aside className="space-y-4 xl:sticky xl:top-4 xl:self-start">
+      <aside className="space-y-4 2xl:sticky 2xl:top-4 2xl:self-start">
         <Card>
           <CardHeader className="pb-3">
             <CardTitle className="text-base">Checklist</CardTitle>

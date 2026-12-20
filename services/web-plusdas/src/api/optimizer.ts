@@ -1,5 +1,7 @@
 import type {
   SizingChecklist,
+  SizingProfilePreview,
+  SizingProfilePreviewRequest,
   SizingStudy,
   SizingStudySummary,
   SizingStudyWriteRequest,
@@ -28,6 +30,10 @@ export const optimizerApi = {
   // Reads the load profile (backend-ot's historian, as the logged-in user), sizes every
   // candidate and stores the result. Synchronous: a year of history takes some seconds.
   runStudy: (studyId: number) => api.post<SizingStudy>(`${study(studyId)}/run`, {}),
+  // The load (and PV) a run would size against, summarised; for unsaved inputs too. Reads the
+  // historian as the logged-in user, like a run.
+  previewProfiles: (body: SizingProfilePreviewRequest) =>
+    api.post<SizingProfilePreview>('/sizing/preview', body),
 
   listTariffs: () => api.get<TariffSummary[]>('/tariffs'),
   getTariff: (tariffId: number) => api.get<Tariff>(tariff(tariffId)),

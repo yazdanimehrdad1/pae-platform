@@ -4,7 +4,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from optimizer.constants.tariffs import TARIFF_NAME_MAX_LENGTH
 from optimizer.schemas.intelli_gateway import GatewayUtilityRate
-from optimizer.schemas.sizing import StudyInputs
+from optimizer.schemas.sizing import ProfileSource, PvSource, StudyInputs
 from optimizer.schemas.tariffs import TariffBody
 
 
@@ -15,6 +15,16 @@ class StudyWriteRequest(BaseModel):
 
     name: str = Field(min_length=1, max_length=200)
     inputs: StudyInputs = Field(default_factory=StudyInputs)
+
+
+class ProfilePreviewRequest(BaseModel):
+    """The profile part of a study's inputs (saved or not), to see what a run would use."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    timezone: str | None = Field(default=None, max_length=64)
+    load: ProfileSource
+    pv: PvSource | None = None
 
 
 class TariffWriteRequest(BaseModel):

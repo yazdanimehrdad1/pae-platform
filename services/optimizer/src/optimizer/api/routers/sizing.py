@@ -3,8 +3,8 @@
 from fastapi import APIRouter, Depends, Response
 
 from optimizer.api.dependencies import get_access_token, get_sizing_service
-from optimizer.schemas.api_models import StudyWriteRequest
-from optimizer.schemas.sizing import Checklist, Study, StudySummary
+from optimizer.schemas.api_models import ProfilePreviewRequest, StudyWriteRequest
+from optimizer.schemas.sizing import Checklist, ProfilePreview, Study, StudySummary
 from optimizer.sizing.service import SizingService
 
 router = APIRouter(prefix="/sizing", tags=["sizing"])
@@ -70,3 +70,16 @@ async def run_study(
     access_token: str | None = Depends(get_access_token),
 ) -> Study:
     return await service.run(study_id, access_token)
+
+
+@router.post(
+    "/preview",
+    response_model=ProfilePreview,
+    summary="The load and PV a run would size against, summarised (no study needed)",
+)
+async def preview_profiles(
+    body: ProfilePreviewRequest,
+    service: SizingService = Depends(get_sizing_service),
+    access_token: str | None = Depends(get_access_token),
+) -> ProfilePreview:
+    return await service.preview(body.timezone, body.load, body.pv, access_token)

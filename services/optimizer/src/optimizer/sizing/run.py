@@ -5,6 +5,7 @@ run time is passed in); CPU-bound, so the service runs it in a worker thread."""
 from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import datetime
+from typing import Literal
 from zoneinfo import ZoneInfo
 
 from optimizer.constants.sizing import (
@@ -20,12 +21,14 @@ from optimizer.constants.sizing import (
 from optimizer.constants.tariffs import TARIFF_DAYS_PER_YEAR
 from optimizer.schemas.sizing import (
     BatteryAssumptions,
+    CandidateBasis,
     CandidateResult,
     DataQuality,
     DayProfile,
     FinanceAssumptions,
     GridLimits,
     SizeCandidates,
+    SizingNeed,
     SizingResult,
     SizingTariff,
 )
@@ -45,7 +48,13 @@ from optimizer.sizing.economics import (
     month_results,
     value_money,
 )
-from optimizer.sizing.outcome import has_limits, import_excess_kw, site_outcome, worst_day
+from optimizer.sizing.outcome import (
+    has_limits,
+    import_excess_kw,
+    site_outcome,
+    size_verdict,
+    worst_day,
+)
 from optimizer.sizing.profile import Profile
 from optimizer.tariffs.bill import (
     BillingCalendar,
@@ -64,14 +73,6 @@ def _round_size(value: float) -> float:
     return float(f"{value:.2g}")
 
 
-def _daily_max(values: Sequence[float], day_labels: Sequence[str]) -> float:
-    """The largest one-day sum of `values` (kW per slot), in kWh."""
-    per_day: dict[str, float] = {}
-    for value, label in zip(values, day_labels, strict=True):
-        per_day[label] = per_day.get(label, 0.0) + value * SIZING_SLOT_HOURS
-    return max(per_day.values(), default=0.0)
-
-
 def _peak_fraction_pairs(peak_kw: float) -> list[tuple[float, float]]:
     pairs: list[tuple[float, float]] = []
     for fraction in SIZING_SUGGESTED_POWER_FRACTIONS:
@@ -83,31 +84,71 @@ def _peak_fraction_pairs(peak_kw: float) -> list[tuple[float, float]]:
     return pairs
 
 
-def limit_pairs(
+def _day_totals(values: Sequence[float], day_labels: Sequence[str]) -> dict[str, float]:
+    """kWh per day of the positive `values` (kW per slot); days without any are left out."""
+    per_day: dict[str, float] = {}
+    for value, label in zip(values, day_labels, strict=True):
+        if value > 0:
+            per_day[label] = per_day.get(label, 0.0) + value * SIZING_SLOT_HOURS
+    return per_day
+
+
+def sizing_need(
     baseline: Dispatch,
     limits: GridLimits | None,
     battery: BatteryAssumptions,
     day_labels: Sequence[str],
-) -> list[tuple[float, float]]:
-    """Sizes around what the limits need: power from the worst excess kW (import over the limit,
+) -> SizingNeed | None:
+    """What the limits ask of a battery: power from the worst excess kW (import over the limit,
     or PV over the export limit), energy from the worst day's excess energy through the
-    battery's losses and usable window. Empty when the site already meets the limits."""
-    excess = [import_excess_kw(value, limits) for value in baseline.grid_kw]
+    battery's losses and usable window. None when there are no limits or the site meets them."""
+    if limits is None:
+        return None
+    import_over = [import_excess_kw(value, limits) for value in baseline.grid_kw]
     overflow = baseline.curtailed_kw
-    power = max(max(excess, default=0.0), max(overflow, default=0.0))
+    power = max(max(import_over, default=0.0), max(overflow, default=0.0))
     if power <= 0:
-        return []
+        return None
+    import_days = _day_totals(import_over, day_labels)
+    pv_days = _day_totals(overflow, day_labels)
+    import_worst = max(import_days, key=import_days.__getitem__) if import_days else None
+    pv_worst = max(pv_days, key=pv_days.__getitem__) if pv_days else None
     one_way = (battery.round_trip_efficiency_pct / 100) ** 0.5
     usable = (battery.max_soc_pct - battery.min_soc_pct) / 100
     energy = (
-        max(_daily_max(excess, day_labels) / one_way, _daily_max(overflow, day_labels) * one_way)
+        max(
+            import_days[import_worst] / one_way if import_worst else 0.0,
+            pv_days[pv_worst] * one_way if pv_worst else 0.0,
+        )
         / usable
     )
-    energy = max(energy, power * SIZING_SUGGESTED_MIN_DURATION_H)
+    has_import_limit = limits.import_limit_kw is not None
+    has_export_limit = limits.export_limit_kw is not None
+    return SizingNeed(
+        import_over_kw=max(import_over, default=0.0) if has_import_limit else None,
+        import_over_days=len(import_days) if has_import_limit else None,
+        import_worst_day=import_worst,
+        import_worst_day_kwh=import_days[import_worst] if import_worst else None,
+        pv_over_kw=max(overflow, default=0.0) if has_export_limit else None,
+        pv_over_days=len(pv_days) if has_export_limit else None,
+        pv_worst_day=pv_worst,
+        pv_worst_day_kwh=pv_days[pv_worst] if pv_worst else None,
+        power_kw=power,
+        energy_kwh=max(energy, power * SIZING_SUGGESTED_MIN_DURATION_H),
+    )
+
+
+def limit_pairs(need: SizingNeed | None) -> list[tuple[float, float]]:
+    """Sizes around what the limits need (empty when nothing is needed)."""
+    if need is None:
+        return []
     pairs: list[tuple[float, float]] = []
     for power_factor in SIZING_SUGGESTED_LIMIT_POWER_FACTORS:
         for energy_factor in SIZING_SUGGESTED_LIMIT_ENERGY_FACTORS:
-            pair = (_round_size(power * power_factor), _round_size(energy * energy_factor))
+            pair = (
+                _round_size(need.power_kw * power_factor),
+                _round_size(need.energy_kwh * energy_factor),
+            )
             if pair not in pairs:
                 pairs.append(pair)
     return pairs
@@ -115,15 +156,31 @@ def limit_pairs(
 
 def candidate_pairs(
     candidates: SizeCandidates, peak_kw: float, from_limits: list[tuple[float, float]]
-) -> tuple[list[tuple[float, float]], bool]:
-    """The (power kW, energy kWh) pairs to try, and whether they were suggested: the entered
-    ones, else sizes around what the limits need, else shares of the peak."""
+) -> tuple[list[tuple[float, float]], CandidateBasis]:
+    """The (power kW, energy kWh) pairs to try, and where they came from: the entered ones,
+    else sizes around what the limits need, else shares of the peak."""
     if candidates.power_kw:
         pairs = [
             (power, energy) for power in candidates.power_kw for energy in candidates.energy_kwh
         ]
-        return pairs, False
-    return (from_limits or _peak_fraction_pairs(peak_kw)), True
+        return pairs, CandidateBasis(
+            source="entered", power_factors=[], energy_factors=[], peak_fractions=[], durations_h=[]
+        )
+    if from_limits:
+        return from_limits, CandidateBasis(
+            source="limits",
+            power_factors=list(SIZING_SUGGESTED_LIMIT_POWER_FACTORS),
+            energy_factors=list(SIZING_SUGGESTED_LIMIT_ENERGY_FACTORS),
+            peak_fractions=[],
+            durations_h=[],
+        )
+    return _peak_fraction_pairs(peak_kw), CandidateBasis(
+        source="peak",
+        power_factors=[],
+        energy_factors=[],
+        peak_fractions=list(SIZING_SUGGESTED_POWER_FRACTIONS),
+        durations_h=list(SIZING_SUGGESTED_DURATIONS_H),
+    )
 
 
 def data_quality(load: Profile, pv: Profile | None) -> DataQuality:
@@ -242,13 +299,15 @@ def _day(site: _Site, baseline: Dispatch, run: Dispatch, spec: BatterySpec) -> D
 
 def _pick(
     candidates: list[CandidateResult], limits: GridLimits | None
-) -> tuple[int | None, int | None, int]:
-    """(recommended, best NPV, featured) indexes."""
+) -> tuple[int | None, Literal["capex", "size"] | None, int | None, int]:
+    """(recommended, how it was picked, best NPV, featured) indexes."""
     recommended: int | None = None
+    recommended_by: Literal["capex", "size"] | None = None
     if has_limits(limits):
         meeting = [index for index, item in enumerate(candidates) if item.outcome.meets_limits]
         if meeting:
             costs_known = all(candidates[index].capex is not None for index in meeting)
+            recommended_by = "capex" if costs_known else "size"
             recommended = min(
                 meeting,
                 key=lambda index: (
@@ -260,9 +319,9 @@ def _pick(
     priced = [index for index, item in enumerate(candidates) if item.npv is not None]
     best_npv = max(priced, key=lambda index: candidates[index].npv or 0.0) if priced else None
     if recommended is not None:
-        return recommended, best_npv, recommended
+        return recommended, recommended_by, best_npv, recommended
     if best_npv is not None:
-        return recommended, best_npv, best_npv
+        return recommended, recommended_by, best_npv, best_npv
     if candidates[0].outcome.self_consumption_pct is not None:
         featured = max(
             range(len(candidates)),
@@ -272,7 +331,7 @@ def _pick(
         featured = max(
             range(len(candidates)), key=lambda index: candidates[index].average_peak_reduction_kw
         )
-    return recommended, best_npv, featured
+    return recommended, recommended_by, best_npv, featured
 
 
 def _mode_note(rule: DispatchRule, demand: bool) -> str:
@@ -363,9 +422,10 @@ def run_sizing(
         annual_bill(bills_before, site.calendar) if bills_before is not None else None
     )
 
-    from_limits = limit_pairs(baseline, limits, battery, day_labels) if has_limits(limits) else []
+    need = sizing_need(baseline, limits, battery, day_labels) if has_limits(limits) else None
     peak = max(max(net_kw), max((-value for value in net_kw), default=0.0))
-    pairs, suggested = candidate_pairs(candidates, peak, from_limits)
+    pairs, basis = candidate_pairs(candidates, peak, limit_pairs(need))
+    times = [load.slot_start(index) for index in range(slots)]
 
     results: list[CandidateResult] = []
     for power_kw, energy_kwh in pairs:
@@ -383,11 +443,15 @@ def run_sizing(
             - max(max(run.grid_kw[month.first : month.end]), 0.0)
             for month in months
         ]
+        outcome = site_outcome(run, pv_kw, limits, day_labels, site.year_scale)
         results.append(
             CandidateResult(
                 power_kw=power_kw,
                 energy_kwh=energy_kwh,
-                outcome=site_outcome(run, pv_kw, limits, day_labels, site.year_scale),
+                outcome=outcome,
+                verdict=size_verdict(
+                    run, spec, limits, outcome, times, day_labels, site.year_scale
+                ),
                 cycles_per_year=cycles_per_year(run, spec.usable_kwh, site.year_scale),
                 average_peak_reduction_kw=sum(reductions) / len(reductions) if reductions else 0.0,
                 capex=money.capex,
@@ -401,7 +465,7 @@ def run_sizing(
             )
         )
 
-    recommended, best_npv, featured = _pick(results, limits)
+    recommended, recommended_by, best_npv, featured = _pick(results, limits)
     featured_spec = _spec(results[featured].power_kw, results[featured].energy_kwh, battery)
     featured_run = _run(site, featured_spec)  # dispatched again: runs aren't kept, to save memory
     bills_after = (
@@ -454,9 +518,12 @@ def run_sizing(
         annual_fixed_charges=annual_fixed_cost(body) if body is not None else None,
         data_quality=quality,
         baseline=baseline_outcome,
-        candidates_suggested=suggested,
+        candidates_suggested=basis.source != "entered",
+        need=need,
+        candidate_basis=basis,
         candidates=results,
         recommended_index=recommended,
+        recommended_by=recommended_by,
         best_npv_index=best_npv,
         featured_index=featured,
         featured_months=month_results(

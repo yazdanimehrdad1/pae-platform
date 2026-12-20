@@ -28,7 +28,13 @@ inside this service: the EMS scheduler (`optimizer roadmap.md`). The sizing plan
   sizes to try. Each size runs a year of rule-based dispatch (`dispatch.py`, perfect knowledge)
   and reports limits met, import over the limit, PV wasted, self-consumption (`outcome.py`), and
   money only when its inputs exist (`economics.py`). The headline is the smallest size that meets
-  the limits; suggested sizes come from what the limits need.
+  the limits; suggested sizes come from what the limits need. The result explains itself:
+  `need` (what the limits ask, from the year without a battery), `candidate_basis` (where the
+  sizes came from), `recommended_by`, and per size a `verdict` (`outcome.size_verdict`): in each
+  slot still over a limit the battery was at full power or empty/full, so it says which.
+- The data preview (`POST /api/sizing/preview`, `sizing/preview.py`): the load and PV a run would
+  size against (unsaved inputs too, read with the same code as a run), as totals, months, average
+  days per season and day type, and the peak day; the page's "Show my data".
 - The HTTP API under `/api/sizing` and `/api/tariffs` (web-plusdas's Sizing page, through nginx's `/optimizer-api`).
 
 **Does NOT own**
@@ -97,8 +103,9 @@ plus `service.py`) · `tariffs/` (`bill`, `from_gateway`, `service.py`) · `cons
 - **Partial months:** demand savings are weighted by how much of each month the data covers, then
   scaled to 12 months; energy cost by days. Under 330 days the result warns.
 - **Changing the inputs clears the result** (PUT): a stored result always matches its inputs.
-- **Migrations 002/003 cleared old tariffs and results:** studies made before the library lost their typed-in
-  tariff and result; pick a library tariff and run again.
+- **Migrations 002/003/004 cleared old tariffs and results:** studies made before the library lost their typed-in
+  tariff and result; pick a library tariff and run again. 004 cleared results without the explanation
+  fields (need, candidate_basis, verdict): a new required result field needs the same.
 - **Not billed:** holidays (billed as weekdays), coincident demand, ratchets, non-kW/kWh units;
   the result's `notes` lists what a tariff left out.
 - **Starts full:** the battery starts each run at max SOC; the SOC carries over between months.

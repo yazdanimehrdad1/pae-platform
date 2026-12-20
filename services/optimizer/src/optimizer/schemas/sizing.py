@@ -200,6 +200,55 @@ class StudyInputs(InputModel):
     candidates: SizeCandidates = Field(default_factory=SizeCandidates)
 
 
+# --- the data preview: what a run would size against ---
+
+
+class PreviewDay(BaseModel):
+    """An average day: 24 hourly means in the study's time zone (hour 0 = midnight)."""
+
+    label: str  # "Summer (Jun-Aug) weekday"
+    days: int  # how many days were averaged
+    load_kw: list[float]
+    pv_kw: list[float] | None
+
+
+class PreviewMonth(BaseModel):
+    month: str  # YYYY-MM in the study's time zone
+    load_kwh: float
+    load_peak_kw: float
+    pv_kwh: float | None
+
+
+class PreviewPeakDay(BaseModel):
+    """The day of the highest load, 15 minutes at a time."""
+
+    date: str
+    times: list[datetime]
+    load_kw: list[float]
+    pv_kw: list[float] | None
+
+
+class ProfilePreview(BaseModel):
+    """The load (and PV) a run would size against, summarised: totals, monthly energy and
+    peaks, average days by season and day type, and the peak day."""
+
+    timezone: str
+    start: datetime
+    end: datetime
+    days: float
+    load_kwh: float
+    load_peak_kw: float
+    load_peak_time: datetime
+    load_mean_kw: float
+    load_missing_pct: float
+    pv_kwh: float | None
+    pv_peak_kw: float | None
+    months: list[PreviewMonth]
+    typical_days: list[PreviewDay]
+    peak_day: PreviewPeakDay
+    notes: list[str]
+
+
 # --- the checklist: what the study still needs ---
 
 ChecklistStatus = Literal["ok", "missing", "warning"]
@@ -252,10 +301,47 @@ class SiteOutcome(BaseModel):
     meets_limits: bool | None  # None: no limit given
 
 
+class Shortfall(BaseModel):
+    """Why a size broke a limit: in every slot over the import limit the battery was either at
+    full power or empty; in every slot that curtailed PV it was either charging at full power or
+    full. Hours are per year; the worst slot and day are the data's own (UTC time)."""
+
+    hours_power: float  # at full power
+    hours_energy: float  # empty (import) / full (export)
+    worst_time: datetime  # the slot furthest over (import kW over the limit, or PV curtailed)
+    worst_kw: float
+    worst_cause: Literal["power", "energy"]
+    worst_day: str  # YYYY-MM-DD with the most energy over (or curtailed)
+    worst_day_kwh: float
+
+
+class SizeVerdict(BaseModel):
+    """How one size did against the limits, for the results' "why" column. None without limits."""
+
+    meets_limits: bool
+    import_shortfall: Shortfall | None  # None: import never over the limit
+    curtailment_shortfall: Shortfall | None  # None: no PV curtailed at the export limit
+    # How hard the size works to hold the import limit (its margin): the most power it gives for
+    # it, and its hardest day with the energy it delivers then; None without an import limit or
+    # import over it. deliverable_kwh: its usable energy after discharge losses.
+    hold_peak_kw: float | None
+    hold_day: str | None
+    hold_day_kwh: float | None
+    deliverable_kwh: float
+    # The same for the export limit: the most power it charges while PV would go over the limit,
+    # and its hardest day with the energy it stores then; storable_kwh: its usable energy before
+    # charge losses. None without an export limit or PV over it.
+    store_peak_kw: float | None
+    store_day: str | None
+    store_day_kwh: float | None
+    storable_kwh: float
+
+
 class CandidateResult(BaseModel):
     power_kw: float
     energy_kwh: float
     outcome: SiteOutcome
+    verdict: SizeVerdict | None
     cycles_per_year: float
     average_peak_reduction_kw: float
     # Money, each None when its inputs are missing: capex needs the battery costs; the bill and
@@ -298,6 +384,36 @@ class DayProfile(BaseModel):
     pv_kw: list[float] | None
 
 
+class SizingNeed(BaseModel):
+    """What the limits ask of a battery, from the site's year without one: the largest kW and
+    the worst day over each limit, and the size the suggestions are built around (power: the
+    larger kW; energy: the worse day through the battery's losses and usable window, at least
+    half an hour of the power). None fields: that limit isn't given or never broken."""
+
+    import_over_kw: float | None
+    import_over_days: int | None  # days in the data with import over the limit
+    import_worst_day: str | None
+    import_worst_day_kwh: float | None
+    pv_over_kw: float | None  # PV over the export limit (wasted without a battery)
+    pv_over_days: int | None
+    pv_worst_day: str | None
+    pv_worst_day_kwh: float | None
+    power_kw: float
+    energy_kwh: float
+
+
+class CandidateBasis(BaseModel):
+    """Where the sizes tried came from. limits: need.power_kw x power_factors by need.energy_kwh
+    x energy_factors; peak: the peak x peak_fractions, for durations_h hours each; entered:
+    every entered power with every entered energy."""
+
+    source: Literal["entered", "limits", "peak"]
+    power_factors: list[float]
+    energy_factors: list[float]
+    peak_fractions: list[float]
+    durations_h: list[float]
+
+
 class SizingTariff(BaseModel):
     """The tariff version a result was billed with."""
 
@@ -320,10 +436,15 @@ class SizingResult(BaseModel):
     data_quality: DataQuality
     baseline: SiteOutcome  # the site without a battery
     candidates_suggested: bool
+    need: SizingNeed | None  # None without limits, or when the site meets them without a battery
+    candidate_basis: CandidateBasis
     candidates: list[CandidateResult]
     # The smallest size that meets the limits (by capex when the costs are known, else by kWh
     # then kW); None without limits or when no size meets them.
     recommended_index: int | None
+    # How recommended_index was picked: the lowest capex (costs known), else the smallest size
+    # (kWh, then kW); None when nothing is recommended.
+    recommended_by: Literal["capex", "size"] | None
     best_npv_index: int | None  # None without money results
     # The size the months and the day show: recommended, else best NPV, else the most useful.
     featured_index: int

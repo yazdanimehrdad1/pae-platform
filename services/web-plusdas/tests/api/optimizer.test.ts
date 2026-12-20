@@ -35,6 +35,16 @@ describe('optimizerApi', () => {
     expect(fetchMock.mock.calls[1][0]).toBe('/optimizer-api/sizing/studies/5/checklist');
   });
 
+  it('previews unsaved profile inputs with POST', async () => {
+    const fetchMock = stubFetch(200, {});
+    const body = { timezone: 'America/Chicago', load: { kind: 'typical' as const, load_type: 'office' as const, min_kw: 50, max_kw: 300, year: 2025 }, pv: null };
+    await optimizerApi.previewProfiles(body);
+    const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+    expect(url).toBe('/optimizer-api/sizing/preview');
+    expect(init.method).toBe('POST');
+    expect(JSON.parse(init.body as string)).toEqual(body);
+  });
+
   it('imports a rate into the tariff library and refreshes it', async () => {
     const fetchMock = stubFetch(200, { id: 2 });
     const rate = { label: 'abc12345', name: 'B-19', utility: 'PG&E' } as never;

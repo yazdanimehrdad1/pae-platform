@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { SizingStudy } from '@/api/types/optimizer';
-import { emptyDraft, parseProfileCsv, timezoneDefault, toDraft, toInputs } from '@/features/sizing/lib/draft';
+import { emptyDraft, parseProfileCsv, previewRequest, timezoneDefault, toDraft, toInputs } from '@/features/sizing/lib/draft';
 import { peakDayRows } from '@/features/sizing/lib/results';
 import { isPowerUnit } from '@/features/sizing/lib/units';
 
@@ -141,6 +141,20 @@ describe('toInputs', () => {
   it('fills an empty time zone with the browser zone, never an entered one', () => {
     expect(timezoneDefault(emptyDraft(), 'America/Denver')).toEqual({ timezone: 'America/Denver' });
     expect(timezoneDefault({ ...emptyDraft(), timezone: 'Europe/Paris' }, 'America/Denver')).toEqual({});
+  });
+
+  it('previews only a complete load, with the PV and zone as entered', () => {
+    expect(previewRequest(emptyDraft())).toBeNull();
+    const draft = {
+      ...emptyDraft(), timezone: 'America/Chicago', loadKind: 'typical' as const, typicalType: 'office' as const,
+      typicalMinKw: '50', typicalMaxKw: '300', typicalYear: '2025',
+      pvKind: 'typical' as const, pvTypicalKwp: '200', pvLatitude: '41.9', pvLongitude: '-87.6',
+    };
+    expect(previewRequest(draft)).toEqual({
+      timezone: 'America/Chicago',
+      load: { kind: 'typical', load_type: 'office', min_kw: 50, max_kw: 300, year: 2025 },
+      pv: { kind: 'typical', capacity_kwp: 200, latitude: 41.9, longitude: -87.6, climate: 'average', tilt_deg: null, azimuth_deg: null },
+    });
   });
 
   it('refuses a typical PV source off the map', () => {

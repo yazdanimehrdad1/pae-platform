@@ -1,13 +1,14 @@
 """Dispatch: the battery holds the month's import target (the lowest its power and energy allow,
 or the import limit), stores PV, leaves room for PV over the export limit, and curtails the rest."""
 
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from zoneinfo import ZoneInfo
 
 import pytest
 
 from optimizer.constants.sizing import SIZING_SLOT_HOURS
 from optimizer.fake_data.tariffs import flat_tariff
+from optimizer.schemas.sizing import GridLimits, SizeVerdict
 from optimizer.sizing.dispatch import (
     BatterySpec,
     DispatchRule,
@@ -16,6 +17,7 @@ from optimizer.sizing.dispatch import (
     pv_room_kwh,
     without_battery,
 )
+from optimizer.sizing.outcome import site_outcome, size_verdict
 from optimizer.tariffs.bill import BillingMonth, billing_calendar
 
 SLOTS_PER_HOUR = 4
@@ -211,3 +213,62 @@ class TestPvFirstWithALimit:
         rule = DispatchRule(200.0, None, shave_peaks=False, self_consumption=False, pv_first=True)
         result = dispatch(net * 2, utc_months(len(net) * 2), lossless(150, 400), rule)
         assert max(result.grid_kw) <= 200 + 1e-6
+
+
+class TestSizeVerdict:
+    """Why a size fell short: at full power, or empty (import) / full (export)."""
+
+    LIMITS = GridLimits(import_limit_kw=100, export_limit_kw=0)
+
+    def verdict(self, net: list[float], power_kw: float, energy_kwh: float) -> SizeVerdict:
+        spec = BatterySpec(power_kw, energy_kwh, 0.0, 1.0, 1.0)
+        rule = DispatchRule(100, 0, shave_peaks=False, self_consumption=False, pv_first=True)
+        months = [BillingMonth("2025-01", 0, len(net), month_of_year=0, days_in_month=31)]
+        run = dispatch(net, months, spec, rule)
+        start = datetime(2025, 1, 1, tzinfo=UTC)
+        times = [start + timedelta(minutes=15 * slot) for slot in range(len(net))]
+        labels = ["2025-01-01"] * len(net)
+        outcome = site_outcome(run, None, self.LIMITS, labels, 1.0)
+        result = size_verdict(run, spec, self.LIMITS, outcome, times, labels, 1.0)
+        assert result is not None
+        return result
+
+    def test_too_little_power(self) -> None:
+        result = self.verdict([150.0] * 4, power_kw=20, energy_kwh=1000)
+        assert not result.meets_limits
+        assert result.import_shortfall is not None
+        assert result.import_shortfall.worst_cause == "power"
+        assert result.import_shortfall.worst_kw == pytest.approx(30)
+        assert result.import_shortfall.hours_power == pytest.approx(1.0)
+
+    def test_too_little_energy(self) -> None:
+        # 50 kW over for an hour is 50 kWh; 25 kWh runs out halfway.
+        result = self.verdict([150.0] * 4, power_kw=100, energy_kwh=25)
+        assert result.import_shortfall is not None
+        assert result.import_shortfall.worst_cause == "energy"
+        assert result.import_shortfall.hours_energy == pytest.approx(0.5)
+        assert result.import_shortfall.worst_day_kwh == pytest.approx(25)
+        assert result.hold_day_kwh == pytest.approx(25)
+
+    def test_a_full_battery_curtails_pv_over_the_export_limit(self) -> None:
+        result = self.verdict([-40.0] * 4, power_kw=100, energy_kwh=10)
+        assert result.import_shortfall is None
+        assert result.curtailment_shortfall is not None
+        assert result.curtailment_shortfall.worst_cause == "energy"
+
+    def test_a_size_that_stores_the_pv_reports_how_much(self) -> None:
+        # An hour 50 kW over the import limit uses 50 kWh of the full 100; then an hour of 40 kW
+        # over the export limit (40 kWh) fits in that room.
+        result = self.verdict([150.0] * 4 + [-40.0] * 4, power_kw=100, energy_kwh=100)
+        assert result.curtailment_shortfall is None
+        assert result.store_peak_kw == pytest.approx(40)
+        assert result.store_day_kwh == pytest.approx(40)
+        assert result.storable_kwh == pytest.approx(100)
+
+    def test_a_size_that_holds_has_no_shortfall(self) -> None:
+        result = self.verdict([150.0] * 4, power_kw=100, energy_kwh=100)
+        assert result.meets_limits
+        assert result.import_shortfall is None
+        assert result.hold_peak_kw == pytest.approx(50)
+        assert result.hold_day_kwh == pytest.approx(50)
+        assert result.deliverable_kwh == pytest.approx(100)

@@ -5,6 +5,7 @@ import type {
   FinanceAssumptions,
   ManualSample,
   SizingStudy,
+  SizingProfilePreviewRequest,
   SizingStudyInputs,
   TypicalLoadType,
   TypicalPvClimate,
@@ -37,6 +38,13 @@ export const TYPICAL_LOAD_TYPE_LABELS: Record<TypicalLoadType, string> = {
  * the local clock, so it needs one (the user can change it). */
 export function timezoneDefault(draft: StudyDraft, browserZone: string): Partial<StudyDraft> {
   return draft.timezone.trim() ? {} : { timezone: browserZone };
+}
+
+/** The profile part of the draft for the data preview; null until the load is complete. */
+export function previewRequest(draft: StudyDraft): SizingProfilePreviewRequest | null {
+  const { inputs } = toInputs(draft);
+  if (!inputs.load) return null;
+  return { timezone: inputs.timezone ?? null, load: inputs.load, pv: inputs.pv ?? null };
 }
 
 export interface ComponentDraft {

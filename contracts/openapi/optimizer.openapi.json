@@ -73,6 +73,57 @@
         "title": "BatteryAssumptions",
         "type": "object"
       },
+      "CandidateBasis": {
+        "description": "Where the sizes tried came from. limits: need.power_kw x power_factors by need.energy_kwh\nx energy_factors; peak: the peak x peak_fractions, for durations_h hours each; entered:\nevery entered power with every entered energy.",
+        "properties": {
+          "durations_h": {
+            "items": {
+              "type": "number"
+            },
+            "title": "Durations H",
+            "type": "array"
+          },
+          "energy_factors": {
+            "items": {
+              "type": "number"
+            },
+            "title": "Energy Factors",
+            "type": "array"
+          },
+          "peak_fractions": {
+            "items": {
+              "type": "number"
+            },
+            "title": "Peak Fractions",
+            "type": "array"
+          },
+          "power_factors": {
+            "items": {
+              "type": "number"
+            },
+            "title": "Power Factors",
+            "type": "array"
+          },
+          "source": {
+            "enum": [
+              "entered",
+              "limits",
+              "peak"
+            ],
+            "title": "Source",
+            "type": "string"
+          }
+        },
+        "required": [
+          "source",
+          "power_factors",
+          "energy_factors",
+          "peak_fractions",
+          "durations_h"
+        ],
+        "title": "CandidateBasis",
+        "type": "object"
+      },
       "CandidateResult": {
         "properties": {
           "annual_bill_after": {
@@ -181,12 +232,23 @@
               }
             ],
             "title": "Simple Payback Years"
+          },
+          "verdict": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SizeVerdict"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
           "power_kw",
           "energy_kwh",
           "outcome",
+          "verdict",
           "cycles_per_year",
           "average_peak_reduction_kw",
           "capex",
@@ -1290,6 +1352,312 @@
         "title": "MonthResult",
         "type": "object"
       },
+      "PreviewDay": {
+        "description": "An average day: 24 hourly means in the study's time zone (hour 0 = midnight).",
+        "properties": {
+          "days": {
+            "title": "Days",
+            "type": "integer"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "load_kw": {
+            "items": {
+              "type": "number"
+            },
+            "title": "Load Kw",
+            "type": "array"
+          },
+          "pv_kw": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "number"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pv Kw"
+          }
+        },
+        "required": [
+          "label",
+          "days",
+          "load_kw",
+          "pv_kw"
+        ],
+        "title": "PreviewDay",
+        "type": "object"
+      },
+      "PreviewMonth": {
+        "properties": {
+          "load_kwh": {
+            "title": "Load Kwh",
+            "type": "number"
+          },
+          "load_peak_kw": {
+            "title": "Load Peak Kw",
+            "type": "number"
+          },
+          "month": {
+            "title": "Month",
+            "type": "string"
+          },
+          "pv_kwh": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pv Kwh"
+          }
+        },
+        "required": [
+          "month",
+          "load_kwh",
+          "load_peak_kw",
+          "pv_kwh"
+        ],
+        "title": "PreviewMonth",
+        "type": "object"
+      },
+      "PreviewPeakDay": {
+        "description": "The day of the highest load, 15 minutes at a time.",
+        "properties": {
+          "date": {
+            "title": "Date",
+            "type": "string"
+          },
+          "load_kw": {
+            "items": {
+              "type": "number"
+            },
+            "title": "Load Kw",
+            "type": "array"
+          },
+          "pv_kw": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "number"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pv Kw"
+          },
+          "times": {
+            "items": {
+              "format": "date-time",
+              "type": "string"
+            },
+            "title": "Times",
+            "type": "array"
+          }
+        },
+        "required": [
+          "date",
+          "times",
+          "load_kw",
+          "pv_kw"
+        ],
+        "title": "PreviewPeakDay",
+        "type": "object"
+      },
+      "ProfilePreview": {
+        "description": "The load (and PV) a run would size against, summarised: totals, monthly energy and\npeaks, average days by season and day type, and the peak day.",
+        "properties": {
+          "days": {
+            "title": "Days",
+            "type": "number"
+          },
+          "end": {
+            "format": "date-time",
+            "title": "End",
+            "type": "string"
+          },
+          "load_kwh": {
+            "title": "Load Kwh",
+            "type": "number"
+          },
+          "load_mean_kw": {
+            "title": "Load Mean Kw",
+            "type": "number"
+          },
+          "load_missing_pct": {
+            "title": "Load Missing Pct",
+            "type": "number"
+          },
+          "load_peak_kw": {
+            "title": "Load Peak Kw",
+            "type": "number"
+          },
+          "load_peak_time": {
+            "format": "date-time",
+            "title": "Load Peak Time",
+            "type": "string"
+          },
+          "months": {
+            "items": {
+              "$ref": "#/components/schemas/PreviewMonth"
+            },
+            "title": "Months",
+            "type": "array"
+          },
+          "notes": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Notes",
+            "type": "array"
+          },
+          "peak_day": {
+            "$ref": "#/components/schemas/PreviewPeakDay"
+          },
+          "pv_kwh": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pv Kwh"
+          },
+          "pv_peak_kw": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pv Peak Kw"
+          },
+          "start": {
+            "format": "date-time",
+            "title": "Start",
+            "type": "string"
+          },
+          "timezone": {
+            "title": "Timezone",
+            "type": "string"
+          },
+          "typical_days": {
+            "items": {
+              "$ref": "#/components/schemas/PreviewDay"
+            },
+            "title": "Typical Days",
+            "type": "array"
+          }
+        },
+        "required": [
+          "timezone",
+          "start",
+          "end",
+          "days",
+          "load_kwh",
+          "load_peak_kw",
+          "load_peak_time",
+          "load_mean_kw",
+          "load_missing_pct",
+          "pv_kwh",
+          "pv_peak_kw",
+          "months",
+          "typical_days",
+          "peak_day",
+          "notes"
+        ],
+        "title": "ProfilePreview",
+        "type": "object"
+      },
+      "ProfilePreviewRequest": {
+        "additionalProperties": false,
+        "description": "The profile part of a study's inputs (saved or not), to see what a run would use.",
+        "properties": {
+          "load": {
+            "discriminator": {
+              "mapping": {
+                "historian": "#/components/schemas/HistorianProfileSource",
+                "manual": "#/components/schemas/ManualProfileSource",
+                "typical": "#/components/schemas/TypicalProfileSource"
+              },
+              "propertyName": "kind"
+            },
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/HistorianProfileSource"
+              },
+              {
+                "$ref": "#/components/schemas/ManualProfileSource"
+              },
+              {
+                "$ref": "#/components/schemas/TypicalProfileSource"
+              }
+            ],
+            "title": "Load"
+          },
+          "pv": {
+            "anyOf": [
+              {
+                "discriminator": {
+                  "mapping": {
+                    "historian": "#/components/schemas/HistorianProfileSource",
+                    "manual": "#/components/schemas/ManualProfileSource",
+                    "typical": "#/components/schemas/TypicalPvSource"
+                  },
+                  "propertyName": "kind"
+                },
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/HistorianProfileSource"
+                  },
+                  {
+                    "$ref": "#/components/schemas/ManualProfileSource"
+                  },
+                  {
+                    "$ref": "#/components/schemas/TypicalPvSource"
+                  }
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pv"
+          },
+          "timezone": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Timezone"
+          }
+        },
+        "required": [
+          "load"
+        ],
+        "title": "ProfilePreviewRequest",
+        "type": "object"
+      },
       "RateTier": {
         "additionalProperties": false,
         "properties": {
@@ -1347,6 +1715,55 @@
           "rate"
         ],
         "title": "RateTier",
+        "type": "object"
+      },
+      "Shortfall": {
+        "description": "Why a size broke a limit: in every slot over the import limit the battery was either at\nfull power or empty; in every slot that curtailed PV it was either charging at full power or\nfull. Hours are per year; the worst slot and day are the data's own (UTC time).",
+        "properties": {
+          "hours_energy": {
+            "title": "Hours Energy",
+            "type": "number"
+          },
+          "hours_power": {
+            "title": "Hours Power",
+            "type": "number"
+          },
+          "worst_cause": {
+            "enum": [
+              "power",
+              "energy"
+            ],
+            "title": "Worst Cause",
+            "type": "string"
+          },
+          "worst_day": {
+            "title": "Worst Day",
+            "type": "string"
+          },
+          "worst_day_kwh": {
+            "title": "Worst Day Kwh",
+            "type": "number"
+          },
+          "worst_kw": {
+            "title": "Worst Kw",
+            "type": "number"
+          },
+          "worst_time": {
+            "format": "date-time",
+            "title": "Worst Time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "hours_power",
+          "hours_energy",
+          "worst_time",
+          "worst_kw",
+          "worst_cause",
+          "worst_day",
+          "worst_day_kwh"
+        ],
+        "title": "Shortfall",
         "type": "object"
       },
       "SiteOutcome": {
@@ -1495,6 +1912,239 @@
         "title": "SizeCandidates",
         "type": "object"
       },
+      "SizeVerdict": {
+        "description": "How one size did against the limits, for the results' \"why\" column. None without limits.",
+        "properties": {
+          "curtailment_shortfall": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Shortfall"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "deliverable_kwh": {
+            "title": "Deliverable Kwh",
+            "type": "number"
+          },
+          "hold_day": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hold Day"
+          },
+          "hold_day_kwh": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hold Day Kwh"
+          },
+          "hold_peak_kw": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hold Peak Kw"
+          },
+          "import_shortfall": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Shortfall"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "meets_limits": {
+            "title": "Meets Limits",
+            "type": "boolean"
+          },
+          "storable_kwh": {
+            "title": "Storable Kwh",
+            "type": "number"
+          },
+          "store_day": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Store Day"
+          },
+          "store_day_kwh": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Store Day Kwh"
+          },
+          "store_peak_kw": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Store Peak Kw"
+          }
+        },
+        "required": [
+          "meets_limits",
+          "import_shortfall",
+          "curtailment_shortfall",
+          "hold_peak_kw",
+          "hold_day",
+          "hold_day_kwh",
+          "deliverable_kwh",
+          "store_peak_kw",
+          "store_day",
+          "store_day_kwh",
+          "storable_kwh"
+        ],
+        "title": "SizeVerdict",
+        "type": "object"
+      },
+      "SizingNeed": {
+        "description": "What the limits ask of a battery, from the site's year without one: the largest kW and\nthe worst day over each limit, and the size the suggestions are built around (power: the\nlarger kW; energy: the worse day through the battery's losses and usable window, at least\nhalf an hour of the power). None fields: that limit isn't given or never broken.",
+        "properties": {
+          "energy_kwh": {
+            "title": "Energy Kwh",
+            "type": "number"
+          },
+          "import_over_days": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Import Over Days"
+          },
+          "import_over_kw": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Import Over Kw"
+          },
+          "import_worst_day": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Import Worst Day"
+          },
+          "import_worst_day_kwh": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Import Worst Day Kwh"
+          },
+          "power_kw": {
+            "title": "Power Kw",
+            "type": "number"
+          },
+          "pv_over_days": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pv Over Days"
+          },
+          "pv_over_kw": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pv Over Kw"
+          },
+          "pv_worst_day": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pv Worst Day"
+          },
+          "pv_worst_day_kwh": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pv Worst Day Kwh"
+          }
+        },
+        "required": [
+          "import_over_kw",
+          "import_over_days",
+          "import_worst_day",
+          "import_worst_day_kwh",
+          "pv_over_kw",
+          "pv_over_days",
+          "pv_worst_day",
+          "pv_worst_day_kwh",
+          "power_kw",
+          "energy_kwh"
+        ],
+        "title": "SizingNeed",
+        "type": "object"
+      },
       "SizingResult": {
         "properties": {
           "annual_bill_before": {
@@ -1532,6 +2182,9 @@
               }
             ],
             "title": "Best Npv Index"
+          },
+          "candidate_basis": {
+            "$ref": "#/components/schemas/CandidateBasis"
           },
           "candidates": {
             "items": {
@@ -1578,6 +2231,16 @@
               }
             ]
           },
+          "need": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SizingNeed"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "notes": {
             "items": {
               "type": "string"
@@ -1589,6 +2252,21 @@
             "format": "date-time",
             "title": "Ran At",
             "type": "string"
+          },
+          "recommended_by": {
+            "anyOf": [
+              {
+                "enum": [
+                  "capex",
+                  "size"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Recommended By"
           },
           "recommended_index": {
             "anyOf": [
@@ -1626,8 +2304,11 @@
           "data_quality",
           "baseline",
           "candidates_suggested",
+          "need",
+          "candidate_basis",
           "candidates",
           "recommended_index",
+          "recommended_by",
           "best_npv_index",
           "featured_index",
           "featured_months",
@@ -2656,6 +3337,65 @@
         "summary": "Liveness",
         "tags": [
           "health"
+        ]
+      }
+    },
+    "/api/sizing/preview": {
+      "post": {
+        "operationId": "preview_profiles_api_sizing_preview_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProfilePreviewRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProfilePreview"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "The load and PV a run would size against, summarised (no study needed)",
+        "tags": [
+          "sizing"
         ]
       }
     },

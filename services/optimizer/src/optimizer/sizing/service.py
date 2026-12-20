@@ -24,12 +24,16 @@ from optimizer.schemas.sizing import (
     HistorianComponent,
     HistorianProfileSource,
     ManualProfileSource,
+    ProfilePreview,
+    ProfileSource,
+    PvSource,
     Study,
     StudyInputs,
     StudySummary,
 )
 from optimizer.schemas.tariffs import TariffVersion
 from optimizer.sizing.checklist import build_checklist
+from optimizer.sizing.preview import profile_preview
 from optimizer.sizing.profile import (
     Profile,
     build_profile,
@@ -101,23 +105,66 @@ class SizingService:
         battery = inputs.battery or BatteryAssumptions()
         finance = inputs.finance or FinanceAssumptions()
 
+        timezone, profile, pv, profile_notes = await self._profiles(
+            inputs.timezone, inputs.load, inputs.pv, access_token
+        )
+        result = await asyncio.to_thread(
+            run_sizing,
+            profile,
+            pv,
+            timezone,
+            tariff,
+            battery,
+            finance,
+            inputs.candidates,
+            inputs.grid,
+            self._clock(),
+            profile_notes,
+        )
+        stored = await self._store.set_result(study_id, result)
+        if stored is None:
+            raise NotFoundError(f"sizing study {study_id} was deleted during the run")
+        return stored
+
+    async def preview(
+        self,
+        entered_timezone: str | None,
+        load_source: ProfileSource,
+        pv_source: PvSource | None,
+        access_token: str | None,
+    ) -> ProfilePreview:
+        """The profiles a run would use, summarised for the page's "Show my data"."""
+        timezone, profile, pv, notes = await self._profiles(
+            entered_timezone, load_source, pv_source, access_token
+        )
+        return await asyncio.to_thread(profile_preview, profile, pv, timezone, notes)
+
+    async def _profiles(
+        self,
+        entered_timezone: str | None,
+        load_source: ProfileSource,
+        pv_source: PvSource | None,
+        access_token: str | None,
+    ) -> tuple[str, Profile, Profile | None, list[str]]:
+        """(billing zone, load, PV on the load's slots, notes on estimated profiles): what a run
+        sizes against."""
         # The billing zone: the one entered, else the historian site's, else UTC.
         site_timezone: str | None = None
-        if inputs.load.kind == "historian":
-            site = await self._historian.get_site(inputs.load.site_id, access_token)
+        if load_source.kind == "historian":
+            site = await self._historian.get_site(load_source.site_id, access_token)
             site_timezone = site.timezone if site is not None else None
-        elif inputs.pv is not None and inputs.pv.kind == "historian":
-            site = await self._historian.get_site(inputs.pv.site_id, access_token)
+        elif pv_source is not None and pv_source.kind == "historian":
+            site = await self._historian.get_site(pv_source.site_id, access_token)
             site_timezone = site.timezone if site is not None else None
-        timezone = _checked_zone(inputs.timezone or site_timezone or "UTC")
+        timezone = _checked_zone(entered_timezone or site_timezone or "UTC")
 
         profile_notes: list[str] = []
-        if inputs.load.kind == "historian":
-            profile = await self._historian_profile(inputs.load, access_token)
-        elif inputs.load.kind == "manual":
-            profile = _manual_profile(inputs.load)
+        if load_source.kind == "historian":
+            profile = await self._historian_profile(load_source, access_token)
+        elif load_source.kind == "manual":
+            profile = _manual_profile(load_source)
         else:
-            load = inputs.load
+            load = load_source
             profile = await asyncio.to_thread(
                 typical_profile, load.load_type, load.min_kw, load.max_kw, load.year, timezone
             )
@@ -128,8 +175,8 @@ class SizingService:
             )
 
         pv: Profile | None = None
-        if inputs.pv is not None and inputs.pv.kind == "typical":
-            source = inputs.pv
+        if pv_source is not None and pv_source.kind == "typical":
+            source = pv_source
             pv = await asyncio.to_thread(
                 typical_pv,
                 profile.start,
@@ -150,26 +197,10 @@ class SizingService:
             mismatch = zone_mismatch(source.longitude, timezone)
             if mismatch is not None:
                 profile_notes.append(mismatch)
-        elif inputs.pv is not None:
-            pv = await self._pv_profile(inputs.pv, profile, access_token)
+        elif pv_source is not None:
+            pv = await self._pv_profile(pv_source, profile, access_token)
 
-        result = await asyncio.to_thread(
-            run_sizing,
-            profile,
-            pv,
-            timezone,
-            tariff,
-            battery,
-            finance,
-            inputs.candidates,
-            inputs.grid,
-            self._clock(),
-            profile_notes,
-        )
-        stored = await self._store.set_result(study_id, result)
-        if stored is None:
-            raise NotFoundError(f"sizing study {study_id} was deleted during the run")
-        return stored
+        return timezone, profile, pv, profile_notes
 
     async def _check_tariff(self, inputs: StudyInputs) -> None:
         ref = inputs.tariff
