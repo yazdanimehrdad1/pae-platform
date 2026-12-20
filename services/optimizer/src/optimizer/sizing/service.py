@@ -39,7 +39,7 @@ from optimizer.sizing.profile import (
 )
 from optimizer.sizing.run import run_sizing
 from optimizer.sizing.typical_profile import typical_profile
-from optimizer.sizing.typical_pv import typical_pv
+from optimizer.sizing.typical_pv import typical_pv, zone_mismatch
 from optimizer.utils.exceptions import (
     NotFoundError,
     SizingInputError,
@@ -147,6 +147,9 @@ class SizingService:
                 "weather mix, not metered data. Size from real PV data, or a yield study, "
                 "before buying."
             )
+            mismatch = zone_mismatch(source.longitude, timezone)
+            if mismatch is not None:
+                profile_notes.append(mismatch)
         elif inputs.pv is not None:
             pv = await self._pv_profile(inputs.pv, profile, access_token)
 

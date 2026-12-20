@@ -43,3 +43,6 @@ TYPICAL_PV_PERFORMANCE_RATIO = 0.85
 TYPICAL_PV_MAX_DEFAULT_TILT_DEG = 35.0
 
 TYPICAL_PV_MAX_KWP = 1_000_000.0
+# The sun is due south (or north) at about 12:00 + longitude/15 hours UTC. A time zone whose
+# standard offset is further than this from that is likely a wrong longitude sign or zone.
+TYPICAL_PV_MAX_ZONE_GAP_H = 3.0

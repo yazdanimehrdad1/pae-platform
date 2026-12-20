@@ -370,6 +370,39 @@ def test_typical_pv_is_estimated_for_the_load_dates() -> None:
     assert any(note.startswith("The PV is estimated") for note in result.notes)
 
 
+def test_a_typical_load_needs_a_time_zone_and_pv_must_fit_it() -> None:
+    inputs: dict[str, Any] = {
+        "load": {
+            "kind": "typical",
+            "load_type": "office",
+            "min_kw": 50,
+            "max_kw": 300,
+            "year": 2025,
+        },
+        "pv": {"kind": "typical", "capacity_kwp": 100, "latitude": 37.4, "longitude": 122.0},
+    }
+    api = make_api()
+    study_id = api.call("POST", "/api/sizing/studies", {"name": "TZ", "inputs": inputs}).json()[
+        "id"
+    ]
+    checklist = Checklist.model_validate(
+        api.call("GET", f"/api/sizing/studies/{study_id}/checklist").json()
+    )
+    load_item = next(item for item in checklist.items if item.key == "load")
+    assert not checklist.ready and load_item.status == "missing"
+    assert "time zone" in load_item.detail
+    assert api.call("POST", f"/api/sizing/studies/{study_id}/run").status_code == 422
+
+    inputs["timezone"] = "America/Los_Angeles"
+    api.call("PUT", f"/api/sizing/studies/{study_id}", {"name": "TZ", "inputs": inputs})
+    checklist = Checklist.model_validate(
+        api.call("GET", f"/api/sizing/studies/{study_id}/checklist").json()
+    )
+    pv_item = next(item for item in checklist.items if item.key == "pv")
+    assert checklist.ready and pv_item.status == "warning"
+    assert "west is negative" in pv_item.detail
+
+
 def test_typical_pv_needs_a_real_location() -> None:
     inputs = {
         "load": historian_inputs(days=14)["load"],

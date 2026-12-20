@@ -33,6 +33,12 @@ export const TYPICAL_LOAD_TYPE_LABELS: Record<TypicalLoadType, string> = {
   ev_charging: 'EV charging (public / workplace)',
 };
 
+/** The draft patch that fills an empty time zone with the browser's: a typical profile runs on
+ * the local clock, so it needs one (the user can change it). */
+export function timezoneDefault(draft: StudyDraft, browserZone: string): Partial<StudyDraft> {
+  return draft.timezone.trim() ? {} : { timezone: browserZone };
+}
+
 export interface ComponentDraft {
   deviceId: string;
   pointId: string;

@@ -13,8 +13,8 @@ import type { SiteRecord, SiteCreateRequest, SiteProfileInfo } from "@/api/types
 import { BROWSER_TIME_ZONE } from "@/shared/hooks/useDisplayTimeZone";
 import { FieldLabel, FieldMarkerLegend } from "./FieldLabel";
 import { LoadForecastSourceSection } from "./LoadForecastSourceSection";
-import { TimeZoneCombobox } from "./TimeZoneCombobox";
-import { isTimeZone } from "../lib/timeZones";
+import { TimeZoneCombobox } from "@/shared/components/TimeZoneCombobox";
+import { isTimeZone } from "@/shared/lib/timeZones";
 import { ACQUISITION_MODE_HINTS, ACQUISITION_MODE_LABELS, type AcquisitionMode } from "../lib/acquisitionModes";
 
 const formSchema = z.object({

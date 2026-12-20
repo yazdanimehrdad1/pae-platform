@@ -5,7 +5,8 @@ weather, so a rerun gives the same answer). Pure."""
 
 import math
 import random
-from datetime import date, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from optimizer.constants.sizing import SIZING_SLOT
 from optimizer.constants.typical_pv import (
@@ -17,6 +18,7 @@ from optimizer.constants.typical_pv import (
     TYPICAL_PV_HAURWITZ_B,
     TYPICAL_PV_MAX_BEAM_GAIN,
     TYPICAL_PV_MAX_DEFAULT_TILT_DEG,
+    TYPICAL_PV_MAX_ZONE_GAP_H,
     TYPICAL_PV_OVERCAST_RANGE,
     TYPICAL_PV_PARTLY_RANGE,
     TYPICAL_PV_PARTLY_SLOT_VARIATION,
@@ -36,6 +38,32 @@ def default_tilt(latitude: float) -> float:
 def default_azimuth(latitude: float) -> float:
     """Facing the equator: south (180) in the northern hemisphere, north (0) in the southern."""
     return 180.0 if latitude >= 0 else 0.0
+
+
+def zone_gap_hours(longitude: float, timezone: str) -> float:
+    """Hours between the longitude's solar time and the zone's standard time (the smaller of its
+    January and July offsets, so daylight saving doesn't count)."""
+    zone = ZoneInfo(timezone)
+    offsets = [
+        datetime(2025, month, 1, tzinfo=UTC).astimezone(zone).utcoffset() or timedelta(0)
+        for month in (1, 7)
+    ]
+    gap = abs(longitude / 15 - min(offsets) / timedelta(hours=1)) % 24
+    return min(gap, 24 - gap)
+
+
+def zone_mismatch(longitude: float, timezone: str) -> str | None:
+    """A sentence when the longitude doesn't fit the zone (or the zone is unknown), else None."""
+    try:
+        gap = zone_gap_hours(longitude, timezone)
+    except (ZoneInfoNotFoundError, ValueError):
+        return f"Unknown time zone '{timezone}': use an IANA name such as America/Chicago."
+    if gap <= TYPICAL_PV_MAX_ZONE_GAP_H:
+        return None
+    return (
+        f"Longitude {longitude:g} is {gap:.0f} hours from the time zone {timezone}: check the "
+        "longitude (west is negative) and the time zone, or the PV peaks at the wrong hour."
+    )
 
 
 def sun_position(moment: datetime, latitude: float, longitude: float) -> tuple[float, float]:

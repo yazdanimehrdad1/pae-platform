@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { SizingStudy } from '@/api/types/optimizer';
-import { emptyDraft, parseProfileCsv, toDraft, toInputs } from '@/features/sizing/lib/draft';
+import { emptyDraft, parseProfileCsv, timezoneDefault, toDraft, toInputs } from '@/features/sizing/lib/draft';
 import { peakDayRows } from '@/features/sizing/lib/results';
 import { isPowerUnit } from '@/features/sizing/lib/units';
 
@@ -136,6 +136,11 @@ describe('toInputs', () => {
       created_at: '2026-12-19T00:00:00Z', updated_at: '2026-12-19T00:00:00Z',
     };
     expect(toInputs(toDraft(study)).inputs).toEqual(inputs);
+  });
+
+  it('fills an empty time zone with the browser zone, never an entered one', () => {
+    expect(timezoneDefault(emptyDraft(), 'America/Denver')).toEqual({ timezone: 'America/Denver' });
+    expect(timezoneDefault({ ...emptyDraft(), timezone: 'Europe/Paris' }, 'America/Denver')).toEqual({});
   });
 
   it('refuses a typical PV source off the map', () => {

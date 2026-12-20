@@ -5,7 +5,8 @@ import { Textarea } from "@/components/ui/textarea";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { HistorianPointsFields } from "./HistorianPointsFields";
 import type { TypicalLoadType } from "@/api/types/optimizer";
-import { TYPICAL_LOAD_TYPE_LABELS, type LoadKind, type StudyDraft } from "../lib/draft";
+import { BROWSER_TIME_ZONE } from "@/shared/hooks/useDisplayTimeZone";
+import { TYPICAL_LOAD_TYPE_LABELS, timezoneDefault, type LoadKind, type StudyDraft } from "../lib/draft";
 
 interface Props {
   draft: StudyDraft;
@@ -20,7 +21,11 @@ export function LoadSourceFields({ draft, onChange }: Props) {
       <ToggleGroup
         type="single"
         value={draft.loadKind}
-        onValueChange={value => value && onChange({ loadKind: value as LoadKind })}
+        onValueChange={value => {
+          if (!value) return;
+          const kind = value as LoadKind;
+          onChange({ loadKind: kind, ...(kind === "typical" ? timezoneDefault(draft, BROWSER_TIME_ZONE) : {}) });
+        }}
         className="flex flex-wrap justify-start"
       >
         <ToggleGroupItem value="historian" size="sm">From the historian</ToggleGroupItem>

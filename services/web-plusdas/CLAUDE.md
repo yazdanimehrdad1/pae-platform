@@ -81,7 +81,7 @@ Dependencies point one way: `app` → `features` → `api` / `shared` / `compone
 - `src/mocks/`: **all** fake data and fake behavior (empty right now; the rules stay for the next mock).
   `grep -r "@/mocks" src` shows what is still mocked, and `src/mocks/README.md` lists each mock
   with the backend gap it waits on. ESLint blocks `@/mocks` in `src/api` and `src/components`.
-- `src/shared/`: what 2+ features use: `components/` (asset tree, spreadsheet grid, theme, severity indicator, time zone toggle), `lib/` (alarm severity, site time, zoned wall time,
+- `src/shared/`: what 2+ features use: `components/` (asset tree, spreadsheet grid, theme, severity indicator, time zone toggle and picker), `lib/` (alarm severity, site time, zoned wall time, time zone list,
   number/date formats `format.ts`, the chart palette `chartPalette.ts`, time ranges),
   `contexts/` (auth, notes sidebar), `hooks/`, `config/` (runtime config, device-type icons, every polling interval `polling.ts`).
   It never imports features.

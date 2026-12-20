@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isTimeZone, timeZoneGroups, utcOffset } from '@/features/sites/lib/timeZones';
+import { US_TIME_ZONES, isTimeZone, namedTimeZoneGroup, timeZoneGroups, utcOffset } from '@/shared/lib/timeZones';
 
 const SUMMER = new Date('2026-07-01T12:00:00Z');
 const WINTER = new Date('2026-01-15T12:00:00Z');
@@ -41,5 +41,23 @@ describe('timeZoneGroups', () => {
     const withExtra = timeZoneGroups(['US/Pacific', 'Mars/Olympus'], WINTER).flatMap(group => group.zones.map(option => option.zone));
     expect(withExtra).toContain('US/Pacific');
     expect(withExtra).not.toContain('Mars/Olympus');
+  });
+});
+
+describe('namedTimeZoneGroup', () => {
+  const winter = new Date('2026-01-15T12:00:00Z');
+
+  it('lists the US zones by name, in order, with their offsets', () => {
+    const group = namedTimeZoneGroup('United States', US_TIME_ZONES, '', winter);
+    expect(group.zones.map(option => option.zone)).toEqual(US_TIME_ZONES.map(option => option.zone));
+    expect(group.zones[4]).toEqual({ zone: 'America/Los_Angeles', city: 'Pacific', offset: 'UTC−08:00' });
+    expect(US_TIME_ZONES.every(option => isTimeZone(option.zone))).toBe(true);
+  });
+
+  it('keeps a saved zone outside the list visible, but never an invalid one', () => {
+    const zonesOf = (current: string) => namedTimeZoneGroup('US', US_TIME_ZONES, current, winter).zones.map(option => option.zone);
+    expect(zonesOf('UTC').at(-1)).toBe('UTC');
+    expect(zonesOf('America/Chicago')).toHaveLength(US_TIME_ZONES.length);
+    expect(zonesOf('Not/A_Zone')).toHaveLength(US_TIME_ZONES.length);
   });
 });

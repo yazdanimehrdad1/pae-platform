@@ -4,7 +4,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Textarea } from "@/components/ui/textarea";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import type { TypicalPvClimate } from "@/api/types/optimizer";
-import { TYPICAL_PV_CLIMATE_LABELS, type PvKind, type StudyDraft } from "../lib/draft";
+import { BROWSER_TIME_ZONE } from "@/shared/hooks/useDisplayTimeZone";
+import { TYPICAL_PV_CLIMATE_LABELS, timezoneDefault, type PvKind, type StudyDraft } from "../lib/draft";
 import { HistorianPointsFields } from "./HistorianPointsFields";
 
 interface Props {
@@ -26,7 +27,7 @@ export function PvSourceFields({ draft, onChange }: Props) {
           // The load's site and dates are the usual choice for PV.
           const defaults = kind === "historian" && !draft.pvSiteId
             ? { pvSiteId: draft.siteId, pvStartDate: draft.startDate, pvEndDate: draft.endDate }
-            : {};
+            : kind === "typical" ? timezoneDefault(draft, BROWSER_TIME_ZONE) : {};
           onChange({ pvKind: kind, ...defaults });
         }}
         className="flex flex-wrap justify-start"
@@ -121,7 +122,8 @@ function TypicalPvFields({ draft, onChange }: Props) {
       <p className="text-xs text-muted-foreground">
         An estimate, not metered data: the sun's path at this location, clear-sky sunlight on the
         panels, 15% system losses and a generic mix of clear, partly cloudy and overcast days. No
-        local weather or shading. Azimuth: 180 = south, 90 = east.
+        local weather or shading. Azimuth: 180 = south, 90 = east. The times follow the billing time
+        zone above: it must be the site's.
       </p>
     </div>
   );

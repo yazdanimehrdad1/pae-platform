@@ -13,6 +13,8 @@ from optimizer.sizing.typical_pv import (
     default_tilt,
     sun_position,
     typical_pv,
+    zone_gap_hours,
+    zone_mismatch,
 )
 
 SLOTS_PER_DAY = 96
@@ -67,3 +69,15 @@ def test_the_same_inputs_give_the_same_profile_on_any_window() -> None:
     )
     first = 10 * SLOTS_PER_DAY + 12
     assert later.values_kw == whole.values_kw[first : first + 5 * SLOTS_PER_DAY]
+
+
+def test_a_longitude_that_does_not_fit_the_time_zone_is_flagged() -> None:
+    assert zone_gap_hours(-122.08, "America/Los_Angeles") == pytest.approx(0.14, abs=0.01)
+    assert zone_mismatch(-122.08, "America/Los_Angeles") is None
+    assert zone_mismatch(151.2, "Australia/Sydney") is None
+    assert zone_mismatch(-171.8, "Pacific/Apia") is None  # +13 wraps to -11
+    sign_typo = zone_mismatch(122.08, "America/Los_Angeles")
+    assert sign_typo is not None and "west is negative" in sign_typo
+    wrong_zone = zone_mismatch(-122.08, "UTC")
+    assert wrong_zone is not None and "8 hours" in wrong_zone
+    assert "Unknown time zone" in (zone_mismatch(0, "Mars/Olympus") or "")

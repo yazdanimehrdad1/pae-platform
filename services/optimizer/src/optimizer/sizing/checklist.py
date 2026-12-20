@@ -6,6 +6,7 @@ from optimizer.constants.typical_profiles import TYPICAL_LOAD_LABELS
 from optimizer.constants.typical_pv import TYPICAL_PV_CLIMATE_LABELS
 from optimizer.schemas.sizing import Checklist, ChecklistItem, StudyInputs
 from optimizer.schemas.tariffs import TariffVersion
+from optimizer.sizing.typical_pv import zone_mismatch
 from optimizer.tariffs.bill import has_demand_charges
 
 
@@ -66,6 +67,16 @@ def _load_item(inputs: StudyInputs) -> ChecklistItem:
             label="Load profile",
             status="ok",
             detail=f"Historian: {len(load.components)} point(s) on site {load.site_id}.",
+        )
+    if load.kind == "typical" and inputs.timezone is None:
+        return ChecklistItem(
+            key="load",
+            label="Load profile",
+            status="missing",
+            detail=(
+                "Enter the site's time zone: a typical profile follows the local clock (work "
+                "hours, weekends), and without one it would run on UTC."
+            ),
         )
     if load.kind == "typical":
         return ChecklistItem(
@@ -172,6 +183,12 @@ def _pv_item(inputs: StudyInputs) -> ChecklistItem:
             f"Estimated: {pv.capacity_kwp:g} kWp at {pv.latitude:g}, {pv.longitude:g}, "
             f"{TYPICAL_PV_CLIMATE_LABELS[pv.climate]} weather."
         )
+        # Only an entered zone can be checked here (a historian site's is read at the run).
+        mismatch = zone_mismatch(pv.longitude, inputs.timezone) if inputs.timezone else None
+        if mismatch is not None:
+            return ChecklistItem(
+                key="pv", label="PV generation", status="warning", detail=f"{detail} {mismatch}"
+            )
     return ChecklistItem(key="pv", label="PV generation", status="ok", detail=detail)
 
 

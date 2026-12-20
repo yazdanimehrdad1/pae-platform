@@ -3,6 +3,8 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { LoadSourceFields } from "./LoadSourceFields";
+import { TimeZoneCombobox } from "@/shared/components/TimeZoneCombobox";
+import { US_TIME_ZONES } from "@/shared/lib/timeZones";
 import { PvSourceFields } from "./PvSourceFields";
 import { TariffPicker } from "./TariffPicker";
 import type { StudyDraft } from "../lib/draft";
@@ -11,6 +13,8 @@ interface Props {
   draft: StudyDraft;
   onChange: (patch: Partial<StudyDraft>) => void;
 }
+
+const US_ZONES = { region: "United States", zones: US_TIME_ZONES };
 
 type NumberField = {
   [Key in keyof StudyDraft]: StudyDraft[Key] extends string ? Key : never;
@@ -41,7 +45,17 @@ export function StudyForm({ draft, onChange }: Props) {
             <Label htmlFor="sizing-name" className="text-xs text-muted-foreground">Name</Label>
             <Input id="sizing-name" className="h-8 text-sm" value={draft.name} onChange={event => onChange({ name: event.target.value })} />
           </div>
-          {field("timezone", "Billing time zone (IANA)", "Empty: the site's, or UTC")}
+          <div className="space-y-1">
+            <Label htmlFor="sizing-timezone" className="text-xs text-muted-foreground">Billing time zone</Label>
+            <TimeZoneCombobox
+              id="sizing-timezone"
+              value={draft.timezone}
+              onChange={timezone => onChange({ timezone })}
+              emptyLabel="The historian site's zone (else UTC)"
+              only={US_ZONES}
+              className="h-8 text-sm"
+            />
+          </div>
         </div>
       </Section>
 
