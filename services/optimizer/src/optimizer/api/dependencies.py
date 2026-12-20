@@ -3,12 +3,18 @@
 from fastapi import Header, Request
 
 from optimizer.sizing.service import SizingService
+from optimizer.tariffs.service import TariffService
 from optimizer.wiring import Services
 
 
 def get_sizing_service(request: Request) -> SizingService:
     services: Services = request.app.state.services
     return services.sizing
+
+
+def get_tariff_service(request: Request) -> TariffService:
+    services: Services = request.app.state.services
+    return services.tariffs
 
 
 def get_access_token(authorization: str | None = Header(default=None)) -> str | None:

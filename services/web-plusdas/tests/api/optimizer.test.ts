@@ -34,4 +34,25 @@ describe('optimizerApi', () => {
     expect((fetchMock.mock.calls[0][1] as RequestInit).method).toBe('POST');
     expect(fetchMock.mock.calls[1][0]).toBe('/optimizer-api/sizing/studies/5/checklist');
   });
+
+  it('imports a rate into the tariff library and refreshes it', async () => {
+    const fetchMock = stubFetch(200, { id: 2 });
+    const rate = { label: 'abc12345', name: 'B-19', utility: 'PG&E' } as never;
+    await optimizerApi.importUrdbTariff({ rate });
+    await optimizerApi.refreshUrdbTariff(2, { rate });
+    expect(fetchMock.mock.calls[0][0]).toBe('/optimizer-api/tariffs/urdb');
+    expect(fetchMock.mock.calls[1][0]).toBe('/optimizer-api/tariffs/2/urdb');
+    expect((fetchMock.mock.calls[1][1] as RequestInit).method).toBe('POST');
+  });
+
+  it('reads one version of a tariff and deletes a tariff', async () => {
+    const fetchMock = stubFetch(200, {});
+    await optimizerApi.getTariffVersion(4, 2);
+    expect(fetchMock.mock.calls[0][0]).toBe('/optimizer-api/tariffs/4/versions/2');
+    const deleteMock = vi.fn().mockResolvedValue(new Response(null, { status: 204 }));
+    vi.stubGlobal('fetch', deleteMock);
+    await optimizerApi.deleteTariff(4);
+    expect(deleteMock.mock.calls[0][0]).toBe('/optimizer-api/tariffs/4');
+    expect((deleteMock.mock.calls[0][1] as RequestInit).method).toBe('DELETE');
+  });
 });

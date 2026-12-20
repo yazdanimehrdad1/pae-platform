@@ -18,3 +18,4 @@ export { cloudLinksApi } from './cloudLinks';
 export { edgeMuxesApi } from './edgeMuxes';
 export { auditEventsApi } from './auditEvents';
 export { optimizerApi } from './optimizer';
+export { utilityRatesApi } from './utilityRates';

@@ -4,12 +4,34 @@ import type {
   BatteryAssumptions,
   FinanceAssumptions,
   ManualSample,
-  PeakShavingTariff,
   SizingStudy,
   SizingStudyInputs,
+  TypicalLoadType,
+  TypicalPvClimate,
 } from '@/api/types/optimizer';
 
-export type LoadKind = 'none' | 'historian' | 'manual';
+export type LoadKind = 'none' | 'historian' | 'manual' | 'typical';
+export type PvKind = 'none' | 'historian' | 'manual' | 'typical';
+
+/** The weather a typical (estimated) PV profile assumes, with a rough yearly yield. */
+export const TYPICAL_PV_CLIMATE_LABELS: Record<TypicalPvClimate, string> = {
+  sunny: 'Sunny (deserts, ~1800 kWh/kWp a year)',
+  average: 'Average (California, Mediterranean, ~1500)',
+  cloudy: 'Cloudy (northern Europe, ~950)',
+};
+
+/** The load types a typical (estimated) profile can take, as the form names them. */
+export const TYPICAL_LOAD_TYPE_LABELS: Record<TypicalLoadType, string> = {
+  office: 'Office',
+  retail: 'Retail',
+  warehouse: 'Warehouse',
+  factory_1_shift: 'Factory, 1 shift',
+  factory_2_shift: 'Factory, 2 shifts',
+  factory_3_shift: 'Factory, 3 shifts (24/7)',
+  hospital: 'Hospital',
+  school: 'School',
+  ev_charging: 'EV charging (public / workplace)',
+};
 
 export interface ComponentDraft {
   deviceId: string;
@@ -27,9 +49,30 @@ export interface StudyDraft {
   startDate: string; // YYYY-MM-DD, UTC midnight
   endDate: string; // YYYY-MM-DD, exclusive, UTC midnight
   manualCsv: string;
-  demandCharge: string;
-  energyPrice: string;
-  exportPrice: string;
+  typicalType: TypicalLoadType | '';
+  typicalMinKw: string;
+  typicalMaxKw: string;
+  typicalYear: string;
+  // PV (optional): with it, the load is the site's consumption before PV.
+  pvKind: PvKind;
+  pvSiteId: string;
+  pvComponents: ComponentDraft[];
+  pvStartDate: string;
+  pvEndDate: string;
+  pvCsv: string;
+  pvTypicalKwp: string;
+  pvLatitude: string;
+  pvLongitude: string;
+  pvClimate: TypicalPvClimate;
+  pvTiltDeg: string; // '' = the latitude, at most 35
+  pvAzimuthDeg: string; // '' = facing the equator
+  // Grid limits (optional), kW; '' = no limit.
+  importLimitKw: string;
+  exportLimitKw: string;
+  allowedCurtailmentPct: string;
+  // A version of a library tariff (null: none picked yet).
+  tariffId: number | null;
+  tariffVersion: number | null;
   energyCost: string;
   powerCost: string;
   fixedCost: string;
@@ -56,9 +99,28 @@ export function emptyDraft(name = 'New sizing study'): StudyDraft {
     startDate: '',
     endDate: '',
     manualCsv: '',
-    demandCharge: '',
-    energyPrice: '',
-    exportPrice: '0',
+    typicalType: '',
+    typicalMinKw: '',
+    typicalMaxKw: '',
+    // The last full year: its weekdays and weekends fall on their real dates.
+    typicalYear: String(new Date().getUTCFullYear() - 1),
+    pvKind: 'none',
+    pvSiteId: '',
+    pvComponents: [],
+    pvStartDate: '',
+    pvEndDate: '',
+    pvCsv: '',
+    pvTypicalKwp: '',
+    pvLatitude: '',
+    pvLongitude: '',
+    pvClimate: 'average',
+    pvTiltDeg: '',
+    pvAzimuthDeg: '',
+    importLimitKw: '',
+    exportLimitKw: '',
+    allowedCurtailmentPct: '0',
+    tariffId: null,
+    tariffVersion: null,
     energyCost: '',
     powerCost: '',
     fixedCost: '0',
@@ -99,11 +161,45 @@ export function toDraft(study: SizingStudy): StudyDraft {
   } else if (load && load.kind === 'manual') {
     draft.loadKind = 'manual';
     draft.manualCsv = samplesToCsv(load.samples);
+  } else if (load && load.kind === 'typical') {
+    draft.loadKind = 'typical';
+    draft.typicalType = load.load_type;
+    draft.typicalMinKw = text(load.min_kw);
+    draft.typicalMaxKw = text(load.max_kw);
+    draft.typicalYear = String(load.year);
+  }
+  const pv = inputs.pv;
+  if (pv && pv.kind === 'historian') {
+    draft.pvKind = 'historian';
+    draft.pvSiteId = String(pv.site_id);
+    draft.pvComponents = pv.components.map(component => ({
+      deviceId: String(component.device_id),
+      pointId: String(component.point_id),
+      label: component.label ?? '',
+      sign: component.sign === -1 ? -1 : 1,
+    }));
+    draft.pvStartDate = pv.start.slice(0, 10);
+    draft.pvEndDate = pv.end.slice(0, 10);
+  } else if (pv && pv.kind === 'manual') {
+    draft.pvKind = 'manual';
+    draft.pvCsv = samplesToCsv(pv.samples);
+  } else if (pv && pv.kind === 'typical') {
+    draft.pvKind = 'typical';
+    draft.pvTypicalKwp = text(pv.capacity_kwp);
+    draft.pvLatitude = text(pv.latitude);
+    draft.pvLongitude = text(pv.longitude);
+    draft.pvClimate = pv.climate ?? 'average';
+    draft.pvTiltDeg = text(pv.tilt_deg);
+    draft.pvAzimuthDeg = text(pv.azimuth_deg);
+  }
+  if (inputs.grid) {
+    draft.importLimitKw = text(inputs.grid.import_limit_kw);
+    draft.exportLimitKw = text(inputs.grid.export_limit_kw);
+    draft.allowedCurtailmentPct = text(inputs.grid.allowed_pv_curtailment_pct ?? 0);
   }
   if (inputs.tariff) {
-    draft.demandCharge = text(inputs.tariff.demand_charge_per_kw_month);
-    draft.energyPrice = text(inputs.tariff.energy_price_per_kwh);
-    draft.exportPrice = text(inputs.tariff.export_price_per_kwh);
+    draft.tariffId = inputs.tariff.tariff_id;
+    draft.tariffVersion = inputs.tariff.version;
   }
   if (inputs.battery) {
     const battery = inputs.battery;
@@ -190,25 +286,89 @@ export function toInputs(draft: StudyDraft): { inputs: SizingStudyInputs; errors
     errors.push(...csvErrors);
     if (samples.length >= 2) inputs.load = { kind: 'manual', samples };
     else errors.push('The profile needs at least two "time,kW" lines.');
+  } else if (draft.loadKind === 'typical' && draft.typicalType) {
+    const minKw = numberOf(draft.typicalMinKw);
+    const maxKw = numberOf(draft.typicalMaxKw);
+    const year = numberOf(draft.typicalYear);
+    if ([minKw, maxKw, year].some(value => value !== null && !Number.isFinite(value))) {
+      errors.push('Min kW, max kW and the year must be numbers.');
+    } else if (minKw !== null && maxKw !== null && year !== null) {
+      if (minKw < 0 || maxKw <= minKw) errors.push('Max kW must be above min kW (and min kW at least 0).');
+      else inputs.load = { kind: 'typical', load_type: draft.typicalType, min_kw: minKw, max_kw: maxKw, year: Math.trunc(year) };
+    }
   }
 
-  const demandCharge = numberOf(draft.demandCharge);
-  const energyPrice = numberOf(draft.energyPrice);
-  if (demandCharge !== null && energyPrice !== null) {
-    const tariff: PeakShavingTariff = {
-      demand_charge_per_kw_month: demandCharge,
-      energy_price_per_kwh: energyPrice,
-      export_price_per_kwh: numberOf(draft.exportPrice) ?? 0,
-    };
-    inputs.tariff = tariff;
+  if (draft.pvKind === 'historian') {
+    const components = draft.pvComponents.filter(component => component.deviceId && component.pointId);
+    if (draft.pvSiteId && components.length > 0 && draft.pvStartDate && draft.pvEndDate) {
+      inputs.pv = {
+        kind: 'historian',
+        site_id: Number(draft.pvSiteId),
+        components: components.map(component => ({
+          device_id: Number(component.deviceId),
+          point_id: Number(component.pointId),
+          label: component.label,
+          sign: component.sign,
+        })),
+        start: `${draft.pvStartDate}T00:00:00Z`,
+        end: `${draft.pvEndDate}T00:00:00Z`,
+      };
+      if (draft.pvEndDate <= draft.pvStartDate) errors.push('The PV history must end after it starts.');
+    }
+  } else if (draft.pvKind === 'manual' && draft.pvCsv.trim()) {
+    const { samples, errors: csvErrors } = parseProfileCsv(draft.pvCsv);
+    errors.push(...csvErrors.map(error => `PV: ${error}`));
+    if (samples.length >= 2) inputs.pv = { kind: 'manual', samples };
+    else errors.push('The PV profile needs at least two "time,kW" lines.');
+  } else if (draft.pvKind === 'typical') {
+    const capacity = numberOf(draft.pvTypicalKwp);
+    const latitude = numberOf(draft.pvLatitude);
+    const longitude = numberOf(draft.pvLongitude);
+    const tilt = numberOf(draft.pvTiltDeg);
+    const azimuth = numberOf(draft.pvAzimuthDeg);
+    const fields = [capacity, latitude, longitude, tilt, azimuth];
+    if (fields.some(value => value !== null && !Number.isFinite(value))) {
+      errors.push('PV: kWp, latitude, longitude, tilt and azimuth must be numbers.');
+    } else if (capacity !== null && latitude !== null && longitude !== null) {
+      const before = errors.length;
+      if (!(capacity > 0)) errors.push('PV: the size must be above 0 kWp.');
+      if (Math.abs(latitude) > 90) errors.push('PV: the latitude must be between -90 and 90.');
+      if (Math.abs(longitude) > 180) errors.push('PV: the longitude must be between -180 and 180.');
+      if (tilt !== null && (tilt < 0 || tilt > 90)) errors.push('PV: the tilt must be 0 to 90 degrees.');
+      if (azimuth !== null && (azimuth < 0 || azimuth >= 360)) errors.push('PV: the azimuth must be 0 to 359 degrees.');
+      if (errors.length === before) {
+        inputs.pv = {
+          kind: 'typical',
+          capacity_kwp: capacity,
+          latitude,
+          longitude,
+          climate: draft.pvClimate,
+          tilt_deg: tilt,
+          azimuth_deg: azimuth,
+        };
+      }
+    }
   }
 
-  const energyCost = numberOf(draft.energyCost);
-  const powerCost = numberOf(draft.powerCost);
-  if (energyCost !== null && powerCost !== null) {
+  const importLimit = numberOf(draft.importLimitKw);
+  const exportLimit = numberOf(draft.exportLimitKw);
+  const allowedCurtailment = numberOf(draft.allowedCurtailmentPct) ?? 0;
+  if (importLimit !== null && !(importLimit > 0)) errors.push('The import limit must be above 0 kW.');
+  if (exportLimit !== null && !(exportLimit >= 0)) errors.push('The export limit must be 0 kW or more.');
+  if (!(allowedCurtailment >= 0 && allowedCurtailment <= 100)) errors.push('The allowed PV waste is a percentage from 0 to 100.');
+  if (importLimit !== null || exportLimit !== null) {
+    inputs.grid = { import_limit_kw: importLimit, export_limit_kw: exportLimit, allowed_pv_curtailment_pct: allowedCurtailment };
+  }
+
+  if (draft.tariffId !== null && draft.tariffVersion !== null) {
+    inputs.tariff = { tariff_id: draft.tariffId, version: draft.tariffVersion };
+  }
+
+  // Performance always (defaults when empty); costs only when entered (then capex, NPV, payback).
+  {
     const battery: BatteryAssumptions = {
-      energy_cost_per_kwh: energyCost,
-      power_cost_per_kw: powerCost,
+      energy_cost_per_kwh: numberOf(draft.energyCost),
+      power_cost_per_kw: numberOf(draft.powerCost),
       fixed_cost: numberOf(draft.fixedCost) ?? 0,
       round_trip_efficiency_pct: numberOf(draft.efficiencyPct) ?? 88,
       min_soc_pct: numberOf(draft.minSocPct) ?? 10,
@@ -219,10 +379,11 @@ export function toInputs(draft: StudyDraft): { inputs: SizingStudyInputs; errors
     inputs.battery = battery;
   }
 
-  const lifetime = numberOf(draft.lifetimeYears);
-  const discount = numberOf(draft.discountRatePct);
-  if (lifetime !== null && discount !== null) {
-    const finance: FinanceAssumptions = { lifetime_years: lifetime, discount_rate_pct: discount };
+  {
+    const finance: FinanceAssumptions = {
+      lifetime_years: numberOf(draft.lifetimeYears) ?? 15,
+      discount_rate_pct: numberOf(draft.discountRatePct) ?? 8,
+    };
     inputs.finance = finance;
   }
 
@@ -237,9 +398,9 @@ export function toInputs(draft: StudyDraft): { inputs: SizingStudyInputs; errors
   }
 
   const typed = [
-    draft.demandCharge, draft.energyPrice, draft.exportPrice, draft.energyCost, draft.powerCost,
+    draft.energyCost, draft.powerCost,
     draft.fixedCost, draft.efficiencyPct, draft.minSocPct, draft.maxSocPct, draft.omPct, draft.fadePct,
-    draft.lifetimeYears, draft.discountRatePct,
+    draft.lifetimeYears, draft.discountRatePct, draft.importLimitKw, draft.exportLimitKw, draft.allowedCurtailmentPct,
   ];
   if (typed.some(value => Number.isNaN(numberOf(value)))) errors.push('Every price and percentage must be a number.');
   return { inputs, errors };

@@ -19,9 +19,16 @@
             "type": "number"
           },
           "energy_cost_per_kwh": {
-            "minimum": 0.0,
-            "title": "Energy Cost Per Kwh",
-            "type": "number"
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Energy Cost Per Kwh"
           },
           "fixed_cost": {
             "default": 0,
@@ -44,9 +51,16 @@
             "type": "number"
           },
           "power_cost_per_kw": {
-            "minimum": 0.0,
-            "title": "Power Cost Per Kw",
-            "type": "number"
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Power Cost Per Kw"
           },
           "round_trip_efficiency_pct": {
             "default": 88,
@@ -56,34 +70,69 @@
             "type": "number"
           }
         },
-        "required": [
-          "energy_cost_per_kwh",
-          "power_cost_per_kw"
-        ],
         "title": "BatteryAssumptions",
         "type": "object"
       },
       "CandidateResult": {
         "properties": {
+          "annual_bill_after": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Annual Bill After"
+          },
           "annual_demand_savings": {
-            "title": "Annual Demand Savings",
-            "type": "number"
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Annual Demand Savings"
           },
           "annual_energy_cost_change": {
-            "title": "Annual Energy Cost Change",
-            "type": "number"
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Annual Energy Cost Change"
           },
           "annual_om_cost": {
-            "title": "Annual Om Cost",
-            "type": "number"
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Annual Om Cost"
           },
           "average_peak_reduction_kw": {
             "title": "Average Peak Reduction Kw",
             "type": "number"
           },
           "capex": {
-            "title": "Capex",
-            "type": "number"
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Capex"
           },
           "cycles_per_year": {
             "title": "Cycles Per Year",
@@ -94,12 +143,29 @@
             "type": "number"
           },
           "first_year_net_savings": {
-            "title": "First Year Net Savings",
-            "type": "number"
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "First Year Net Savings"
           },
           "npv": {
-            "title": "Npv",
-            "type": "number"
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Npv"
+          },
+          "outcome": {
+            "$ref": "#/components/schemas/SiteOutcome"
           },
           "power_kw": {
             "title": "Power Kw",
@@ -120,15 +186,17 @@
         "required": [
           "power_kw",
           "energy_kwh",
+          "outcome",
+          "cycles_per_year",
+          "average_peak_reduction_kw",
           "capex",
+          "annual_bill_after",
           "annual_demand_savings",
           "annual_energy_cost_change",
           "annual_om_cost",
           "first_year_net_savings",
           "npv",
-          "simple_payback_years",
-          "cycles_per_year",
-          "average_peak_reduction_kw"
+          "simple_payback_years"
         ],
         "title": "CandidateResult",
         "type": "object"
@@ -218,6 +286,17 @@
             "title": "Peak Kw",
             "type": "number"
           },
+          "pv_missing_pct": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pv Missing Pct"
+          },
           "slots": {
             "title": "Slots",
             "type": "integer"
@@ -245,13 +324,14 @@
           "peak_kw",
           "mean_kw",
           "import_kwh",
+          "pv_missing_pct",
           "warnings"
         ],
         "title": "DataQuality",
         "type": "object"
       },
       "DayProfile": {
-        "description": "One day of the best candidate's dispatch (the day of the highest original peak).",
+        "description": "One day of the featured size's dispatch: the worst day for the import limit, else for PV\ncurtailment, else the day of the highest import.",
         "properties": {
           "battery_kw": {
             "items": {
@@ -270,6 +350,24 @@
             },
             "title": "Original Kw",
             "type": "array"
+          },
+          "pv_kw": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "number"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pv Kw"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
           },
           "shaved_kw": {
             "items": {
@@ -296,13 +394,108 @@
         },
         "required": [
           "date",
+          "reason",
           "times",
           "original_kw",
           "shaved_kw",
           "battery_kw",
-          "soc_pct"
+          "soc_pct",
+          "pv_kw"
         ],
         "title": "DayProfile",
+        "type": "object"
+      },
+      "DemandCharges": {
+        "additionalProperties": false,
+        "description": "Time-of-use demand: per period, the month's highest 15-minute demand in its hours.",
+        "properties": {
+          "periods": {
+            "description": "Per period, its tiers ($/kW; tiers by kW)",
+            "items": {
+              "items": {
+                "$ref": "#/components/schemas/RateTier"
+              },
+              "type": "array"
+            },
+            "title": "Periods",
+            "type": "array"
+          },
+          "schedule": {
+            "$ref": "#/components/schemas/TouSchedule"
+          },
+          "unit": {
+            "anyOf": [
+              {
+                "maxLength": 32,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "kW, kVA, hp, ...",
+            "title": "Unit"
+          },
+          "window_minutes": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Window Minutes"
+          }
+        },
+        "required": [
+          "periods",
+          "schedule"
+        ],
+        "title": "DemandCharges",
+        "type": "object"
+      },
+      "EnergyCharges": {
+        "additionalProperties": false,
+        "properties": {
+          "fuel_adjustments_monthly": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "number"
+                },
+                "maxItems": 12,
+                "minItems": 12,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "$/kWh added in each month",
+            "title": "Fuel Adjustments Monthly"
+          },
+          "periods": {
+            "description": "Per period, its tiers ($/kWh; tiers by kWh a month)",
+            "items": {
+              "items": {
+                "$ref": "#/components/schemas/RateTier"
+              },
+              "type": "array"
+            },
+            "title": "Periods",
+            "type": "array"
+          },
+          "schedule": {
+            "$ref": "#/components/schemas/TouSchedule"
+          }
+        },
+        "required": [
+          "periods",
+          "schedule"
+        ],
+        "title": "EnergyCharges",
         "type": "object"
       },
       "FinanceAssumptions": {
@@ -324,6 +517,520 @@
           }
         },
         "title": "FinanceAssumptions",
+        "type": "object"
+      },
+      "FixedCharge": {
+        "additionalProperties": false,
+        "properties": {
+          "amount": {
+            "description": "$ per interval",
+            "minimum": 0.0,
+            "title": "Amount",
+            "type": "number"
+          },
+          "per": {
+            "enum": [
+              "day",
+              "month",
+              "year"
+            ],
+            "title": "Per",
+            "type": "string"
+          }
+        },
+        "required": [
+          "amount",
+          "per"
+        ],
+        "title": "FixedCharge",
+        "type": "object"
+      },
+      "FlatDemandCharges": {
+        "additionalProperties": false,
+        "description": "The month's highest 15-minute demand at any hour, priced by the period its month uses.",
+        "properties": {
+          "months": {
+            "description": "Period of each month",
+            "items": {
+              "type": "integer"
+            },
+            "maxItems": 12,
+            "minItems": 12,
+            "title": "Months",
+            "type": "array"
+          },
+          "periods": {
+            "description": "Per period, its tiers ($/kW)",
+            "items": {
+              "items": {
+                "$ref": "#/components/schemas/RateTier"
+              },
+              "type": "array"
+            },
+            "title": "Periods",
+            "type": "array"
+          },
+          "unit": {
+            "anyOf": [
+              {
+                "maxLength": 32,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unit"
+          }
+        },
+        "required": [
+          "periods",
+          "months"
+        ],
+        "title": "FlatDemandCharges",
+        "type": "object"
+      },
+      "GatewayDemandCharges": {
+        "properties": {
+          "periods": {
+            "items": {
+              "items": {
+                "$ref": "#/components/schemas/GatewayRateTier"
+              },
+              "type": "array"
+            },
+            "title": "Periods",
+            "type": "array"
+          },
+          "schedule": {
+            "$ref": "#/components/schemas/GatewayTouSchedule"
+          },
+          "unit": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unit"
+          },
+          "window_minutes": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Window Minutes"
+          }
+        },
+        "required": [
+          "periods",
+          "schedule"
+        ],
+        "title": "GatewayDemandCharges",
+        "type": "object"
+      },
+      "GatewayEnergyCharges": {
+        "properties": {
+          "fuel_adjustments_monthly": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "number"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fuel Adjustments Monthly"
+          },
+          "periods": {
+            "items": {
+              "items": {
+                "$ref": "#/components/schemas/GatewayRateTier"
+              },
+              "type": "array"
+            },
+            "title": "Periods",
+            "type": "array"
+          },
+          "schedule": {
+            "$ref": "#/components/schemas/GatewayTouSchedule"
+          }
+        },
+        "required": [
+          "periods",
+          "schedule"
+        ],
+        "title": "GatewayEnergyCharges",
+        "type": "object"
+      },
+      "GatewayFixedCharge": {
+        "properties": {
+          "amount": {
+            "title": "Amount",
+            "type": "number"
+          },
+          "per": {
+            "title": "Per",
+            "type": "string"
+          }
+        },
+        "required": [
+          "amount",
+          "per"
+        ],
+        "title": "GatewayFixedCharge",
+        "type": "object"
+      },
+      "GatewayFlatDemandCharges": {
+        "properties": {
+          "months": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Months",
+            "type": "array"
+          },
+          "periods": {
+            "items": {
+              "items": {
+                "$ref": "#/components/schemas/GatewayRateTier"
+              },
+              "type": "array"
+            },
+            "title": "Periods",
+            "type": "array"
+          },
+          "unit": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unit"
+          }
+        },
+        "required": [
+          "periods",
+          "months"
+        ],
+        "title": "GatewayFlatDemandCharges",
+        "type": "object"
+      },
+      "GatewayRateTier": {
+        "properties": {
+          "adjustment": {
+            "default": 0.0,
+            "title": "Adjustment",
+            "type": "number"
+          },
+          "max_units": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Units"
+          },
+          "rate": {
+            "title": "Rate",
+            "type": "number"
+          },
+          "sell": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sell"
+          },
+          "unit": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unit"
+          }
+        },
+        "required": [
+          "rate"
+        ],
+        "title": "GatewayRateTier",
+        "type": "object"
+      },
+      "GatewayTouSchedule": {
+        "properties": {
+          "weekday": {
+            "items": {
+              "items": {
+                "type": "integer"
+              },
+              "type": "array"
+            },
+            "title": "Weekday",
+            "type": "array"
+          },
+          "weekend": {
+            "items": {
+              "items": {
+                "type": "integer"
+              },
+              "type": "array"
+            },
+            "title": "Weekend",
+            "type": "array"
+          }
+        },
+        "required": [
+          "weekday",
+          "weekend"
+        ],
+        "title": "GatewayTouSchedule",
+        "type": "object"
+      },
+      "GatewayUtilityRate": {
+        "properties": {
+          "comments": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Comments",
+            "type": "array"
+          },
+          "demand": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/GatewayDemandCharges"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "end_date": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "End Date"
+          },
+          "energy": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/GatewayEnergyCharges"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "fetched_at": {
+            "format": "date-time",
+            "title": "Fetched At",
+            "type": "string"
+          },
+          "fixed_charge": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/GatewayFixedCharge"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "flat_demand": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/GatewayFlatDemandCharges"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "label": {
+            "maxLength": 64,
+            "title": "Label",
+            "type": "string"
+          },
+          "minimum_charge": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/GatewayFixedCharge"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "net_metering": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Net Metering"
+          },
+          "revised_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Revised At"
+          },
+          "sector": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sector"
+          },
+          "source_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Url"
+          },
+          "start_date": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Start Date"
+          },
+          "supersedes": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Supersedes"
+          },
+          "unsupported": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Unsupported",
+            "type": "array"
+          },
+          "uri": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Uri"
+          },
+          "utility": {
+            "title": "Utility",
+            "type": "string"
+          }
+        },
+        "required": [
+          "label",
+          "utility",
+          "name",
+          "fetched_at"
+        ],
+        "title": "GatewayUtilityRate",
+        "type": "object"
+      },
+      "GridLimits": {
+        "additionalProperties": false,
+        "description": "What the grid connection allows. A size meets the limits when import never goes over\nimport_limit_kw and at most allowed_pv_curtailment_pct of the PV is wasted at the export\nlimit (export above it is curtailed).",
+        "properties": {
+          "allowed_pv_curtailment_pct": {
+            "default": 0,
+            "maximum": 100.0,
+            "minimum": 0.0,
+            "title": "Allowed Pv Curtailment Pct",
+            "type": "number"
+          },
+          "export_limit_kw": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Export Limit Kw"
+          },
+          "import_limit_kw": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Import Limit Kw"
+          }
+        },
+        "title": "GridLimits",
         "type": "object"
       },
       "HTTPValidationError": {
@@ -478,9 +1185,71 @@
       },
       "MonthResult": {
         "properties": {
+          "bill_after": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bill After"
+          },
+          "bill_before": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bill Before"
+          },
           "demand_savings": {
-            "title": "Demand Savings",
-            "type": "number"
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Demand Savings"
+          },
+          "energy_cost_after": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Energy Cost After"
+          },
+          "energy_cost_before": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Energy Cost Before"
+          },
+          "import_over_limit_kwh": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Import Over Limit Kwh"
           },
           "month": {
             "title": "Month",
@@ -489,6 +1258,17 @@
           "original_peak_kw": {
             "title": "Original Peak Kw",
             "type": "number"
+          },
+          "pv_curtailed_kwh": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pv Curtailed Kwh"
           },
           "shaved_peak_kw": {
             "title": "Shaved Peak Kw",
@@ -499,37 +1279,194 @@
           "month",
           "original_peak_kw",
           "shaved_peak_kw",
-          "demand_savings"
+          "import_over_limit_kwh",
+          "pv_curtailed_kwh",
+          "demand_savings",
+          "energy_cost_before",
+          "energy_cost_after",
+          "bill_before",
+          "bill_after"
         ],
         "title": "MonthResult",
         "type": "object"
       },
-      "PeakShavingTariff": {
+      "RateTier": {
         "additionalProperties": false,
-        "description": "The bill a peak-shaving battery changes: a demand charge on each month's highest\n15-minute import, and a flat energy price (the battery's losses cost energy).",
         "properties": {
-          "demand_charge_per_kw_month": {
-            "minimum": 0.0,
-            "title": "Demand Charge Per Kw Month",
+          "adjustment": {
+            "default": 0.0,
+            "description": "Added to `rate`, $ per unit",
+            "title": "Adjustment",
             "type": "number"
           },
-          "energy_price_per_kwh": {
-            "minimum": 0.0,
-            "title": "Energy Price Per Kwh",
+          "max_units": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "This tier applies up to this many units; None: no limit",
+            "title": "Max Units"
+          },
+          "rate": {
+            "description": "Price per unit before adjustments, $",
+            "title": "Rate",
             "type": "number"
           },
-          "export_price_per_kwh": {
-            "default": 0,
-            "minimum": 0.0,
-            "title": "Export Price Per Kwh",
-            "type": "number"
+          "sell": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Energy only: price paid for exported kWh, $",
+            "title": "Sell"
+          },
+          "unit": {
+            "anyOf": [
+              {
+                "maxLength": 32,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "e.g. kWh, kW",
+            "title": "Unit"
           }
         },
         "required": [
-          "demand_charge_per_kw_month",
-          "energy_price_per_kwh"
+          "rate"
         ],
-        "title": "PeakShavingTariff",
+        "title": "RateTier",
+        "type": "object"
+      },
+      "SiteOutcome": {
+        "description": "A year of the site's grid exchange, without a battery or with one size. Energies and hours\nare per year (scaled when the data covers less). Limit fields are None without that limit,\nPV fields None without PV.",
+        "properties": {
+          "grid_export_kwh": {
+            "title": "Grid Export Kwh",
+            "type": "number"
+          },
+          "grid_import_kwh": {
+            "title": "Grid Import Kwh",
+            "type": "number"
+          },
+          "import_over_limit_hours": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Import Over Limit Hours"
+          },
+          "import_over_limit_kwh": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Import Over Limit Kwh"
+          },
+          "meets_limits": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Meets Limits"
+          },
+          "peak_import_kw": {
+            "title": "Peak Import Kw",
+            "type": "number"
+          },
+          "pv_curtailed_kwh": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pv Curtailed Kwh"
+          },
+          "pv_curtailed_pct": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pv Curtailed Pct"
+          },
+          "pv_kwh": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pv Kwh"
+          },
+          "self_consumption_pct": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Self Consumption Pct"
+          },
+          "worst_import_day": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Worst Import Day"
+          }
+        },
+        "required": [
+          "peak_import_kw",
+          "grid_import_kwh",
+          "grid_export_kwh",
+          "import_over_limit_kwh",
+          "import_over_limit_hours",
+          "worst_import_day",
+          "pv_kwh",
+          "pv_curtailed_kwh",
+          "pv_curtailed_pct",
+          "self_consumption_pct",
+          "meets_limits"
+        ],
+        "title": "SiteOutcome",
         "type": "object"
       },
       "SizeCandidates": {
@@ -560,26 +1497,41 @@
       },
       "SizingResult": {
         "properties": {
-          "best_index": {
-            "title": "Best Index",
-            "type": "integer"
-          },
-          "best_months": {
-            "items": {
-              "$ref": "#/components/schemas/MonthResult"
-            },
-            "title": "Best Months",
-            "type": "array"
-          },
-          "best_peak_day": {
+          "annual_bill_before": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/DayProfile"
+                "type": "number"
               },
               {
                 "type": "null"
               }
-            ]
+            ],
+            "title": "Annual Bill Before"
+          },
+          "annual_fixed_charges": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Annual Fixed Charges"
+          },
+          "baseline": {
+            "$ref": "#/components/schemas/SiteOutcome"
+          },
+          "best_npv_index": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Best Npv Index"
           },
           "candidates": {
             "items": {
@@ -595,6 +1547,37 @@
           "data_quality": {
             "$ref": "#/components/schemas/DataQuality"
           },
+          "featured_day": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DayProfile"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "featured_index": {
+            "title": "Featured Index",
+            "type": "integer"
+          },
+          "featured_months": {
+            "items": {
+              "$ref": "#/components/schemas/MonthResult"
+            },
+            "title": "Featured Months",
+            "type": "array"
+          },
+          "limits": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/GridLimits"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "notes": {
             "items": {
               "type": "string"
@@ -602,15 +1585,31 @@
             "title": "Notes",
             "type": "array"
           },
-          "objective": {
-            "const": "peak_shaving",
-            "title": "Objective",
-            "type": "string"
-          },
           "ran_at": {
             "format": "date-time",
             "title": "Ran At",
             "type": "string"
+          },
+          "recommended_index": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Recommended Index"
+          },
+          "tariff": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SizingTariff"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "timezone": {
             "title": "Timezone",
@@ -619,17 +1618,57 @@
         },
         "required": [
           "ran_at",
-          "objective",
           "timezone",
-          "candidates_suggested",
+          "limits",
+          "tariff",
+          "annual_bill_before",
+          "annual_fixed_charges",
           "data_quality",
+          "baseline",
+          "candidates_suggested",
           "candidates",
-          "best_index",
-          "best_months",
-          "best_peak_day",
+          "recommended_index",
+          "best_npv_index",
+          "featured_index",
+          "featured_months",
+          "featured_day",
           "notes"
         ],
         "title": "SizingResult",
+        "type": "object"
+      },
+      "SizingTariff": {
+        "description": "The tariff version a result was billed with.",
+        "properties": {
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "rate_name": {
+            "title": "Rate Name",
+            "type": "string"
+          },
+          "tariff_id": {
+            "title": "Tariff Id",
+            "type": "integer"
+          },
+          "utility": {
+            "title": "Utility",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "tariff_id",
+          "version",
+          "name",
+          "utility",
+          "rate_name"
+        ],
+        "title": "SizingTariff",
         "type": "object"
       },
       "Study": {
@@ -715,13 +1754,24 @@
               }
             ]
           },
+          "grid": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/GridLimits"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "load": {
             "anyOf": [
               {
                 "discriminator": {
                   "mapping": {
                     "historian": "#/components/schemas/HistorianProfileSource",
-                    "manual": "#/components/schemas/ManualProfileSource"
+                    "manual": "#/components/schemas/ManualProfileSource",
+                    "typical": "#/components/schemas/TypicalProfileSource"
                   },
                   "propertyName": "kind"
                 },
@@ -731,6 +1781,9 @@
                   },
                   {
                     "$ref": "#/components/schemas/ManualProfileSource"
+                  },
+                  {
+                    "$ref": "#/components/schemas/TypicalProfileSource"
                   }
                 ]
               },
@@ -746,10 +1799,39 @@
             "title": "Objective",
             "type": "string"
           },
+          "pv": {
+            "anyOf": [
+              {
+                "discriminator": {
+                  "mapping": {
+                    "historian": "#/components/schemas/HistorianProfileSource",
+                    "manual": "#/components/schemas/ManualProfileSource",
+                    "typical": "#/components/schemas/TypicalPvSource"
+                  },
+                  "propertyName": "kind"
+                },
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/HistorianProfileSource"
+                  },
+                  {
+                    "$ref": "#/components/schemas/ManualProfileSource"
+                  },
+                  {
+                    "$ref": "#/components/schemas/TypicalPvSource"
+                  }
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pv"
+          },
           "tariff": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/PeakShavingTariff"
+                "$ref": "#/components/schemas/TariffRef"
               },
               {
                 "type": "null"
@@ -847,6 +1929,665 @@
         "title": "StudyWriteRequest",
         "type": "object"
       },
+      "Tariff": {
+        "properties": {
+          "body": {
+            "$ref": "#/components/schemas/TariffBody",
+            "description": "The current version's body"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "current_version": {
+            "title": "Current Version",
+            "type": "integer"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "rate_name": {
+            "title": "Rate Name",
+            "type": "string"
+          },
+          "source": {
+            "enum": [
+              "urdb",
+              "manual"
+            ],
+            "title": "Source",
+            "type": "string"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          },
+          "urdb_label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Urdb Label"
+          },
+          "utility": {
+            "title": "Utility",
+            "type": "string"
+          },
+          "versions": {
+            "description": "Newest first",
+            "items": {
+              "$ref": "#/components/schemas/TariffVersionInfo"
+            },
+            "title": "Versions",
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "source",
+          "utility",
+          "rate_name",
+          "urdb_label",
+          "current_version",
+          "created_at",
+          "updated_at",
+          "body",
+          "versions"
+        ],
+        "title": "Tariff",
+        "type": "object"
+      },
+      "TariffBody": {
+        "additionalProperties": false,
+        "properties": {
+          "comments": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 20,
+            "title": "Comments",
+            "type": "array"
+          },
+          "demand": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DemandCharges"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "energy": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EnergyCharges"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "export_price_per_kwh": {
+            "default": 0.0,
+            "description": "Paid for exported kWh when the energy tier has no `sell`",
+            "minimum": 0.0,
+            "title": "Export Price Per Kwh",
+            "type": "number"
+          },
+          "fixed_charge": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FixedCharge"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "flat_demand": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FlatDemandCharges"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "minimum_charge": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FixedCharge"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "net_metering": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Net Metering"
+          },
+          "rate_name": {
+            "default": "",
+            "maxLength": 200,
+            "title": "Rate Name",
+            "type": "string"
+          },
+          "sector": {
+            "anyOf": [
+              {
+                "maxLength": 32,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sector"
+          },
+          "unsupported": {
+            "description": "Charges of the source rate this body leaves out (URDB field names)",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 50,
+            "title": "Unsupported",
+            "type": "array"
+          },
+          "urdb": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/UrdbOrigin"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "utility": {
+            "default": "",
+            "maxLength": 200,
+            "title": "Utility",
+            "type": "string"
+          }
+        },
+        "title": "TariffBody",
+        "type": "object"
+      },
+      "TariffRef": {
+        "additionalProperties": false,
+        "description": "A study's tariff: one version of a library tariff.",
+        "properties": {
+          "tariff_id": {
+            "title": "Tariff Id",
+            "type": "integer"
+          },
+          "version": {
+            "minimum": 1.0,
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "tariff_id",
+          "version"
+        ],
+        "title": "TariffRef",
+        "type": "object"
+      },
+      "TariffSummary": {
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "current_version": {
+            "title": "Current Version",
+            "type": "integer"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "rate_name": {
+            "title": "Rate Name",
+            "type": "string"
+          },
+          "source": {
+            "enum": [
+              "urdb",
+              "manual"
+            ],
+            "title": "Source",
+            "type": "string"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          },
+          "urdb_label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Urdb Label"
+          },
+          "utility": {
+            "title": "Utility",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "source",
+          "utility",
+          "rate_name",
+          "urdb_label",
+          "current_version",
+          "created_at",
+          "updated_at"
+        ],
+        "title": "TariffSummary",
+        "type": "object"
+      },
+      "TariffVersion": {
+        "properties": {
+          "body": {
+            "$ref": "#/components/schemas/TariffBody"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "note": {
+            "title": "Note",
+            "type": "string"
+          },
+          "tariff_id": {
+            "title": "Tariff Id",
+            "type": "integer"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "tariff_id",
+          "name",
+          "version",
+          "created_at",
+          "note",
+          "body"
+        ],
+        "title": "TariffVersion",
+        "type": "object"
+      },
+      "TariffVersionInfo": {
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "note": {
+            "title": "Note",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version",
+          "created_at",
+          "note"
+        ],
+        "title": "TariffVersionInfo",
+        "type": "object"
+      },
+      "TariffWriteRequest": {
+        "additionalProperties": false,
+        "description": "A manual tariff, or a new version of any tariff edited by hand (a body equal to the\ncurrent one only renames).",
+        "properties": {
+          "body": {
+            "$ref": "#/components/schemas/TariffBody"
+          },
+          "name": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "body"
+        ],
+        "title": "TariffWriteRequest",
+        "type": "object"
+      },
+      "TouSchedule": {
+        "additionalProperties": false,
+        "properties": {
+          "weekday": {
+            "description": "12 months x 24 hours of period indices",
+            "items": {
+              "items": {
+                "type": "integer"
+              },
+              "type": "array"
+            },
+            "title": "Weekday",
+            "type": "array"
+          },
+          "weekend": {
+            "description": "12 months x 24 hours of period indices",
+            "items": {
+              "items": {
+                "type": "integer"
+              },
+              "type": "array"
+            },
+            "title": "Weekend",
+            "type": "array"
+          }
+        },
+        "required": [
+          "weekday",
+          "weekend"
+        ],
+        "title": "TouSchedule",
+        "type": "object"
+      },
+      "TypicalProfileSource": {
+        "additionalProperties": false,
+        "description": "An estimated profile, for a site without metered data: a year of `load_type`'s typical\nshape (sizing/typical_profile.py), scaled so its lowest 15 minutes are min_kw and its highest\nmax_kw. Only these values are stored; the year is generated again on every run.",
+        "properties": {
+          "kind": {
+            "const": "typical",
+            "default": "typical",
+            "title": "Kind",
+            "type": "string"
+          },
+          "load_type": {
+            "enum": [
+              "office",
+              "retail",
+              "warehouse",
+              "factory_1_shift",
+              "factory_2_shift",
+              "factory_3_shift",
+              "hospital",
+              "school",
+              "ev_charging"
+            ],
+            "title": "Load Type",
+            "type": "string"
+          },
+          "max_kw": {
+            "exclusiveMinimum": 0.0,
+            "maximum": 1000000.0,
+            "title": "Max Kw",
+            "type": "number"
+          },
+          "min_kw": {
+            "maximum": 1000000.0,
+            "minimum": 0.0,
+            "title": "Min Kw",
+            "type": "number"
+          },
+          "year": {
+            "maximum": 2100.0,
+            "minimum": 2000.0,
+            "title": "Year",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "load_type",
+          "min_kw",
+          "max_kw",
+          "year"
+        ],
+        "title": "TypicalProfileSource",
+        "type": "object"
+      },
+      "TypicalPvSource": {
+        "additionalProperties": false,
+        "description": "Estimated PV, for a site without PV data: computed for the load's dates from the sun's\nposition at latitude/longitude, clear-sky sunlight on a panel at tilt_deg facing azimuth_deg\n(defaults: tilted at the latitude, at most 35 degrees, facing the equator), the system's\nlosses and a generic weather mix for `climate` (sizing/typical_pv.py). Rough: no local\nweather, no shading.",
+        "properties": {
+          "azimuth_deg": {
+            "anyOf": [
+              {
+                "exclusiveMaximum": 360.0,
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Azimuth Deg"
+          },
+          "capacity_kwp": {
+            "exclusiveMinimum": 0.0,
+            "maximum": 1000000.0,
+            "title": "Capacity Kwp",
+            "type": "number"
+          },
+          "climate": {
+            "default": "average",
+            "enum": [
+              "sunny",
+              "average",
+              "cloudy"
+            ],
+            "title": "Climate",
+            "type": "string"
+          },
+          "kind": {
+            "const": "typical",
+            "default": "typical",
+            "title": "Kind",
+            "type": "string"
+          },
+          "latitude": {
+            "maximum": 90.0,
+            "minimum": -90.0,
+            "title": "Latitude",
+            "type": "number"
+          },
+          "longitude": {
+            "maximum": 180.0,
+            "minimum": -180.0,
+            "title": "Longitude",
+            "type": "number"
+          },
+          "tilt_deg": {
+            "anyOf": [
+              {
+                "maximum": 90.0,
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tilt Deg"
+          }
+        },
+        "required": [
+          "capacity_kwp",
+          "latitude",
+          "longitude"
+        ],
+        "title": "TypicalPvSource",
+        "type": "object"
+      },
+      "UrdbImportRequest": {
+        "additionalProperties": false,
+        "description": "A rate exactly as intelli-gateway's `GET /api/v1/utility-rates/{label}` returned it.\nWithout a name, the tariff is named after the utility and rate.",
+        "properties": {
+          "name": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "rate": {
+            "$ref": "#/components/schemas/GatewayUtilityRate"
+          }
+        },
+        "required": [
+          "rate"
+        ],
+        "title": "UrdbImportRequest",
+        "type": "object"
+      },
+      "UrdbOrigin": {
+        "additionalProperties": false,
+        "description": "Where an imported version came from.",
+        "properties": {
+          "end_date": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "End Date"
+          },
+          "fetched_at": {
+            "format": "date-time",
+            "title": "Fetched At",
+            "type": "string"
+          },
+          "label": {
+            "description": "The rate's id in URDB",
+            "maxLength": 64,
+            "title": "Label",
+            "type": "string"
+          },
+          "revised_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Its latest edit in URDB",
+            "title": "Revised At"
+          },
+          "source_url": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Url"
+          },
+          "start_date": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Start Date"
+          },
+          "supersedes": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Supersedes"
+          },
+          "uri": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Uri"
+          }
+        },
+        "required": [
+          "label",
+          "fetched_at"
+        ],
+        "title": "UrdbOrigin",
+        "type": "object"
+      },
       "ValidationError": {
         "properties": {
           "ctx": {
@@ -892,7 +2633,7 @@
   "info": {
     "description": "Planning and optimization for PlusDAS sites: BESS sizing now, the EMS scheduler later",
     "title": "optimizer",
-    "version": "0.1.0"
+    "version": "0.2.0"
   },
   "openapi": "3.1.0",
   "paths": {
@@ -1204,6 +2945,340 @@
         "summary": "Run the study: read its profile, size every candidate, store the result",
         "tags": [
           "sizing"
+        ]
+      }
+    },
+    "/api/tariffs": {
+      "get": {
+        "operationId": "list_tariffs_api_tariffs_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/TariffSummary"
+                  },
+                  "title": "Response List Tariffs Api Tariffs Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List the tariff library",
+        "tags": [
+          "tariffs"
+        ]
+      },
+      "post": {
+        "operationId": "create_tariff_api_tariffs_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TariffWriteRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Tariff"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Enter a tariff by hand",
+        "tags": [
+          "tariffs"
+        ]
+      }
+    },
+    "/api/tariffs/urdb": {
+      "post": {
+        "operationId": "import_tariff_api_tariffs_urdb_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UrdbImportRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Tariff"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Import a URDB rate (the body intelli-gateway returned) as a new tariff",
+        "tags": [
+          "tariffs"
+        ]
+      }
+    },
+    "/api/tariffs/{tariff_id}": {
+      "delete": {
+        "operationId": "delete_tariff_api_tariffs__tariff_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "tariff_id",
+            "required": true,
+            "schema": {
+              "title": "Tariff Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Delete a tariff and its versions (409 while a study uses it)",
+        "tags": [
+          "tariffs"
+        ]
+      },
+      "get": {
+        "operationId": "get_tariff_api_tariffs__tariff_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "tariff_id",
+            "required": true,
+            "schema": {
+              "title": "Tariff Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Tariff"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "A tariff: current body, versions",
+        "tags": [
+          "tariffs"
+        ]
+      },
+      "put": {
+        "operationId": "edit_tariff_api_tariffs__tariff_id__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "tariff_id",
+            "required": true,
+            "schema": {
+              "title": "Tariff Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TariffWriteRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Tariff"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Edit a tariff: a new version when the body changed (a rename otherwise)",
+        "tags": [
+          "tariffs"
+        ]
+      }
+    },
+    "/api/tariffs/{tariff_id}/urdb": {
+      "post": {
+        "description": "`name` is ignored here (rename with PUT).",
+        "operationId": "refresh_tariff_api_tariffs__tariff_id__urdb_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "tariff_id",
+            "required": true,
+            "schema": {
+              "title": "Tariff Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UrdbImportRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Tariff"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Refresh from URDB: a new version when the rate (or the rate replacing it) changed",
+        "tags": [
+          "tariffs"
+        ]
+      }
+    },
+    "/api/tariffs/{tariff_id}/versions/{version}": {
+      "get": {
+        "operationId": "get_tariff_version_api_tariffs__tariff_id__versions__version__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "tariff_id",
+            "required": true,
+            "schema": {
+              "title": "Tariff Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "version",
+            "required": true,
+            "schema": {
+              "title": "Version",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TariffVersion"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "One version of a tariff",
+        "tags": [
+          "tariffs"
         ]
       }
     }

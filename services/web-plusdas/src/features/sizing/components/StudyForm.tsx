@@ -3,6 +3,8 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { LoadSourceFields } from "./LoadSourceFields";
+import { PvSourceFields } from "./PvSourceFields";
+import { TariffPicker } from "./TariffPicker";
 import type { StudyDraft } from "../lib/draft";
 
 interface Props {
@@ -14,8 +16,8 @@ type NumberField = {
   [Key in keyof StudyDraft]: StudyDraft[Key] extends string ? Key : never;
 }[keyof StudyDraft];
 
-/** Everything a study needs, as the user enters it. Nothing is prefilled from anywhere but the
- * technical and finance defaults of a new study. */
+/** A study as the user enters it: the load is required, everything else optional (PV, grid
+ * limits, tariff, battery costs). Each one given adds to the results. */
 export function StudyForm({ draft, onChange }: Props) {
   const field = (key: NumberField, label: string, hint?: string) => (
     <div className="space-y-1">
@@ -43,19 +45,39 @@ export function StudyForm({ draft, onChange }: Props) {
         </div>
       </Section>
 
-      <Section title="Load profile" description="The site's net grid import, which the battery shaves. A full year is best.">
+      <Section
+        title="Load profile"
+        description={draft.pvKind === "none"
+          ? "The site's net grid import (required). A full year is best."
+          : "The site's consumption before PV (required). A full year is best."}
+      >
         <LoadSourceFields draft={draft} onChange={onChange} />
       </Section>
 
-      <Section title="Tariff" description="Peak shaving pays back through the demand charge on each month's highest 15-minute import.">
+      <Section title="PV" description="Optional. The site's PV generation, on the load's dates.">
+        <PvSourceFields draft={draft} onChange={onChange} />
+      </Section>
+
+      <Section
+        title="Grid limits"
+        description="Optional. What the grid connection allows: the run recommends the smallest size that keeps within them. Empty: no limit."
+      >
         <div className="grid gap-3 sm:grid-cols-3">
-          {field("demandCharge", "Demand charge per kW per month")}
-          {field("energyPrice", "Energy price per kWh")}
-          {field("exportPrice", "Export credit per kWh")}
+          {field("importLimitKw", "Import limit, kW", "e.g. 500")}
+          {field("exportLimitKw", "Export limit, kW", "0 = no export")}
+          {field("allowedCurtailmentPct", "PV that may be wasted, %")}
         </div>
       </Section>
 
-      <Section title="Battery" description="Installed cost and performance. Costs are required; the rest are common defaults.">
+      <Section title="Tariff" description="Optional. The utility rate the site is billed on: adds the bill and savings to the results.">
+        <TariffPicker
+          tariffId={draft.tariffId}
+          version={draft.tariffVersion}
+          onChange={(tariffId, tariffVersion) => onChange({ tariffId, tariffVersion })}
+        />
+      </Section>
+
+      <Section title="Battery" description="Performance starts at common defaults. Costs are optional: with them the results add capex, NPV and payback.">
         <div className="grid gap-3 sm:grid-cols-3">
           {field("energyCost", "Cost per kWh (energy)")}
           {field("powerCost", "Cost per kW (power, PCS)")}
@@ -68,14 +90,17 @@ export function StudyForm({ draft, onChange }: Props) {
         </div>
       </Section>
 
-      <Section title="Finance">
+      <Section title="Finance" description="Used only for NPV and payback (with costs and a tariff).">
         <div className="grid gap-3 sm:grid-cols-3">
           {field("lifetimeYears", "Lifetime (years)")}
           {field("discountRatePct", "Discount rate %")}
         </div>
       </Section>
 
-      <Section title="Sizes to compare" description="Every power × energy pair is tried. Leave both empty to have them suggested from the profile's peak.">
+      <Section
+        title="Sizes to compare"
+        description="Every power × energy pair is tried. For a battery you already have, enter its one size. Empty: suggested from what the grid limits need (or the peak)."
+      >
         <div className="grid gap-3 sm:grid-cols-2">
           {field("powersKw", "Power, kW", "e.g. 100, 200, 300")}
           {field("energiesKwh", "Energy, kWh", "e.g. 200, 400, 800")}

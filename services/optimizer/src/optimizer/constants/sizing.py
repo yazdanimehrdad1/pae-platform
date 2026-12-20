@@ -33,3 +33,19 @@ SIZING_SUGGESTED_DURATIONS_H = (1.0, 2.0, 4.0)
 SIZING_PEAK_TARGET_SEARCH_STEPS = 18
 # Tolerance (kW) when checking that grid import stayed at or below the target.
 SIZING_PEAK_TARGET_TOLERANCE_KW = 1e-6
+
+# PV aligned onto the load's slots: a run refuses when the PV data (first to last reading) spans
+# less than this share of the load's dates. Coarser data (hourly) is interpolated.
+SIZING_PV_MIN_COVERAGE = 0.5
+# Suggested sizes with grid limits: multiples of the worst excess kW (power) and of the battery
+# that covers the worst day's excess energy (energy); below 1 too, so the table shows where a
+# size stops meeting the limits.
+SIZING_SUGGESTED_LIMIT_POWER_FACTORS = (0.5, 0.75, 1.0, 1.5)
+SIZING_SUGGESTED_LIMIT_ENERGY_FACTORS = (0.5, 0.75, 1.0, 1.5)
+# The smallest suggested energy, in hours at the suggested power (a short excess still needs some).
+SIZING_SUGGESTED_MIN_DURATION_H = 0.5
+# A size meets the PV curtailment allowance within this many percentage points.
+SIZING_CURTAILMENT_TOLERANCE_PCT = 1e-6
+# With PV, the battery keeps a reserve for the import over the target in this many slots ahead
+# (24 hours) and uses the rest of its charge for the load.
+SIZING_RESERVE_LOOKAHEAD_SLOTS = 96

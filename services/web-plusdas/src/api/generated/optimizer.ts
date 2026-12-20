@@ -93,6 +93,97 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/tariffs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List the tariff library */
+        get: operations["list_tariffs_api_tariffs_get"];
+        put?: never;
+        /** Enter a tariff by hand */
+        post: operations["create_tariff_api_tariffs_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/tariffs/urdb": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Import a URDB rate (the body intelli-gateway returned) as a new tariff */
+        post: operations["import_tariff_api_tariffs_urdb_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/tariffs/{tariff_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A tariff: current body, versions */
+        get: operations["get_tariff_api_tariffs__tariff_id__get"];
+        /** Edit a tariff: a new version when the body changed (a rename otherwise) */
+        put: operations["edit_tariff_api_tariffs__tariff_id__put"];
+        post?: never;
+        /** Delete a tariff and its versions (409 while a study uses it) */
+        delete: operations["delete_tariff_api_tariffs__tariff_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/tariffs/{tariff_id}/urdb": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Refresh from URDB: a new version when the rate (or the rate replacing it) changed
+         * @description `name` is ignored here (rename with PUT).
+         */
+        post: operations["refresh_tariff_api_tariffs__tariff_id__urdb_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/tariffs/{tariff_id}/versions/{version}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One version of a tariff */
+        get: operations["get_tariff_version_api_tariffs__tariff_id__versions__version__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -110,7 +201,7 @@ export interface components {
              */
             annual_om_pct_of_capex: number;
             /** Energy Cost Per Kwh */
-            energy_cost_per_kwh: number;
+            energy_cost_per_kwh?: number | null;
             /**
              * Fixed Cost
              * @default 0
@@ -127,7 +218,7 @@ export interface components {
              */
             min_soc_pct: number;
             /** Power Cost Per Kw */
-            power_cost_per_kw: number;
+            power_cost_per_kw?: number | null;
             /**
              * Round Trip Efficiency Pct
              * @default 88
@@ -136,24 +227,27 @@ export interface components {
         };
         /** CandidateResult */
         CandidateResult: {
+            /** Annual Bill After */
+            annual_bill_after: number | null;
             /** Annual Demand Savings */
-            annual_demand_savings: number;
+            annual_demand_savings: number | null;
             /** Annual Energy Cost Change */
-            annual_energy_cost_change: number;
+            annual_energy_cost_change: number | null;
             /** Annual Om Cost */
-            annual_om_cost: number;
+            annual_om_cost: number | null;
             /** Average Peak Reduction Kw */
             average_peak_reduction_kw: number;
             /** Capex */
-            capex: number;
+            capex: number | null;
             /** Cycles Per Year */
             cycles_per_year: number;
             /** Energy Kwh */
             energy_kwh: number;
             /** First Year Net Savings */
-            first_year_net_savings: number;
+            first_year_net_savings: number | null;
             /** Npv */
-            npv: number;
+            npv: number | null;
+            outcome: components["schemas"]["SiteOutcome"];
             /** Power Kw */
             power_kw: number;
             /** Simple Payback Years */
@@ -199,6 +293,8 @@ export interface components {
             missing_slots: number;
             /** Peak Kw */
             peak_kw: number;
+            /** Pv Missing Pct */
+            pv_missing_pct: number | null;
             /** Slots */
             slots: number;
             /**
@@ -211,7 +307,8 @@ export interface components {
         };
         /**
          * DayProfile
-         * @description One day of the best candidate's dispatch (the day of the highest original peak).
+         * @description One day of the featured size's dispatch: the worst day for the import limit, else for PV
+         *     curtailment, else the day of the highest import.
          */
         DayProfile: {
             /** Battery Kw */
@@ -220,12 +317,49 @@ export interface components {
             date: string;
             /** Original Kw */
             original_kw: number[];
+            /** Pv Kw */
+            pv_kw: number[] | null;
+            /** Reason */
+            reason: string;
             /** Shaved Kw */
             shaved_kw: number[];
             /** Soc Pct */
             soc_pct: number[];
             /** Times */
             times: string[];
+        };
+        /**
+         * DemandCharges
+         * @description Time-of-use demand: per period, the month's highest 15-minute demand in its hours.
+         */
+        DemandCharges: {
+            /**
+             * Periods
+             * @description Per period, its tiers ($/kW; tiers by kW)
+             */
+            periods: components["schemas"]["RateTier"][][];
+            schedule: components["schemas"]["TouSchedule"];
+            /**
+             * Unit
+             * @description kW, kVA, hp, ...
+             */
+            unit?: string | null;
+            /** Window Minutes */
+            window_minutes?: number | null;
+        };
+        /** EnergyCharges */
+        EnergyCharges: {
+            /**
+             * Fuel Adjustments Monthly
+             * @description $/kWh added in each month
+             */
+            fuel_adjustments_monthly?: number[] | null;
+            /**
+             * Periods
+             * @description Per period, its tiers ($/kWh; tiers by kWh a month)
+             */
+            periods: components["schemas"]["RateTier"][][];
+            schedule: components["schemas"]["TouSchedule"];
         };
         /** FinanceAssumptions */
         FinanceAssumptions: {
@@ -239,6 +373,150 @@ export interface components {
              * @default 15
              */
             lifetime_years: number;
+        };
+        /** FixedCharge */
+        FixedCharge: {
+            /**
+             * Amount
+             * @description $ per interval
+             */
+            amount: number;
+            /**
+             * Per
+             * @enum {string}
+             */
+            per: "day" | "month" | "year";
+        };
+        /**
+         * FlatDemandCharges
+         * @description The month's highest 15-minute demand at any hour, priced by the period its month uses.
+         */
+        FlatDemandCharges: {
+            /**
+             * Months
+             * @description Period of each month
+             */
+            months: number[];
+            /**
+             * Periods
+             * @description Per period, its tiers ($/kW)
+             */
+            periods: components["schemas"]["RateTier"][][];
+            /** Unit */
+            unit?: string | null;
+        };
+        /** GatewayDemandCharges */
+        GatewayDemandCharges: {
+            /** Periods */
+            periods: components["schemas"]["GatewayRateTier"][][];
+            schedule: components["schemas"]["GatewayTouSchedule"];
+            /** Unit */
+            unit?: string | null;
+            /** Window Minutes */
+            window_minutes?: number | null;
+        };
+        /** GatewayEnergyCharges */
+        GatewayEnergyCharges: {
+            /** Fuel Adjustments Monthly */
+            fuel_adjustments_monthly?: number[] | null;
+            /** Periods */
+            periods: components["schemas"]["GatewayRateTier"][][];
+            schedule: components["schemas"]["GatewayTouSchedule"];
+        };
+        /** GatewayFixedCharge */
+        GatewayFixedCharge: {
+            /** Amount */
+            amount: number;
+            /** Per */
+            per: string;
+        };
+        /** GatewayFlatDemandCharges */
+        GatewayFlatDemandCharges: {
+            /** Months */
+            months: number[];
+            /** Periods */
+            periods: components["schemas"]["GatewayRateTier"][][];
+            /** Unit */
+            unit?: string | null;
+        };
+        /** GatewayRateTier */
+        GatewayRateTier: {
+            /**
+             * Adjustment
+             * @default 0
+             */
+            adjustment: number;
+            /** Max Units */
+            max_units?: number | null;
+            /** Rate */
+            rate: number;
+            /** Sell */
+            sell?: number | null;
+            /** Unit */
+            unit?: string | null;
+        };
+        /** GatewayTouSchedule */
+        GatewayTouSchedule: {
+            /** Weekday */
+            weekday: number[][];
+            /** Weekend */
+            weekend: number[][];
+        };
+        /** GatewayUtilityRate */
+        GatewayUtilityRate: {
+            /** Comments */
+            comments?: string[];
+            demand?: components["schemas"]["GatewayDemandCharges"] | null;
+            /** End Date */
+            end_date?: string | null;
+            energy?: components["schemas"]["GatewayEnergyCharges"] | null;
+            /**
+             * Fetched At
+             * Format: date-time
+             */
+            fetched_at: string;
+            fixed_charge?: components["schemas"]["GatewayFixedCharge"] | null;
+            flat_demand?: components["schemas"]["GatewayFlatDemandCharges"] | null;
+            /** Label */
+            label: string;
+            minimum_charge?: components["schemas"]["GatewayFixedCharge"] | null;
+            /** Name */
+            name: string;
+            /** Net Metering */
+            net_metering?: string | null;
+            /** Revised At */
+            revised_at?: string | null;
+            /** Sector */
+            sector?: string | null;
+            /** Source Url */
+            source_url?: string | null;
+            /** Start Date */
+            start_date?: string | null;
+            /** Supersedes */
+            supersedes?: string | null;
+            /** Unsupported */
+            unsupported?: string[];
+            /** Uri */
+            uri?: string | null;
+            /** Utility */
+            utility: string;
+        };
+        /**
+         * GridLimits
+         * @description What the grid connection allows. A size meets the limits when import never goes over
+         *     import_limit_kw and at most allowed_pv_curtailment_pct of the PV is wasted at the export
+         *     limit (export above it is curtailed).
+         */
+        GridLimits: {
+            /**
+             * Allowed Pv Curtailment Pct
+             * @default 0
+             */
+            allowed_pv_curtailment_pct: number;
+            /** Export Limit Kw */
+            export_limit_kw?: number | null;
+            /** Import Limit Kw */
+            import_limit_kw?: number | null;
         };
         /** HTTPValidationError */
         HTTPValidationError: {
@@ -324,30 +602,85 @@ export interface components {
         };
         /** MonthResult */
         MonthResult: {
+            /** Bill After */
+            bill_after: number | null;
+            /** Bill Before */
+            bill_before: number | null;
             /** Demand Savings */
-            demand_savings: number;
+            demand_savings: number | null;
+            /** Energy Cost After */
+            energy_cost_after: number | null;
+            /** Energy Cost Before */
+            energy_cost_before: number | null;
+            /** Import Over Limit Kwh */
+            import_over_limit_kwh: number | null;
             /** Month */
             month: string;
             /** Original Peak Kw */
             original_peak_kw: number;
+            /** Pv Curtailed Kwh */
+            pv_curtailed_kwh: number | null;
             /** Shaved Peak Kw */
             shaved_peak_kw: number;
         };
-        /**
-         * PeakShavingTariff
-         * @description The bill a peak-shaving battery changes: a demand charge on each month's highest
-         *     15-minute import, and a flat energy price (the battery's losses cost energy).
-         */
-        PeakShavingTariff: {
-            /** Demand Charge Per Kw Month */
-            demand_charge_per_kw_month: number;
-            /** Energy Price Per Kwh */
-            energy_price_per_kwh: number;
+        /** RateTier */
+        RateTier: {
             /**
-             * Export Price Per Kwh
+             * Adjustment
+             * @description Added to `rate`, $ per unit
              * @default 0
              */
-            export_price_per_kwh: number;
+            adjustment: number;
+            /**
+             * Max Units
+             * @description This tier applies up to this many units; None: no limit
+             */
+            max_units?: number | null;
+            /**
+             * Rate
+             * @description Price per unit before adjustments, $
+             */
+            rate: number;
+            /**
+             * Sell
+             * @description Energy only: price paid for exported kWh, $
+             */
+            sell?: number | null;
+            /**
+             * Unit
+             * @description e.g. kWh, kW
+             */
+            unit?: string | null;
+        };
+        /**
+         * SiteOutcome
+         * @description A year of the site's grid exchange, without a battery or with one size. Energies and hours
+         *     are per year (scaled when the data covers less). Limit fields are None without that limit,
+         *     PV fields None without PV.
+         */
+        SiteOutcome: {
+            /** Grid Export Kwh */
+            grid_export_kwh: number;
+            /** Grid Import Kwh */
+            grid_import_kwh: number;
+            /** Import Over Limit Hours */
+            import_over_limit_hours: number | null;
+            /** Import Over Limit Kwh */
+            import_over_limit_kwh: number | null;
+            /** Meets Limits */
+            meets_limits: boolean | null;
+            /** Peak Import Kw */
+            peak_import_kw: number;
+            /** Pv Curtailed Kwh */
+            pv_curtailed_kwh: number | null;
+            /** Pv Curtailed Pct */
+            pv_curtailed_pct: number | null;
+            /** Pv Kwh */
+            pv_kwh: number | null;
+            /** Self Consumption Pct */
+            self_consumption_pct: number | null;
+            /** Worst Import Day */
+            worst_import_day: string | null;
         };
         /**
          * SizeCandidates
@@ -361,30 +694,52 @@ export interface components {
         };
         /** SizingResult */
         SizingResult: {
-            /** Best Index */
-            best_index: number;
-            /** Best Months */
-            best_months: components["schemas"]["MonthResult"][];
-            best_peak_day: components["schemas"]["DayProfile"] | null;
+            /** Annual Bill Before */
+            annual_bill_before: number | null;
+            /** Annual Fixed Charges */
+            annual_fixed_charges: number | null;
+            baseline: components["schemas"]["SiteOutcome"];
+            /** Best Npv Index */
+            best_npv_index: number | null;
             /** Candidates */
             candidates: components["schemas"]["CandidateResult"][];
             /** Candidates Suggested */
             candidates_suggested: boolean;
             data_quality: components["schemas"]["DataQuality"];
+            featured_day: components["schemas"]["DayProfile"] | null;
+            /** Featured Index */
+            featured_index: number;
+            /** Featured Months */
+            featured_months: components["schemas"]["MonthResult"][];
+            limits: components["schemas"]["GridLimits"] | null;
             /** Notes */
             notes: string[];
-            /**
-             * Objective
-             * @constant
-             */
-            objective: "peak_shaving";
             /**
              * Ran At
              * Format: date-time
              */
             ran_at: string;
+            /** Recommended Index */
+            recommended_index: number | null;
+            tariff: components["schemas"]["SizingTariff"] | null;
             /** Timezone */
             timezone: string;
+        };
+        /**
+         * SizingTariff
+         * @description The tariff version a result was billed with.
+         */
+        SizingTariff: {
+            /** Name */
+            name: string;
+            /** Rate Name */
+            rate_name: string;
+            /** Tariff Id */
+            tariff_id: number;
+            /** Utility */
+            utility: string;
+            /** Version */
+            version: number;
         };
         /** Study */
         Study: {
@@ -412,15 +767,18 @@ export interface components {
             battery?: components["schemas"]["BatteryAssumptions"] | null;
             candidates?: components["schemas"]["SizeCandidates"];
             finance?: components["schemas"]["FinanceAssumptions"] | null;
+            grid?: components["schemas"]["GridLimits"] | null;
             /** Load */
-            load?: (components["schemas"]["HistorianProfileSource"] | components["schemas"]["ManualProfileSource"]) | null;
+            load?: (components["schemas"]["HistorianProfileSource"] | components["schemas"]["ManualProfileSource"] | components["schemas"]["TypicalProfileSource"]) | null;
             /**
              * Objective
              * @default peak_shaving
              * @constant
              */
             objective: "peak_shaving";
-            tariff?: components["schemas"]["PeakShavingTariff"] | null;
+            /** Pv */
+            pv?: (components["schemas"]["HistorianProfileSource"] | components["schemas"]["ManualProfileSource"] | components["schemas"]["TypicalPvSource"]) | null;
+            tariff?: components["schemas"]["TariffRef"] | null;
             /** Timezone */
             timezone?: string | null;
         };
@@ -453,6 +811,267 @@ export interface components {
             inputs?: components["schemas"]["StudyInputs"];
             /** Name */
             name: string;
+        };
+        /** Tariff */
+        Tariff: {
+            /** @description The current version's body */
+            body: components["schemas"]["TariffBody"];
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Current Version */
+            current_version: number;
+            /** Id */
+            id: number;
+            /** Name */
+            name: string;
+            /** Rate Name */
+            rate_name: string;
+            /**
+             * Source
+             * @enum {string}
+             */
+            source: "urdb" | "manual";
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+            /** Urdb Label */
+            urdb_label: string | null;
+            /** Utility */
+            utility: string;
+            /**
+             * Versions
+             * @description Newest first
+             */
+            versions: components["schemas"]["TariffVersionInfo"][];
+        };
+        /** TariffBody */
+        TariffBody: {
+            /** Comments */
+            comments?: string[];
+            demand?: components["schemas"]["DemandCharges"] | null;
+            energy?: components["schemas"]["EnergyCharges"] | null;
+            /**
+             * Export Price Per Kwh
+             * @description Paid for exported kWh when the energy tier has no `sell`
+             * @default 0
+             */
+            export_price_per_kwh: number;
+            fixed_charge?: components["schemas"]["FixedCharge"] | null;
+            flat_demand?: components["schemas"]["FlatDemandCharges"] | null;
+            minimum_charge?: components["schemas"]["FixedCharge"] | null;
+            /** Net Metering */
+            net_metering?: string | null;
+            /**
+             * Rate Name
+             * @default
+             */
+            rate_name: string;
+            /** Sector */
+            sector?: string | null;
+            /**
+             * Unsupported
+             * @description Charges of the source rate this body leaves out (URDB field names)
+             */
+            unsupported?: string[];
+            urdb?: components["schemas"]["UrdbOrigin"] | null;
+            /**
+             * Utility
+             * @default
+             */
+            utility: string;
+        };
+        /**
+         * TariffRef
+         * @description A study's tariff: one version of a library tariff.
+         */
+        TariffRef: {
+            /** Tariff Id */
+            tariff_id: number;
+            /** Version */
+            version: number;
+        };
+        /** TariffSummary */
+        TariffSummary: {
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Current Version */
+            current_version: number;
+            /** Id */
+            id: number;
+            /** Name */
+            name: string;
+            /** Rate Name */
+            rate_name: string;
+            /**
+             * Source
+             * @enum {string}
+             */
+            source: "urdb" | "manual";
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+            /** Urdb Label */
+            urdb_label: string | null;
+            /** Utility */
+            utility: string;
+        };
+        /** TariffVersion */
+        TariffVersion: {
+            body: components["schemas"]["TariffBody"];
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Name */
+            name: string;
+            /** Note */
+            note: string;
+            /** Tariff Id */
+            tariff_id: number;
+            /** Version */
+            version: number;
+        };
+        /** TariffVersionInfo */
+        TariffVersionInfo: {
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Note */
+            note: string;
+            /** Version */
+            version: number;
+        };
+        /**
+         * TariffWriteRequest
+         * @description A manual tariff, or a new version of any tariff edited by hand (a body equal to the
+         *     current one only renames).
+         */
+        TariffWriteRequest: {
+            body: components["schemas"]["TariffBody"];
+            /** Name */
+            name: string;
+        };
+        /** TouSchedule */
+        TouSchedule: {
+            /**
+             * Weekday
+             * @description 12 months x 24 hours of period indices
+             */
+            weekday: number[][];
+            /**
+             * Weekend
+             * @description 12 months x 24 hours of period indices
+             */
+            weekend: number[][];
+        };
+        /**
+         * TypicalProfileSource
+         * @description An estimated profile, for a site without metered data: a year of `load_type`'s typical
+         *     shape (sizing/typical_profile.py), scaled so its lowest 15 minutes are min_kw and its highest
+         *     max_kw. Only these values are stored; the year is generated again on every run.
+         */
+        TypicalProfileSource: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "typical";
+            /**
+             * Load Type
+             * @enum {string}
+             */
+            load_type: "office" | "retail" | "warehouse" | "factory_1_shift" | "factory_2_shift" | "factory_3_shift" | "hospital" | "school" | "ev_charging";
+            /** Max Kw */
+            max_kw: number;
+            /** Min Kw */
+            min_kw: number;
+            /** Year */
+            year: number;
+        };
+        /**
+         * TypicalPvSource
+         * @description Estimated PV, for a site without PV data: computed for the load's dates from the sun's
+         *     position at latitude/longitude, clear-sky sunlight on a panel at tilt_deg facing azimuth_deg
+         *     (defaults: tilted at the latitude, at most 35 degrees, facing the equator), the system's
+         *     losses and a generic weather mix for `climate` (sizing/typical_pv.py). Rough: no local
+         *     weather, no shading.
+         */
+        TypicalPvSource: {
+            /** Azimuth Deg */
+            azimuth_deg?: number | null;
+            /** Capacity Kwp */
+            capacity_kwp: number;
+            /**
+             * Climate
+             * @default average
+             * @enum {string}
+             */
+            climate: "sunny" | "average" | "cloudy";
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "typical";
+            /** Latitude */
+            latitude: number;
+            /** Longitude */
+            longitude: number;
+            /** Tilt Deg */
+            tilt_deg?: number | null;
+        };
+        /**
+         * UrdbImportRequest
+         * @description A rate exactly as intelli-gateway's `GET /api/v1/utility-rates/{label}` returned it.
+         *     Without a name, the tariff is named after the utility and rate.
+         */
+        UrdbImportRequest: {
+            /** Name */
+            name?: string | null;
+            rate: components["schemas"]["GatewayUtilityRate"];
+        };
+        /**
+         * UrdbOrigin
+         * @description Where an imported version came from.
+         */
+        UrdbOrigin: {
+            /** End Date */
+            end_date?: string | null;
+            /**
+             * Fetched At
+             * Format: date-time
+             */
+            fetched_at: string;
+            /**
+             * Label
+             * @description The rate's id in URDB
+             */
+            label: string;
+            /**
+             * Revised At
+             * @description Its latest edit in URDB
+             */
+            revised_at?: string | null;
+            /** Source Url */
+            source_url?: string | null;
+            /** Start Date */
+            start_date?: string | null;
+            /** Supersedes */
+            supersedes?: string | null;
+            /** Uri */
+            uri?: string | null;
         };
         /** ValidationError */
         ValidationError: {
@@ -695,6 +1314,254 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Study"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_tariffs_api_tariffs_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TariffSummary"][];
+                };
+            };
+        };
+    };
+    create_tariff_api_tariffs_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TariffWriteRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Tariff"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    import_tariff_api_tariffs_urdb_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UrdbImportRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Tariff"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_tariff_api_tariffs__tariff_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tariff_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Tariff"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    edit_tariff_api_tariffs__tariff_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tariff_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TariffWriteRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Tariff"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_tariff_api_tariffs__tariff_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tariff_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    refresh_tariff_api_tariffs__tariff_id__urdb_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tariff_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UrdbImportRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Tariff"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_tariff_version_api_tariffs__tariff_id__versions__version__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tariff_id: number;
+                version: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TariffVersion"];
                 };
             };
             /** @description Validation Error */

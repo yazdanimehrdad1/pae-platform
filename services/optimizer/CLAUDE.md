@@ -6,12 +6,30 @@ inside this service: the EMS scheduler (`optimizer roadmap.md`). The sizing plan
 
 **Owns**
 - Sizing studies, in its own Postgres (`sizing_studies`): everything a user entered (load
-  source, tariff, battery cost and performance, finance, sizes to try) and the last run's result.
-  **No seed data:** every input is entered by a user or read from where the user points.
-- The sizing engine (`src/optimizer/sizing/`): the 15-minute load profile, rule-based peak-shaving
-  dispatch (perfect knowledge of each month), economics (capex, demand savings, NPV, payback,
-  cycles), and the checklist of what a study still needs.
-- The HTTP API under `/api/sizing` (web-plusdas's Sizing page, through nginx's `/optimizer-api`).
+  source, a tariff version, battery cost and performance, finance, sizes to try) and the last
+  run's result. **No seed data:** every input is entered by a user or read from where the user points.
+- The tariff library (`tariffs`, `tariff_versions`; `src/optimizer/tariffs/`, `/api/tariffs`):
+  rates imported from the Utility Rate Database (the page fetches them from intelli-gateway and
+  posts them here) or typed in by hand. Versions are immutable copies; a study pins
+  `{tariff_id, version}`, so a run gives the same answer after URDB changes. Refresh or edit adds a
+  version only when the content changed. A tariff a study uses can't be deleted (409).
+- The bill (`tariffs/bill.py`): per billing month, TOU energy with monthly kWh tiers, TOU and flat
+  demand through tiers, fixed and minimum charges, export credit. Savings = bill before − after.
+- Typical load profiles (`sizing/typical_profile.py`, shapes in `constants/typical_profiles.py`):
+  a study without metered data names a load type, min/max kW and a year; the year is generated
+  again on every run (seeded, so the same answer). Hand-made shapes, northern-hemisphere seasons,
+  no holidays; the checklist and the result say the load is estimated.
+- Typical PV (`sizing/typical_pv.py`, `constants/typical_pv.py`): kWp, latitude/longitude, a
+  climate (sunny/average/cloudy), optional tilt/azimuth; computed for the load's slots from the
+  sun's position, Haurwitz clear sky on the tilted panel, 15% losses and a seeded per-day weather
+  mix (same date, same weather). No local weather or shading; the result says the PV is estimated.
+- The sizing engine (`src/optimizer/sizing/`), scenario-based: a study gives a load (required)
+  and optionally PV, grid limits (import/export kW, allowed PV waste), a tariff, battery costs and
+  sizes to try. Each size runs a year of rule-based dispatch (`dispatch.py`, perfect knowledge)
+  and reports limits met, import over the limit, PV wasted, self-consumption (`outcome.py`), and
+  money only when its inputs exist (`economics.py`). The headline is the smallest size that meets
+  the limits; suggested sizes come from what the limits need.
+- The HTTP API under `/api/sizing` and `/api/tariffs` (web-plusdas's Sizing page, through nginx's `/optimizer-api`).
 
 **Does NOT own**
 - Readings or sites: backend-ot does. Sizing reads its historian over HTTP, with the token of the
@@ -40,13 +58,18 @@ Same Makefile on Windows (recipes run in Git for Windows' sh). `make help` lists
   Consumer: web-plusdas.
 - Consumes: backend-ot's API over the network (`GET /api/sites/{id}`, the readings timeseries),
   read through the partial models in `schemas/backend_ot.py`. Never its code or files.
+- Consumes (shape only): intelli-gateway's `UtilityRate`, which the page posts to
+  `/api/tariffs/urdb`; mirrored leniently in `schemas/intelli_gateway.py` and checked against
+  `contracts/openapi/intelli-gateway.openapi.json` by `tests/test_intelli_gateway_contract.py`.
+  **The optimizer never calls the gateway or the internet:** the gateway is the one door to URDB.
 
 ## Layout (like backend-ot / intelli-gateway)
 `config.py`, `app.py` (factory, error → status mapping), `wiring.py`, `contract.py` · `api/`
 (routers, dependencies) · `schemas/` (every model) · `interfaces/` (Protocols) · `services/`
 (`backend_ot/client.py`, `postgres/`: engine, migrations, store) · `sizing/` (functions only:
-`profile`, `peak_shaving`, `economics`, `checklist`, `run`, plus `service.py`) · `constants/`
-(every constant, `SIZING_*`) · `utils/exceptions.py` · `fake_data/`.
+`profile`, `typical_profile`, `typical_pv`, `dispatch`, `outcome`, `economics`, `checklist`, `run`,
+plus `service.py`) · `tariffs/` (`bill`, `from_gateway`, `service.py`) · `constants/`
+(every constant, `SIZING_*` / `TARIFF_*` / `TYPICAL_PROFILE_*` / `TYPICAL_PV_*`) · `utils/exceptions.py` · `fake_data/`.
 
 ## Conventions
 - Code lives in the `optimizer` package under `src/`; imports are absolute.
@@ -65,9 +88,17 @@ Same Makefile on Windows (recipes run in Git for Windows' sh). `make help` lists
   only nginx's login check guards `/optimizer-api`. Ownership/roles come with the optimizer work.
 - **A run is synchronous** (one request): a year of 15-minute data and 12 sizes takes ~1.5 s to
   size, plus the historian reads (one backend-ot call per point per week).
-- **Peak shaving is an upper bound:** each month's target is found with that month's load known in
-  advance. The result says so in `notes`.
+- **Dispatch is an upper bound** (perfect knowledge). Priorities: hold the month's import target
+  (the limit, or the lowest peak with demand charges); with PV, keep a 24 h reserve for that and
+  use the rest for PV (cover the load, leave room for PV over the export limit); curtail what's
+  left. Without PV the battery cycles only for the target. The result says which in `notes`.
+- **PV is aligned onto the load's slots:** coarser PV (hourly) is interpolated; a run refuses PV
+  whose readings span under half of the load's dates.
 - **Partial months:** demand savings are weighted by how much of each month the data covers, then
   scaled to 12 months; energy cost by days. Under 330 days the result warns.
 - **Changing the inputs clears the result** (PUT): a stored result always matches its inputs.
+- **Migrations 002/003 cleared old tariffs and results:** studies made before the library lost their typed-in
+  tariff and result; pick a library tariff and run again.
+- **Not billed:** holidays (billed as weekdays), coincident demand, ratchets, non-kW/kWh units;
+  the result's `notes` lists what a tariff left out.
 - **Starts full:** the battery starts each run at max SOC; the SOC carries over between months.

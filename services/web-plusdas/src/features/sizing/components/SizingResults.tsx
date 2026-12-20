@@ -1,31 +1,75 @@
-import { CartesianGrid, Legend, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
-import type { SizingResult } from "@/api/types/optimizer";
+import { CheckCircle2, XCircle } from "lucide-react";
+import { CartesianGrid, Legend, Line, LineChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import type { SizingResult, SizingSiteOutcome } from "@/api/types/optimizer";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { CHART_COLORS } from "@/shared/lib/chartPalette";
 import { cn } from "@/lib/utils";
-import { formatAmount, formatKw, formatYears, peakDayRows } from "../lib/results";
+import { featuredTitle, formatAmount, formatHours, formatKw, formatPct, formatYears, peakDayRows, resultColumns } from "../lib/results";
 
-/** The stored result of a run: the recommended size, every candidate, the months and the peak day. */
+/** The stored result of a run: the featured size against the site without a battery, every size
+ * tried, the months and the hardest day. Columns appear only for what the study gave (limits,
+ * PV, tariff, costs). */
 export function SizingResults({ result }: { result: SizingResult }) {
-  const best = result.candidates[result.best_index];
+  const featured = result.candidates[result.featured_index];
+  const columns = resultColumns(result);
   const quality = result.data_quality;
-  const day = result.best_peak_day ? peakDayRows(result.best_peak_day, result.timezone) : [];
+  const limits = result.limits;
+  const importLimit = limits?.import_limit_kw ?? null;
+  const exportLimit = limits?.export_limit_kw ?? null;
+  const day = result.featured_day ? peakDayRows(result.featured_day, result.timezone) : [];
+  const size = `${formatKw(featured.power_kw)} / ${formatKw(featured.energy_kwh, "kWh")}`;
+
+  const rows: { label: string; without: string; with: string; show: boolean }[] = [
+    { label: "Peak grid import", without: formatKw(result.baseline.peak_import_kw), with: formatKw(featured.outcome.peak_import_kw), show: true },
+    { label: "Hours over the import limit / yr", without: formatHours(result.baseline.import_over_limit_hours), with: formatHours(featured.outcome.import_over_limit_hours), show: columns.importLimit },
+    { label: "Energy over the import limit / yr", without: formatKw(result.baseline.import_over_limit_kwh, "kWh"), with: formatKw(featured.outcome.import_over_limit_kwh, "kWh"), show: columns.importLimit },
+    { label: "PV wasted at the export limit / yr", without: wasted(result.baseline), with: wasted(featured.outcome), show: columns.pv && exportLimit !== null },
+    { label: "PV used on site", without: formatPct(result.baseline.self_consumption_pct), with: formatPct(featured.outcome.self_consumption_pct), show: columns.pv },
+    { label: "Grid import / yr", without: formatKw(result.baseline.grid_import_kwh, "kWh"), with: formatKw(featured.outcome.grid_import_kwh, "kWh"), show: true },
+    { label: "Bill / yr (energy + demand)", without: formatAmount(result.annual_bill_before), with: formatAmount(featured.annual_bill_after), show: columns.bill },
+  ];
 
   return (
     <div className="space-y-4">
       <Card>
         <CardHeader className="pb-3">
-          <CardTitle className="text-base">Recommended: {formatKw(best.power_kw)} / {formatKw(best.energy_kwh, "kWh")}</CardTitle>
-          <CardDescription>The highest NPV of the {result.candidates.length} sizes tried{result.candidates_suggested ? " (suggested from the peak)" : ""}.</CardDescription>
+          <CardTitle className="text-base">{featuredTitle(result)}: {size}</CardTitle>
+          <CardDescription>
+            {limitsText(importLimit, exportLimit, limits?.allowed_pv_curtailment_pct ?? 0)} {result.candidates.length} sizes tried
+            {result.candidates_suggested ? " (suggested)" : ""}.{result.tariff ? ` Billed on ${result.tariff.name} (version ${result.tariff.version}).` : ""}
+          </CardDescription>
         </CardHeader>
-        <CardContent className="grid gap-3 text-sm sm:grid-cols-3 xl:grid-cols-6">
-          <Stat label="Capex" value={formatAmount(best.capex)} />
-          <Stat label="Net savings, year 1" value={formatAmount(best.first_year_net_savings)} />
-          <Stat label="NPV" value={formatAmount(best.npv)} />
-          <Stat label="Simple payback" value={formatYears(best.simple_payback_years)} />
-          <Stat label="Avg peak cut" value={formatKw(best.average_peak_reduction_kw)} />
-          <Stat label="Cycles / year" value={best.cycles_per_year.toFixed(0)} />
+        <CardContent className="space-y-4">
+          {featured.outcome.meets_limits !== null && <MeetsLine meets={featured.outcome.meets_limits} />}
+          <div className="overflow-x-auto">
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead />
+                  <TableHead className="text-right">Without battery</TableHead>
+                  <TableHead className="text-right">With {size}</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {rows.filter(row => row.show).map(row => (
+                  <TableRow key={row.label}>
+                    <TableCell className="text-xs text-muted-foreground">{row.label}</TableCell>
+                    <TableCell className="text-right">{row.without}</TableCell>
+                    <TableCell className="text-right font-medium">{row.with}</TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </div>
+          {(columns.capex || columns.npv) && (
+            <div className="grid gap-3 text-sm sm:grid-cols-4">
+              <Stat label="Capex" value={formatAmount(featured.capex)} />
+              <Stat label="Net savings, year 1" value={formatAmount(featured.first_year_net_savings)} />
+              <Stat label="NPV" value={formatAmount(featured.npv)} />
+              <Stat label="Simple payback" value={featured.npv === null ? "—" : formatYears(featured.simple_payback_years)} />
+            </div>
+          )}
         </CardContent>
       </Card>
 
@@ -39,7 +83,8 @@ export function SizingResults({ result }: { result: SizingResult }) {
         <CardHeader className="pb-3">
           <CardTitle className="text-base">Sizes compared</CardTitle>
           <CardDescription>
-            Data: {quality.days.toFixed(0)} days, peak {formatKw(quality.peak_kw)}, {quality.missing_pct.toFixed(1)}% of slots filled in. Billing months in {result.timezone}.
+            Data: {quality.days.toFixed(0)} days, load peak {formatKw(quality.peak_kw)}. Values per year; months in {result.timezone}.
+            {result.recommended_index !== null ? " Green: recommended." : ""}
           </CardDescription>
         </CardHeader>
         <CardContent className="overflow-x-auto">
@@ -48,25 +93,45 @@ export function SizingResults({ result }: { result: SizingResult }) {
               <TableRow>
                 <TableHead>Power</TableHead>
                 <TableHead>Energy</TableHead>
-                <TableHead className="text-right">Capex</TableHead>
-                <TableHead className="text-right">Demand savings / yr</TableHead>
-                <TableHead className="text-right">Energy cost change / yr</TableHead>
-                <TableHead className="text-right">NPV</TableHead>
-                <TableHead className="text-right">Payback</TableHead>
-                <TableHead className="text-right">Cycles / yr</TableHead>
+                {columns.limits && <TableHead>Limits</TableHead>}
+                <TableHead className="text-right">Peak import</TableHead>
+                {columns.importLimit && <TableHead className="text-right">Over limit</TableHead>}
+                {columns.pv && <TableHead className="text-right">PV wasted</TableHead>}
+                {columns.pv && <TableHead className="text-right">PV used</TableHead>}
+                <TableHead className="text-right">Cycles</TableHead>
+                {columns.capex && <TableHead className="text-right">Capex</TableHead>}
+                {columns.bill && <TableHead className="text-right">Bill</TableHead>}
+                {columns.npv && <TableHead className="text-right">NPV</TableHead>}
+                {columns.npv && <TableHead className="text-right">Payback</TableHead>}
               </TableRow>
             </TableHeader>
             <TableBody>
               {result.candidates.map((candidate, index) => (
-                <TableRow key={`${candidate.power_kw}-${candidate.energy_kwh}`} className={cn(index === result.best_index && "bg-emerald-500/10 font-medium")}>
+                <TableRow
+                  key={`${candidate.power_kw}-${candidate.energy_kwh}`}
+                  className={cn(
+                    index === result.recommended_index && "bg-emerald-500/10 font-medium",
+                    index === result.featured_index && index !== result.recommended_index && "font-medium",
+                  )}
+                >
                   <TableCell>{formatKw(candidate.power_kw)}</TableCell>
                   <TableCell>{formatKw(candidate.energy_kwh, "kWh")}</TableCell>
-                  <TableCell className="text-right">{formatAmount(candidate.capex)}</TableCell>
-                  <TableCell className="text-right">{formatAmount(candidate.annual_demand_savings)}</TableCell>
-                  <TableCell className="text-right">{formatAmount(candidate.annual_energy_cost_change)}</TableCell>
-                  <TableCell className="text-right">{formatAmount(candidate.npv)}</TableCell>
-                  <TableCell className="text-right">{formatYears(candidate.simple_payback_years)}</TableCell>
+                  {columns.limits && (
+                    <TableCell>
+                      {candidate.outcome.meets_limits
+                        ? <CheckCircle2 aria-label="Meets the limits" className="h-4 w-4 text-emerald-600" />
+                        : <XCircle aria-label="Doesn't meet the limits" className="h-4 w-4 text-red-500" />}
+                    </TableCell>
+                  )}
+                  <TableCell className="text-right">{formatKw(candidate.outcome.peak_import_kw)}</TableCell>
+                  {columns.importLimit && <TableCell className="text-right">{formatHours(candidate.outcome.import_over_limit_hours)}</TableCell>}
+                  {columns.pv && <TableCell className="text-right">{formatPct(candidate.outcome.pv_curtailed_pct)}</TableCell>}
+                  {columns.pv && <TableCell className="text-right">{formatPct(candidate.outcome.self_consumption_pct)}</TableCell>}
                   <TableCell className="text-right">{candidate.cycles_per_year.toFixed(0)}</TableCell>
+                  {columns.capex && <TableCell className="text-right">{formatAmount(candidate.capex)}</TableCell>}
+                  {columns.bill && <TableCell className="text-right">{formatAmount(candidate.annual_bill_after)}</TableCell>}
+                  {columns.npv && <TableCell className="text-right">{formatAmount(candidate.npv)}</TableCell>}
+                  {columns.npv && <TableCell className="text-right">{candidate.npv === null ? "—" : formatYears(candidate.simple_payback_years)}</TableCell>}
                 </TableRow>
               ))}
             </TableBody>
@@ -74,11 +139,14 @@ export function SizingResults({ result }: { result: SizingResult }) {
         </CardContent>
       </Card>
 
-      {result.best_peak_day && (
+      {result.featured_day && (
         <Card>
           <CardHeader className="pb-3">
-            <CardTitle className="text-base">Peak day, {result.best_peak_day.date}</CardTitle>
-            <CardDescription>Grid import without and with the recommended battery, and its state of charge.</CardDescription>
+            <CardTitle className="text-base">{result.featured_day.date}</CardTitle>
+            <CardDescription>
+              {result.featured_day.reason} Grid exchange (+ import, − export) without and with {size}
+              {result.featured_day.pv_kw ? ", PV" : ""} and the state of charge.
+            </CardDescription>
           </CardHeader>
           <CardContent className="h-72">
             <ResponsiveContainer width="100%" height="100%">
@@ -89,8 +157,15 @@ export function SizingResults({ result }: { result: SizingResult }) {
                 <YAxis yAxisId="soc" orientation="right" fontSize={11} width={44} domain={[0, 100]} unit="%" />
                 <Tooltip />
                 <Legend />
+                {importLimit !== null && (
+                  <ReferenceLine yAxisId="kw" y={importLimit} stroke={CHART_COLORS.red} strokeDasharray="6 4" label={{ value: "Import limit", fontSize: 10, position: "insideTopLeft" }} />
+                )}
+                {exportLimit !== null && (
+                  <ReferenceLine yAxisId="kw" y={-exportLimit} stroke={CHART_COLORS.orange} strokeDasharray="6 4" label={{ value: "Export limit", fontSize: 10, position: "insideBottomLeft" }} />
+                )}
                 <Line yAxisId="kw" type="stepAfter" dataKey="original" name="Without battery" stroke={CHART_COLORS.red} dot={false} />
                 <Line yAxisId="kw" type="stepAfter" dataKey="shaved" name="With battery" stroke={CHART_COLORS.emerald} dot={false} />
+                {result.featured_day.pv_kw && <Line yAxisId="kw" type="monotone" dataKey="pv" name="PV" stroke={CHART_COLORS.amber} dot={false} />}
                 <Line yAxisId="soc" type="monotone" dataKey="soc" name="SOC" stroke={CHART_COLORS.blue} strokeDasharray="4 3" dot={false} />
               </LineChart>
             </ResponsiveContainer>
@@ -100,7 +175,7 @@ export function SizingResults({ result }: { result: SizingResult }) {
 
       <Card>
         <CardHeader className="pb-3">
-          <CardTitle className="text-base">Monthly peaks (recommended size)</CardTitle>
+          <CardTitle className="text-base">Months, {size}</CardTitle>
         </CardHeader>
         <CardContent className="overflow-x-auto">
           <Table>
@@ -109,16 +184,24 @@ export function SizingResults({ result }: { result: SizingResult }) {
                 <TableHead>Month</TableHead>
                 <TableHead className="text-right">Peak without</TableHead>
                 <TableHead className="text-right">Peak with</TableHead>
-                <TableHead className="text-right">Demand savings</TableHead>
+                {columns.importLimit && <TableHead className="text-right">Over limit</TableHead>}
+                {columns.pv && <TableHead className="text-right">PV wasted</TableHead>}
+                {columns.bill && <TableHead className="text-right">Demand savings</TableHead>}
+                {columns.bill && <TableHead className="text-right">Bill without</TableHead>}
+                {columns.bill && <TableHead className="text-right">Bill with</TableHead>}
               </TableRow>
             </TableHeader>
             <TableBody>
-              {result.best_months.map(month => (
+              {result.featured_months.map(month => (
                 <TableRow key={month.month}>
                   <TableCell>{month.month}</TableCell>
                   <TableCell className="text-right">{formatKw(month.original_peak_kw)}</TableCell>
                   <TableCell className="text-right">{formatKw(month.shaved_peak_kw)}</TableCell>
-                  <TableCell className="text-right">{formatAmount(month.demand_savings)}</TableCell>
+                  {columns.importLimit && <TableCell className="text-right">{formatKw(month.import_over_limit_kwh, "kWh")}</TableCell>}
+                  {columns.pv && <TableCell className="text-right">{formatKw(month.pv_curtailed_kwh, "kWh")}</TableCell>}
+                  {columns.bill && <TableCell className="text-right">{formatAmount(month.demand_savings)}</TableCell>}
+                  {columns.bill && <TableCell className="text-right">{formatAmount(month.bill_before)}</TableCell>}
+                  {columns.bill && <TableCell className="text-right">{formatAmount(month.bill_after)}</TableCell>}
                 </TableRow>
               ))}
             </TableBody>
@@ -126,6 +209,32 @@ export function SizingResults({ result }: { result: SizingResult }) {
         </CardContent>
       </Card>
     </div>
+  );
+}
+
+function wasted(outcome: SizingSiteOutcome): string {
+  if (outcome.pv_curtailed_kwh === null) return "—";
+  return `${formatKw(outcome.pv_curtailed_kwh, "kWh")} (${formatPct(outcome.pv_curtailed_pct)})`;
+}
+
+function limitsText(importLimit: number | null, exportLimit: number | null, allowedPct: number): string {
+  const parts: string[] = [];
+  if (importLimit !== null) parts.push(`import at most ${formatKw(importLimit)}`);
+  if (exportLimit !== null) {
+    parts.push(`export at most ${formatKw(exportLimit)}${allowedPct > 0 ? ` (up to ${formatPct(allowedPct)} of PV may be wasted)` : ""}`);
+  }
+  return parts.length > 0 ? `Limits: ${parts.join(", ")}.` : "No grid limits given.";
+}
+
+function MeetsLine({ meets }: { meets: boolean }) {
+  return meets ? (
+    <p className="flex items-center gap-1.5 text-sm text-emerald-700 dark:text-emerald-400">
+      <CheckCircle2 aria-hidden className="h-4 w-4" />Meets the grid limits all year.
+    </p>
+  ) : (
+    <p className="flex items-center gap-1.5 text-sm text-red-600">
+      <XCircle aria-hidden className="h-4 w-4" />Doesn't meet the grid limits: try larger sizes.
+    </p>
   );
 }
 

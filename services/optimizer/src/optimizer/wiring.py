@@ -13,12 +13,15 @@ from optimizer.services.postgres.database import (
     wait_for_database,
 )
 from optimizer.services.postgres.study_store import PostgresStudyStore
+from optimizer.services.postgres.tariff_store import PostgresTariffStore
 from optimizer.sizing.service import SizingService
+from optimizer.tariffs.service import TariffService
 
 
 @dataclass
 class Services:
     sizing: SizingService
+    tariffs: TariffService
 
 
 @dataclass
@@ -37,5 +40,10 @@ async def build_runtime(settings: Settings) -> Runtime:
     await wait_for_database(engine)
     await migrate(engine)
     backend_ot = BackendOtClient(settings.backend_ot_url, settings.backend_ot_timeout_s)
-    sizing = SizingService(PostgresStudyStore(engine), backend_ot)
-    return Runtime(services=Services(sizing=sizing), engine=engine, backend_ot=backend_ot)
+    studies = PostgresStudyStore(engine)
+    tariff_store = PostgresTariffStore(engine)
+    services = Services(
+        sizing=SizingService(studies, backend_ot, tariff_store),
+        tariffs=TariffService(tariff_store, studies),
+    )
+    return Runtime(services=services, engine=engine, backend_ot=backend_ot)

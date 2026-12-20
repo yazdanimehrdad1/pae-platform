@@ -148,3 +148,12 @@ class PostgresStudyStore:
                 delete(studies_table).where(studies_table.c.id == study_id)
             )
         return result.rowcount > 0
+
+    async def studies_using_tariff(self, tariff_id: int) -> list[int]:
+        query = (
+            select(studies_table.c.id)
+            .where(studies_table.c.inputs["tariff"]["tariff_id"].astext == str(tariff_id))
+            .order_by(studies_table.c.id)
+        )
+        async with self._engine.connect() as connection:
+            return [int(row) for row in (await connection.execute(query)).scalars().all()]

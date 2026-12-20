@@ -68,3 +68,10 @@ class InMemoryStudyStore:
 
     async def delete(self, study_id: int) -> bool:
         return self._studies.pop(study_id, None) is not None
+
+    async def studies_using_tariff(self, tariff_id: int) -> list[int]:
+        return sorted(
+            study.id
+            for study in self._studies.values()
+            if study.inputs.tariff is not None and study.inputs.tariff.tariff_id == tariff_id
+        )

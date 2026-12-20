@@ -12,6 +12,14 @@ from optimizer.constants.sizing import (
     SIZING_MAX_CANDIDATES,
     SIZING_MAX_HISTORY_DAYS,
 )
+from optimizer.constants.typical_profiles import (
+    TYPICAL_PROFILE_MAX_KW,
+    TYPICAL_PROFILE_MAX_YEAR,
+    TYPICAL_PROFILE_MIN_YEAR,
+    TypicalLoadType,
+)
+from optimizer.constants.typical_pv import TYPICAL_PV_MAX_KWP, TypicalPvClimate
+from optimizer.schemas.tariffs import TariffRef
 
 
 class InputModel(BaseModel):
@@ -73,27 +81,75 @@ class ManualProfileSource(InputModel):
         return self
 
 
-ProfileSource = Annotated[HistorianProfileSource | ManualProfileSource, Field(discriminator="kind")]
+class TypicalProfileSource(InputModel):
+    """An estimated profile, for a site without metered data: a year of `load_type`'s typical
+    shape (sizing/typical_profile.py), scaled so its lowest 15 minutes are min_kw and its highest
+    max_kw. Only these values are stored; the year is generated again on every run."""
+
+    kind: Literal["typical"] = "typical"
+    load_type: TypicalLoadType
+    min_kw: float = Field(ge=0, le=TYPICAL_PROFILE_MAX_KW)
+    max_kw: float = Field(gt=0, le=TYPICAL_PROFILE_MAX_KW)
+    year: int = Field(ge=TYPICAL_PROFILE_MIN_YEAR, le=TYPICAL_PROFILE_MAX_YEAR)
+
+    @model_validator(mode="after")
+    def _range(self) -> "TypicalProfileSource":
+        if self.max_kw <= self.min_kw:
+            raise ValueError("max_kw must be above min_kw")
+        return self
+
+
+ProfileSource = Annotated[
+    HistorianProfileSource | ManualProfileSource | TypicalProfileSource,
+    Field(discriminator="kind"),
+]
+
+
+class TypicalPvSource(InputModel):
+    """Estimated PV, for a site without PV data: computed for the load's dates from the sun's
+    position at latitude/longitude, clear-sky sunlight on a panel at tilt_deg facing azimuth_deg
+    (defaults: tilted at the latitude, at most 35 degrees, facing the equator), the system's
+    losses and a generic weather mix for `climate` (sizing/typical_pv.py). Rough: no local
+    weather, no shading."""
+
+    kind: Literal["typical"] = "typical"
+    capacity_kwp: float = Field(gt=0, le=TYPICAL_PV_MAX_KWP)
+    latitude: float = Field(ge=-90, le=90)
+    longitude: float = Field(ge=-180, le=180)
+    climate: TypicalPvClimate = "average"
+    tilt_deg: float | None = Field(default=None, ge=0, le=90)
+    azimuth_deg: float | None = Field(default=None, ge=0, lt=360)
+
+
+# The site's PV generation (kW, positive), from historian points, entered samples or a typical
+# estimate. With PV, the load is the site's consumption before PV; the run aligns PV onto the
+# load's 15-minute slots, so measured PV's dates must cover the load's.
+PvSource = Annotated[
+    HistorianProfileSource | ManualProfileSource | TypicalPvSource,
+    Field(discriminator="kind"),
+]
+
+
+class GridLimits(InputModel):
+    """What the grid connection allows. A size meets the limits when import never goes over
+    import_limit_kw and at most allowed_pv_curtailment_pct of the PV is wasted at the export
+    limit (export above it is curtailed)."""
+
+    import_limit_kw: float | None = Field(default=None, gt=0)
+    export_limit_kw: float | None = Field(default=None, ge=0)
+    allowed_pv_curtailment_pct: float = Field(default=0, ge=0, le=100)
 
 
 # --- the assumptions the user enters ---
-
-
-class PeakShavingTariff(InputModel):
-    """The bill a peak-shaving battery changes: a demand charge on each month's highest
-    15-minute import, and a flat energy price (the battery's losses cost energy)."""
-
-    demand_charge_per_kw_month: float = Field(ge=0)
-    energy_price_per_kwh: float = Field(ge=0)
-    export_price_per_kwh: float = Field(default=0, ge=0)
 
 
 class BatteryAssumptions(InputModel):
     round_trip_efficiency_pct: float = Field(default=88, gt=50, le=100)
     min_soc_pct: float = Field(default=10, ge=0, lt=100)
     max_soc_pct: float = Field(default=95, gt=0, le=100)
-    energy_cost_per_kwh: float = Field(ge=0)
-    power_cost_per_kw: float = Field(ge=0)
+    # Installed costs; without both, a run reports no capex, NPV or payback.
+    energy_cost_per_kwh: float | None = Field(default=None, ge=0)
+    power_cost_per_kw: float | None = Field(default=None, ge=0)
     fixed_cost: float = Field(default=0, ge=0)
     annual_om_pct_of_capex: float = Field(default=1.5, ge=0, le=50)
     annual_capacity_fade_pct: float = Field(default=2, ge=0, le=20)
@@ -131,10 +187,14 @@ class SizeCandidates(InputModel):
 
 class StudyInputs(InputModel):
     objective: Literal["peak_shaving"] = "peak_shaving"
-    # IANA zone the billing months are in. Empty: the site's (historian) or UTC (manual).
+    # IANA zone the billing months are in (and a typical profile's wall time). Empty: the
+    # site's (historian) or UTC (manual, typical).
     timezone: str | None = Field(default=None, max_length=64)
     load: ProfileSource | None = None
-    tariff: PeakShavingTariff | None = None
+    pv: PvSource | None = None
+    grid: GridLimits | None = None
+    # One version of a library tariff (schemas/tariffs.py); without one, no bill or savings.
+    tariff: TariffRef | None = None
     battery: BatteryAssumptions | None = None
     finance: FinanceAssumptions | None = None
     candidates: SizeCandidates = Field(default_factory=SizeCandidates)
@@ -169,56 +229,107 @@ class DataQuality(BaseModel):
     missing_pct: float
     peak_kw: float
     mean_kw: float
-    import_kwh: float
+    import_kwh: float  # the load's energy over the data (consumption, or net import without PV)
+    pv_missing_pct: float | None  # share of the load's slots outside the PV data's span
     warnings: list[str]
+
+
+class SiteOutcome(BaseModel):
+    """A year of the site's grid exchange, without a battery or with one size. Energies and hours
+    are per year (scaled when the data covers less). Limit fields are None without that limit,
+    PV fields None without PV."""
+
+    peak_import_kw: float
+    grid_import_kwh: float
+    grid_export_kwh: float
+    import_over_limit_kwh: float | None
+    import_over_limit_hours: float | None
+    worst_import_day: str | None  # YYYY-MM-DD with the most energy over the limit
+    pv_kwh: float | None
+    pv_curtailed_kwh: float | None
+    pv_curtailed_pct: float | None
+    self_consumption_pct: float | None  # PV used on site (directly or through the battery)
+    meets_limits: bool | None  # None: no limit given
 
 
 class CandidateResult(BaseModel):
     power_kw: float
     energy_kwh: float
-    capex: float
-    annual_demand_savings: float
-    annual_energy_cost_change: float  # positive = the battery's losses cost more energy
-    annual_om_cost: float
-    first_year_net_savings: float
-    npv: float
-    simple_payback_years: float | None  # None: never pays back
+    outcome: SiteOutcome
     cycles_per_year: float
     average_peak_reduction_kw: float
+    # Money, each None when its inputs are missing: capex needs the battery costs; the bill and
+    # savings need a tariff; O&M, NPV and payback need both.
+    capex: float | None
+    annual_bill_after: float | None  # energy + demand (fixed charges are the same with any size)
+    annual_demand_savings: float | None
+    annual_energy_cost_change: float | None  # positive = the battery's losses cost more energy
+    annual_om_cost: float | None
+    first_year_net_savings: float | None
+    npv: float | None
+    simple_payback_years: float | None  # None: never pays back, or no money inputs
 
 
 class MonthResult(BaseModel):
     month: str  # YYYY-MM in the study's time zone
     original_peak_kw: float
     shaved_peak_kw: float
-    demand_savings: float
+    import_over_limit_kwh: float | None
+    pv_curtailed_kwh: float | None
+    # With a tariff only:
+    demand_savings: float | None  # time-of-use and flat demand charges
+    energy_cost_before: float | None
+    energy_cost_after: float | None
+    bill_before: float | None  # the month's whole bill (fixed and minimum charges included)
+    bill_after: float | None
 
 
 class DayProfile(BaseModel):
-    """One day of the best candidate's dispatch (the day of the highest original peak)."""
+    """One day of the featured size's dispatch: the worst day for the import limit, else for PV
+    curtailment, else the day of the highest import."""
 
     date: str
+    reason: str
     times: list[datetime]
-    original_kw: list[float]
-    shaved_kw: list[float]
+    original_kw: list[float]  # grid exchange without a battery (+ import, - export)
+    shaved_kw: list[float]  # with the battery
     battery_kw: list[float]  # + discharge, - charge
     soc_pct: list[float]
+    pv_kw: list[float] | None
+
+
+class SizingTariff(BaseModel):
+    """The tariff version a result was billed with."""
+
+    tariff_id: int
+    version: int
+    name: str
+    utility: str
+    rate_name: str
 
 
 class SizingResult(BaseModel):
     ran_at: datetime
-    objective: Literal["peak_shaving"]
     timezone: str
-    candidates_suggested: bool
+    limits: GridLimits | None
+    tariff: SizingTariff | None
+    # The yearly energy + demand bill without a battery, and the fixed charges (the same with
+    # any battery); None without a tariff.
+    annual_bill_before: float | None
+    annual_fixed_charges: float | None
     data_quality: DataQuality
+    baseline: SiteOutcome  # the site without a battery
+    candidates_suggested: bool
     candidates: list[CandidateResult]
-    best_index: int  # the highest NPV (see notes when even that one is negative)
-    best_months: list[MonthResult]
-    best_peak_day: DayProfile | None
+    # The smallest size that meets the limits (by capex when the costs are known, else by kWh
+    # then kW); None without limits or when no size meets them.
+    recommended_index: int | None
+    best_npv_index: int | None  # None without money results
+    # The size the months and the day show: recommended, else best NPV, else the most useful.
+    featured_index: int
+    featured_months: list[MonthResult]
+    featured_day: DayProfile | None
     notes: list[str]
-
-
-# --- studies ---
 
 
 class StudySummary(BaseModel):

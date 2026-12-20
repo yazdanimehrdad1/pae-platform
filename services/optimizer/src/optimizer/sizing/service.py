@@ -9,11 +9,18 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 from optimizer.constants.sizing import (
     SIZING_HISTORIAN_CHUNK,
     SIZING_HISTORIAN_CHUNK_MAX_POINTS,
+    SIZING_PV_MIN_COVERAGE,
+    SIZING_SLOT,
 )
+from optimizer.constants.typical_profiles import TYPICAL_LOAD_LABELS
+from optimizer.constants.typical_pv import TYPICAL_PV_CLIMATE_LABELS
 from optimizer.interfaces.historian_source import HistorianSource
 from optimizer.interfaces.study_store import StudyStore
+from optimizer.interfaces.tariff_store import TariffStore
 from optimizer.schemas.sizing import (
+    BatteryAssumptions,
     Checklist,
+    FinanceAssumptions,
     HistorianComponent,
     HistorianProfileSource,
     ManualProfileSource,
@@ -21,6 +28,7 @@ from optimizer.schemas.sizing import (
     StudyInputs,
     StudySummary,
 )
+from optimizer.schemas.tariffs import TariffVersion
 from optimizer.sizing.checklist import build_checklist
 from optimizer.sizing.profile import (
     Profile,
@@ -30,7 +38,14 @@ from optimizer.sizing.profile import (
     sum_components,
 )
 from optimizer.sizing.run import run_sizing
-from optimizer.utils.exceptions import NotFoundError, SizingInputError, StudyNotReadyError
+from optimizer.sizing.typical_profile import typical_profile
+from optimizer.sizing.typical_pv import typical_pv
+from optimizer.utils.exceptions import (
+    NotFoundError,
+    SizingInputError,
+    StudyNotReadyError,
+    TariffInputError,
+)
 
 
 class SizingService:
@@ -38,10 +53,12 @@ class SizingService:
         self,
         store: StudyStore,
         historian: HistorianSource,
+        tariffs: TariffStore,
         clock: Callable[[], datetime] = lambda: datetime.now(UTC),
     ) -> None:
         self._store = store
         self._historian = historian
+        self._tariffs = tariffs
         self._clock = clock
 
     async def list_studies(self) -> list[StudySummary]:
@@ -54,9 +71,11 @@ class SizingService:
         return study
 
     async def create(self, name: str, inputs: StudyInputs) -> Study:
+        await self._check_tariff(inputs)
         return await self._store.create(name, inputs)
 
     async def replace(self, study_id: int, name: str, inputs: StudyInputs) -> Study:
+        await self._check_tariff(inputs)
         study = await self._store.replace(study_id, name, inputs)
         if study is None:
             raise NotFoundError(f"no sizing study {study_id}")
@@ -67,41 +86,105 @@ class SizingService:
             raise NotFoundError(f"no sizing study {study_id}")
 
     async def checklist(self, study_id: int) -> Checklist:
-        return build_checklist((await self.get(study_id)).inputs)
+        inputs = (await self.get(study_id)).inputs
+        tariff, latest = await self._tariff_of(inputs)
+        return build_checklist(inputs, tariff, latest)
 
     async def run(self, study_id: int, access_token: str | None) -> Study:
         study = await self.get(study_id)
         inputs = study.inputs
-        checklist = build_checklist(inputs)
+        tariff, latest = await self._tariff_of(inputs)
+        checklist = build_checklist(inputs, tariff, latest)
         missing = [item.label for item in checklist.items if item.status == "missing"]
-        if missing or not (inputs.load and inputs.tariff and inputs.battery and inputs.finance):
+        if missing or inputs.load is None:
             raise StudyNotReadyError("the study still needs: " + ", ".join(missing))
-        tariff, battery, finance = inputs.tariff, inputs.battery, inputs.finance
+        battery = inputs.battery or BatteryAssumptions()
+        finance = inputs.finance or FinanceAssumptions()
 
+        # The billing zone: the one entered, else the historian site's, else UTC.
+        site_timezone: str | None = None
         if inputs.load.kind == "historian":
-            profile, site_timezone = await self._historian_profile(inputs.load, access_token)
+            site = await self._historian.get_site(inputs.load.site_id, access_token)
+            site_timezone = site.timezone if site is not None else None
+        elif inputs.pv is not None and inputs.pv.kind == "historian":
+            site = await self._historian.get_site(inputs.pv.site_id, access_token)
+            site_timezone = site.timezone if site is not None else None
+        timezone = _checked_zone(inputs.timezone or site_timezone or "UTC")
+
+        profile_notes: list[str] = []
+        if inputs.load.kind == "historian":
+            profile = await self._historian_profile(inputs.load, access_token)
+        elif inputs.load.kind == "manual":
+            profile = _manual_profile(inputs.load)
         else:
-            profile, site_timezone = _manual_profile(inputs.load), "UTC"
-        timezone = _checked_zone(inputs.timezone or site_timezone)
+            load = inputs.load
+            profile = await asyncio.to_thread(
+                typical_profile, load.load_type, load.min_kw, load.max_kw, load.year, timezone
+            )
+            profile_notes.append(
+                f"The load is estimated: a typical {TYPICAL_LOAD_LABELS[load.load_type]} profile "
+                f"from {load.min_kw:g} to {load.max_kw:g} kW, not metered data. Use the result "
+                "as a first estimate; size from real data before buying."
+            )
+
+        pv: Profile | None = None
+        if inputs.pv is not None and inputs.pv.kind == "typical":
+            source = inputs.pv
+            pv = await asyncio.to_thread(
+                typical_pv,
+                profile.start,
+                len(profile.values_kw),
+                source.capacity_kwp,
+                source.latitude,
+                source.longitude,
+                source.climate,
+                source.tilt_deg,
+                source.azimuth_deg,
+            )
+            profile_notes.append(
+                f"The PV is estimated: {source.capacity_kwp:g} kWp at {source.latitude:g}, "
+                f"{source.longitude:g} with a generic {TYPICAL_PV_CLIMATE_LABELS[source.climate]} "
+                "weather mix, not metered data. Size from real PV data, or a yield study, "
+                "before buying."
+            )
+        elif inputs.pv is not None:
+            pv = await self._pv_profile(inputs.pv, profile, access_token)
 
         result = await asyncio.to_thread(
             run_sizing,
             profile,
+            pv,
             timezone,
             tariff,
             battery,
             finance,
             inputs.candidates,
+            inputs.grid,
             self._clock(),
+            profile_notes,
         )
         stored = await self._store.set_result(study_id, result)
         if stored is None:
             raise NotFoundError(f"sizing study {study_id} was deleted during the run")
         return stored
 
-    async def _historian_profile(
+    async def _check_tariff(self, inputs: StudyInputs) -> None:
+        ref = inputs.tariff
+        if ref is not None and await self._tariffs.get_version(ref.tariff_id, ref.version) is None:
+            raise TariffInputError(f"tariff {ref.tariff_id} has no version {ref.version}")
+
+    async def _tariff_of(self, inputs: StudyInputs) -> tuple[TariffVersion | None, int | None]:
+        """The version the study names (None if none or gone) and that tariff's newest one."""
+        ref = inputs.tariff
+        if ref is None:
+            return None, None
+        version = await self._tariffs.get_version(ref.tariff_id, ref.version)
+        current = await self._tariffs.get(ref.tariff_id)
+        return version, current.current_version if current is not None else None
+
+    async def _historian_slots(
         self, source: HistorianProfileSource, access_token: str | None
-    ) -> tuple[Profile, str]:
+    ) -> dict[datetime, float]:
         site = await self._historian.get_site(source.site_id, access_token)
         if site is None:
             raise SizingInputError(f"backend-ot has no site {source.site_id}")
@@ -109,12 +192,48 @@ class SizingService:
             await self._component_slots(source, component, access_token)
             for component in source.components
         ]
-        profile = build_profile(sum_components(components), source.start, source.end)
+        return sum_components(components)
+
+    async def _historian_profile(
+        self, source: HistorianProfileSource, access_token: str | None
+    ) -> Profile:
+        profile = build_profile(
+            await self._historian_slots(source, access_token), source.start, source.end
+        )
         if profile is None:
             raise SizingInputError(
                 "no readings in that window for every chosen point: pick another window or points"
             )
-        return profile, site.timezone
+        return profile
+
+    async def _pv_profile(
+        self,
+        source: HistorianProfileSource | ManualProfileSource,
+        load: Profile,
+        access_token: str | None,
+    ) -> Profile:
+        """PV on the load's slots, interpolated between readings. Refused when the readings span
+        too little of the load's dates; `missing_slots` counts the slots outside that span."""
+        if source.kind == "historian":
+            slots = await self._historian_slots(source, access_token)
+        else:
+            slots = slot_means((sample.time, sample.kw) for sample in source.samples)
+        end = load.slot_start(len(load.values_kw))
+        inside = [slot for slot in slots if load.start <= slot < end]
+        pv = build_profile(slots, load.start, end)
+        if pv is None or not inside:
+            raise SizingInputError(
+                "the PV data doesn't cover the load's dates: give PV for the load's period"
+            )
+        spanned = (max(inside) - min(inside)) // SIZING_SLOT + 1
+        if spanned < SIZING_PV_MIN_COVERAGE * len(load.values_kw):
+            raise SizingInputError(
+                f"the PV data covers only {100 * spanned / len(load.values_kw):.0f}% of the "
+                "load's dates: give PV for the load's period"
+            )
+        return Profile(
+            start=pv.start, values_kw=pv.values_kw, missing_slots=len(load.values_kw) - spanned
+        )
 
     async def _component_slots(
         self,

@@ -6,7 +6,7 @@ class OptimizerError(Exception):
 
 
 class NotFoundError(OptimizerError):
-    """The study doesn't exist (404)."""
+    """The study or tariff doesn't exist (404)."""
 
 
 class StudyNotReadyError(OptimizerError):
@@ -23,3 +23,11 @@ class BackendOtError(OptimizerError):
 
 class BackendOtRefusedError(OptimizerError):
     """backend-ot refused the request: no or an expired login, or no access to the site (403)."""
+
+
+class TariffInputError(OptimizerError):
+    """A tariff that can't be stored or billed: malformed, or a version that doesn't exist (422)."""
+
+
+class TariffInUseError(OptimizerError):
+    """The tariff can't be deleted: studies still use it (409)."""

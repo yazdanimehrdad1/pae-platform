@@ -68,7 +68,7 @@ IMAGES = (
 CONTRACT_USERS: dict[str, tuple[str, ...]] = {
     "openapi/backend-ot.openapi.json": ("backend-ot", "web-plusdas", "mobile-plusdas", "intelli-gateway", "edge-mux", "optimizer"),
     "openapi/powerflow.openapi.json": ("powerflow", "web-plusdas"),
-    "openapi/intelli-gateway.openapi.json": ("intelli-gateway", "web-plusdas"),
+    "openapi/intelli-gateway.openapi.json": ("intelli-gateway", "web-plusdas", "optimizer"),
     "openapi/optimizer.openapi.json": ("optimizer", "web-plusdas"),
     "modbus/mock-modbus.devices.json": ("mock-modbus", "backend-ot"),
     "modbus/powerflow.registers.json": ("powerflow", "backend-ot"),
