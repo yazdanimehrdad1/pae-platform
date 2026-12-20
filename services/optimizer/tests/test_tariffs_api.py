@@ -17,6 +17,7 @@ from optimizer.fake_data.fake_historian import FakeHistorian
 from optimizer.fake_data.in_memory_study_store import InMemoryStudyStore
 from optimizer.fake_data.in_memory_tariff_store import InMemoryTariffStore
 from optimizer.fake_data.tariffs import ALL_ZERO, flat_tariff, gateway_rate
+from optimizer.scheduling.service import SchedulingService
 from optimizer.schemas.tariffs import Tariff, TariffSummary, TariffVersion
 from optimizer.sizing.service import SizingService
 from optimizer.tariffs.service import TariffService
@@ -29,10 +30,12 @@ NEWER_LABEL = "aaaaaaaaaaaaaaaaaaaaaaa2"
 class Api:
     def __init__(self) -> None:
         studies, tariffs = InMemoryStudyStore(), InMemoryTariffStore()
+        sizing = SizingService(studies, FakeHistorian(lambda _point, _moment: 1.0), tariffs)
         self.app = create_app(
             Services(
-                sizing=SizingService(studies, FakeHistorian(lambda _point, _moment: 1.0), tariffs),
+                sizing=sizing,
                 tariffs=TariffService(tariffs, studies),
+                scheduling=SchedulingService(sizing, tariffs),
             )
         )
 

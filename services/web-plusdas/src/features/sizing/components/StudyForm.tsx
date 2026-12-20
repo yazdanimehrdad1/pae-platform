@@ -143,7 +143,7 @@ export function StudyForm({ draft, onChange }: Props) {
 
 /** A form section: a one-line explanation, and on demand a diagram of how the input is used
  * (example data) and the user's own data (the preview). */
-function Section({ title, description, how, data, children }: {
+export function Section({ title, description, how, data, children }: {
   title: string;
   description?: string;
   how?: ReactNode;

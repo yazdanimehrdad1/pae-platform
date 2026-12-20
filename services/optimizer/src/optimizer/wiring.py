@@ -6,6 +6,7 @@ from dataclasses import dataclass
 from sqlalchemy.ext.asyncio import AsyncEngine
 
 from optimizer.config import Settings
+from optimizer.scheduling.service import SchedulingService
 from optimizer.services.backend_ot.client import BackendOtClient
 from optimizer.services.postgres.database import (
     create_database_engine,
@@ -22,6 +23,7 @@ from optimizer.tariffs.service import TariffService
 class Services:
     sizing: SizingService
     tariffs: TariffService
+    scheduling: SchedulingService
 
 
 @dataclass
@@ -42,8 +44,10 @@ async def build_runtime(settings: Settings) -> Runtime:
     backend_ot = BackendOtClient(settings.backend_ot_url, settings.backend_ot_timeout_s)
     studies = PostgresStudyStore(engine)
     tariff_store = PostgresTariffStore(engine)
+    sizing = SizingService(studies, backend_ot, tariff_store)
     services = Services(
-        sizing=SizingService(studies, backend_ot, tariff_store),
+        sizing=sizing,
         tariffs=TariffService(tariff_store, studies),
+        scheduling=SchedulingService(sizing, tariff_store),
     )
     return Runtime(services=services, engine=engine, backend_ot=backend_ot)

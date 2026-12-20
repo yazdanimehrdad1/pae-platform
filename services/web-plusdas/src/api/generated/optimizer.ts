@@ -22,6 +22,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/scheduling/backtest": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Replay the scheduler on history: each policy's bill against no battery and hindsight */
+        post: operations["backtest_api_scheduling_backtest_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/sizing/preview": {
         parameters: {
             query?: never;
@@ -205,6 +222,219 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /**
+         * BacktestBattery
+         * @description One BESS, in the sizing tool's terms. The round trip splits evenly between charge and
+         *     discharge.
+         */
+        BacktestBattery: {
+            /** Energy Kwh */
+            energy_kwh: number;
+            /**
+             * Initial Soc Pct
+             * @description At the start of the warm-up day; None: midway
+             */
+            initial_soc_pct?: number | null;
+            /**
+             * Max Soc Pct
+             * @default 95
+             */
+            max_soc_pct: number;
+            /**
+             * Min Soc Pct
+             * @default 10
+             */
+            min_soc_pct: number;
+            /**
+             * Name
+             * @default BESS
+             */
+            name: string;
+            /** Power Kw */
+            power_kw: number;
+            /**
+             * Round Trip Efficiency Pct
+             * @default 88
+             */
+            round_trip_efficiency_pct: number;
+        };
+        /**
+         * BacktestCost
+         * @description What the dispatch optimised over the replayed days (first tiers; see the notes).
+         */
+        BacktestCost: {
+            /** Degradation */
+            degradation: number;
+            /** Demand Charge Increase */
+            demand_charge_increase: number;
+            /** Export Revenue */
+            export_revenue: number;
+            /** Import Energy */
+            import_energy: number;
+            /**
+             * Objective
+             * @description All of the above, the credit subtracted
+             */
+            objective: number;
+            /**
+             * Terminal Energy Credit
+             * @description Energy left at the end, at its value
+             */
+            terminal_energy_credit: number;
+        };
+        /**
+         * BacktestLimits
+         * @description The connection's limits: import above the limit is reported, export above it curtailed.
+         */
+        BacktestLimits: {
+            /** Export Limit Kw */
+            export_limit_kw?: number | null;
+            /** Import Limit Kw */
+            import_limit_kw?: number | null;
+        };
+        /**
+         * BacktestRequest
+         * @description Replay `days` days from `start` (the day before is the forecast's warm-up, so the load and
+         *     PV must cover it too). A historian source's own window is replaced by that period.
+         */
+        BacktestRequest: {
+            /** Batteries */
+            batteries: components["schemas"]["BacktestBattery"][];
+            /**
+             * Days
+             * @default 7
+             */
+            days: number;
+            /**
+             * Degradation Cost Per Kwh
+             * @description Per kWh discharged
+             * @default 0
+             */
+            degradation_cost_per_kwh: number;
+            /**
+             * Horizon Hours
+             * @default 48
+             */
+            horizon_hours: number;
+            limits?: components["schemas"]["BacktestLimits"];
+            /** Load */
+            load: components["schemas"]["HistorianProfileSource"] | components["schemas"]["ManualProfileSource"] | components["schemas"]["TypicalProfileSource"];
+            /** Pv */
+            pv?: (components["schemas"]["HistorianProfileSource"] | components["schemas"]["ManualProfileSource"] | components["schemas"]["TypicalPvSource"]) | null;
+            /**
+             * Resolve Every Minutes
+             * @default 60
+             */
+            resolve_every_minutes: number;
+            /**
+             * Start
+             * Format: date-time
+             * @description The first replayed moment, on a 15-minute boundary
+             */
+            start: string;
+            tariff: components["schemas"]["TariffRef"];
+            /**
+             * Timezone
+             * @description Billing zone; None: the site's, else UTC
+             */
+            timezone?: string | null;
+        };
+        /** BacktestResponse */
+        BacktestResponse: {
+            /**
+             * Capture Pct
+             * @description Share of perfect hindsight's savings the forecast-driven LP reaches
+             */
+            capture_pct: number | null;
+            /**
+             * Control Loss
+             * @description Cost of re-planning over a rolling horizon, $
+             */
+            control_loss: number;
+            /**
+             * Forecast Loss
+             * @description Cost of the forecast error to the LP, $
+             */
+            forecast_loss: number;
+            /** Load Kw */
+            load_kw: number[];
+            /** Notes */
+            notes: string[];
+            /** Pv Kw */
+            pv_kw: number[];
+            /**
+             * Runs
+             * @description No battery first, perfect hindsight last
+             */
+            runs: components["schemas"]["BacktestRun"][];
+            /** Slot Count */
+            slot_count: number;
+            /**
+             * Slot Minutes
+             * @default 15
+             */
+            slot_minutes: number;
+            /**
+             * Start
+             * Format: date-time
+             */
+            start: string;
+            tariff: components["schemas"]["TariffRef"];
+            /** Tariff Name */
+            tariff_name: string;
+            /** Timezone */
+            timezone: string;
+        };
+        /** BacktestRun */
+        BacktestRun: {
+            /**
+             * Battery Kw
+             * @description Per slot, all batteries: + discharge / - charge
+             */
+            battery_kw: number[];
+            /**
+             * Bill Savings
+             * @description Against no battery, $
+             */
+            bill_savings: number;
+            /**
+             * Bill Total
+             * @description The tariff's full bill of the replayed days, $
+             */
+            bill_total: number;
+            cost: components["schemas"]["BacktestCost"];
+            /** Discharged Kwh */
+            discharged_kwh: number;
+            /** Export Kwh */
+            export_kwh: number;
+            /**
+             * Grid Kw
+             * @description Per slot: + import / - export
+             */
+            grid_kw: number[];
+            /** Import Kwh */
+            import_kwh: number;
+            /** Import Over Limit Kwh */
+            import_over_limit_kwh: number;
+            /** Label */
+            label: string;
+            /**
+             * Name
+             * @enum {string}
+             */
+            name: "no_battery" | "rule_based" | "lp_persistence" | "lp_perfect_forecast" | "perfect_hindsight";
+            /** Peak Import Kw */
+            peak_import_kw: number;
+            /** Pv Curtailed Kwh */
+            pv_curtailed_kwh: number;
+            /**
+             * Soc Pct
+             * @description Per slot end, all batteries' energy / capacity
+             */
+            soc_pct: number[];
+            /** Solve Count */
+            solve_count: number;
+        };
         /** BatteryAssumptions */
         BatteryAssumptions: {
             /**
@@ -1333,6 +1563,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HealthResponse"];
+                };
+            };
+        };
+    };
+    backtest_api_scheduling_backtest_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BacktestRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BacktestResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

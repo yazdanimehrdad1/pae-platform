@@ -40,3 +40,9 @@ export type TariffVersion = Schemas['TariffVersion'];
 export type TariffWriteRequest = Schemas['TariffWriteRequest'];
 export type UrdbImportRequest = Schemas['UrdbImportRequest'];
 export type TariffRateTier = Schemas['RateTier'];
+// The EMS scheduler's backtest (the sizing page's "Test with the EMS").
+export type BacktestRequest = Schemas['BacktestRequest'];
+export type BacktestBattery = Schemas['BacktestBattery'];
+export type BacktestResponse = Schemas['BacktestResponse'];
+export type BacktestRun = Schemas['BacktestRun'];
+export type BacktestRunName = BacktestRun['name'];

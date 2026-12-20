@@ -13,6 +13,7 @@ from optimizer.fake_data.fake_historian import FakeHistorian
 from optimizer.fake_data.in_memory_study_store import InMemoryStudyStore
 from optimizer.fake_data.in_memory_tariff_store import InMemoryTariffStore
 from optimizer.fake_data.tariffs import flat_tariff
+from optimizer.scheduling.service import SchedulingService
 from optimizer.schemas.sizing import Checklist, ProfilePreview, Study, StudySummary
 from optimizer.sizing.service import SizingService
 from optimizer.tariffs.service import TariffService
@@ -40,10 +41,12 @@ class Api:
     def __init__(self, historian: FakeHistorian) -> None:
         self.historian = historian
         studies, tariffs = InMemoryStudyStore(), InMemoryTariffStore()
+        sizing = SizingService(studies, historian, tariffs)
         self.app = create_app(
             Services(
-                sizing=SizingService(studies, historian, tariffs),
+                sizing=sizing,
                 tariffs=TariffService(tariffs, studies),
+                scheduling=SchedulingService(sizing, tariffs),
             )
         )
         body = flat_tariff(demand_per_kw_month=15, energy_per_kwh=0.12).model_dump(mode="json")

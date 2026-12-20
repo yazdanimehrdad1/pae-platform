@@ -1,6 +1,467 @@
 {
   "components": {
     "schemas": {
+      "BacktestBattery": {
+        "additionalProperties": false,
+        "description": "One BESS, in the sizing tool's terms. The round trip splits evenly between charge and\ndischarge.",
+        "properties": {
+          "energy_kwh": {
+            "exclusiveMinimum": 0.0,
+            "title": "Energy Kwh",
+            "type": "number"
+          },
+          "initial_soc_pct": {
+            "anyOf": [
+              {
+                "maximum": 100.0,
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "At the start of the warm-up day; None: midway",
+            "title": "Initial Soc Pct"
+          },
+          "max_soc_pct": {
+            "default": 95,
+            "exclusiveMinimum": 0.0,
+            "maximum": 100.0,
+            "title": "Max Soc Pct",
+            "type": "number"
+          },
+          "min_soc_pct": {
+            "default": 10,
+            "exclusiveMaximum": 100.0,
+            "minimum": 0.0,
+            "title": "Min Soc Pct",
+            "type": "number"
+          },
+          "name": {
+            "default": "BESS",
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "power_kw": {
+            "exclusiveMinimum": 0.0,
+            "title": "Power Kw",
+            "type": "number"
+          },
+          "round_trip_efficiency_pct": {
+            "default": 88,
+            "exclusiveMinimum": 50.0,
+            "maximum": 100.0,
+            "title": "Round Trip Efficiency Pct",
+            "type": "number"
+          }
+        },
+        "required": [
+          "power_kw",
+          "energy_kwh"
+        ],
+        "title": "BacktestBattery",
+        "type": "object"
+      },
+      "BacktestCost": {
+        "description": "What the dispatch optimised over the replayed days (first tiers; see the notes).",
+        "properties": {
+          "degradation": {
+            "title": "Degradation",
+            "type": "number"
+          },
+          "demand_charge_increase": {
+            "title": "Demand Charge Increase",
+            "type": "number"
+          },
+          "export_revenue": {
+            "title": "Export Revenue",
+            "type": "number"
+          },
+          "import_energy": {
+            "title": "Import Energy",
+            "type": "number"
+          },
+          "objective": {
+            "description": "All of the above, the credit subtracted",
+            "title": "Objective",
+            "type": "number"
+          },
+          "terminal_energy_credit": {
+            "description": "Energy left at the end, at its value",
+            "title": "Terminal Energy Credit",
+            "type": "number"
+          }
+        },
+        "required": [
+          "import_energy",
+          "export_revenue",
+          "demand_charge_increase",
+          "degradation",
+          "terminal_energy_credit",
+          "objective"
+        ],
+        "title": "BacktestCost",
+        "type": "object"
+      },
+      "BacktestLimits": {
+        "additionalProperties": false,
+        "description": "The connection's limits: import above the limit is reported, export above it curtailed.",
+        "properties": {
+          "export_limit_kw": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Export Limit Kw"
+          },
+          "import_limit_kw": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Import Limit Kw"
+          }
+        },
+        "title": "BacktestLimits",
+        "type": "object"
+      },
+      "BacktestRequest": {
+        "additionalProperties": false,
+        "description": "Replay `days` days from `start` (the day before is the forecast's warm-up, so the load and\nPV must cover it too). A historian source's own window is replaced by that period.",
+        "properties": {
+          "batteries": {
+            "items": {
+              "$ref": "#/components/schemas/BacktestBattery"
+            },
+            "maxItems": 4,
+            "minItems": 1,
+            "title": "Batteries",
+            "type": "array"
+          },
+          "days": {
+            "default": 7,
+            "maximum": 31.0,
+            "minimum": 1.0,
+            "title": "Days",
+            "type": "integer"
+          },
+          "degradation_cost_per_kwh": {
+            "default": 0.0,
+            "description": "Per kWh discharged",
+            "minimum": 0.0,
+            "title": "Degradation Cost Per Kwh",
+            "type": "number"
+          },
+          "horizon_hours": {
+            "default": 48,
+            "maximum": 168.0,
+            "minimum": 1.0,
+            "title": "Horizon Hours",
+            "type": "integer"
+          },
+          "limits": {
+            "$ref": "#/components/schemas/BacktestLimits"
+          },
+          "load": {
+            "discriminator": {
+              "mapping": {
+                "historian": "#/components/schemas/HistorianProfileSource",
+                "manual": "#/components/schemas/ManualProfileSource",
+                "typical": "#/components/schemas/TypicalProfileSource"
+              },
+              "propertyName": "kind"
+            },
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/HistorianProfileSource"
+              },
+              {
+                "$ref": "#/components/schemas/ManualProfileSource"
+              },
+              {
+                "$ref": "#/components/schemas/TypicalProfileSource"
+              }
+            ],
+            "title": "Load"
+          },
+          "pv": {
+            "anyOf": [
+              {
+                "discriminator": {
+                  "mapping": {
+                    "historian": "#/components/schemas/HistorianProfileSource",
+                    "manual": "#/components/schemas/ManualProfileSource",
+                    "typical": "#/components/schemas/TypicalPvSource"
+                  },
+                  "propertyName": "kind"
+                },
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/HistorianProfileSource"
+                  },
+                  {
+                    "$ref": "#/components/schemas/ManualProfileSource"
+                  },
+                  {
+                    "$ref": "#/components/schemas/TypicalPvSource"
+                  }
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pv"
+          },
+          "resolve_every_minutes": {
+            "default": 60,
+            "title": "Resolve Every Minutes",
+            "type": "integer"
+          },
+          "start": {
+            "description": "The first replayed moment, on a 15-minute boundary",
+            "format": "date-time",
+            "title": "Start",
+            "type": "string"
+          },
+          "tariff": {
+            "$ref": "#/components/schemas/TariffRef"
+          },
+          "timezone": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Billing zone; None: the site's, else UTC",
+            "title": "Timezone"
+          }
+        },
+        "required": [
+          "load",
+          "tariff",
+          "start",
+          "batteries"
+        ],
+        "title": "BacktestRequest",
+        "type": "object"
+      },
+      "BacktestResponse": {
+        "properties": {
+          "capture_pct": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Share of perfect hindsight's savings the forecast-driven LP reaches",
+            "title": "Capture Pct"
+          },
+          "control_loss": {
+            "description": "Cost of re-planning over a rolling horizon, $",
+            "title": "Control Loss",
+            "type": "number"
+          },
+          "forecast_loss": {
+            "description": "Cost of the forecast error to the LP, $",
+            "title": "Forecast Loss",
+            "type": "number"
+          },
+          "load_kw": {
+            "items": {
+              "type": "number"
+            },
+            "title": "Load Kw",
+            "type": "array"
+          },
+          "notes": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Notes",
+            "type": "array"
+          },
+          "pv_kw": {
+            "items": {
+              "type": "number"
+            },
+            "title": "Pv Kw",
+            "type": "array"
+          },
+          "runs": {
+            "description": "No battery first, perfect hindsight last",
+            "items": {
+              "$ref": "#/components/schemas/BacktestRun"
+            },
+            "title": "Runs",
+            "type": "array"
+          },
+          "slot_count": {
+            "title": "Slot Count",
+            "type": "integer"
+          },
+          "slot_minutes": {
+            "default": 15,
+            "title": "Slot Minutes",
+            "type": "integer"
+          },
+          "start": {
+            "format": "date-time",
+            "title": "Start",
+            "type": "string"
+          },
+          "tariff": {
+            "$ref": "#/components/schemas/TariffRef"
+          },
+          "tariff_name": {
+            "title": "Tariff Name",
+            "type": "string"
+          },
+          "timezone": {
+            "title": "Timezone",
+            "type": "string"
+          }
+        },
+        "required": [
+          "start",
+          "slot_count",
+          "timezone",
+          "tariff",
+          "tariff_name",
+          "load_kw",
+          "pv_kw",
+          "runs",
+          "capture_pct",
+          "forecast_loss",
+          "control_loss",
+          "notes"
+        ],
+        "title": "BacktestResponse",
+        "type": "object"
+      },
+      "BacktestRun": {
+        "properties": {
+          "battery_kw": {
+            "description": "Per slot, all batteries: + discharge / - charge",
+            "items": {
+              "type": "number"
+            },
+            "title": "Battery Kw",
+            "type": "array"
+          },
+          "bill_savings": {
+            "description": "Against no battery, $",
+            "title": "Bill Savings",
+            "type": "number"
+          },
+          "bill_total": {
+            "description": "The tariff's full bill of the replayed days, $",
+            "title": "Bill Total",
+            "type": "number"
+          },
+          "cost": {
+            "$ref": "#/components/schemas/BacktestCost"
+          },
+          "discharged_kwh": {
+            "title": "Discharged Kwh",
+            "type": "number"
+          },
+          "export_kwh": {
+            "title": "Export Kwh",
+            "type": "number"
+          },
+          "grid_kw": {
+            "description": "Per slot: + import / - export",
+            "items": {
+              "type": "number"
+            },
+            "title": "Grid Kw",
+            "type": "array"
+          },
+          "import_kwh": {
+            "title": "Import Kwh",
+            "type": "number"
+          },
+          "import_over_limit_kwh": {
+            "title": "Import Over Limit Kwh",
+            "type": "number"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "name": {
+            "enum": [
+              "no_battery",
+              "rule_based",
+              "lp_persistence",
+              "lp_perfect_forecast",
+              "perfect_hindsight"
+            ],
+            "title": "Name",
+            "type": "string"
+          },
+          "peak_import_kw": {
+            "title": "Peak Import Kw",
+            "type": "number"
+          },
+          "pv_curtailed_kwh": {
+            "title": "Pv Curtailed Kwh",
+            "type": "number"
+          },
+          "soc_pct": {
+            "description": "Per slot end, all batteries' energy / capacity",
+            "items": {
+              "type": "number"
+            },
+            "title": "Soc Pct",
+            "type": "array"
+          },
+          "solve_count": {
+            "title": "Solve Count",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "name",
+          "label",
+          "bill_total",
+          "bill_savings",
+          "cost",
+          "solve_count",
+          "import_kwh",
+          "export_kwh",
+          "peak_import_kw",
+          "pv_curtailed_kwh",
+          "discharged_kwh",
+          "import_over_limit_kwh",
+          "grid_kw",
+          "battery_kw",
+          "soc_pct"
+        ],
+        "title": "BacktestRun",
+        "type": "object"
+      },
       "BatteryAssumptions": {
         "additionalProperties": false,
         "properties": {
@@ -3312,7 +3773,7 @@
     }
   },
   "info": {
-    "description": "Planning and optimization for PlusDAS sites: BESS sizing now, the EMS scheduler later",
+    "description": "Planning and optimization for PlusDAS sites: BESS sizing, and the EMS scheduler (a backtest on history so far)",
     "title": "optimizer",
     "version": "0.2.0"
   },
@@ -3337,6 +3798,65 @@
         "summary": "Liveness",
         "tags": [
           "health"
+        ]
+      }
+    },
+    "/api/scheduling/backtest": {
+      "post": {
+        "operationId": "backtest_api_scheduling_backtest_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BacktestRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BacktestResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Replay the scheduler on history: each policy's bill against no battery and hindsight",
+        "tags": [
+          "scheduling"
         ]
       }
     },

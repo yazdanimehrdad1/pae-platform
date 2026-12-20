@@ -105,7 +105,7 @@ class SizingService:
         battery = inputs.battery or BatteryAssumptions()
         finance = inputs.finance or FinanceAssumptions()
 
-        timezone, profile, pv, profile_notes = await self._profiles(
+        timezone, profile, pv, profile_notes = await self.profiles(
             inputs.timezone, inputs.load, inputs.pv, access_token
         )
         result = await asyncio.to_thread(
@@ -134,12 +134,12 @@ class SizingService:
         access_token: str | None,
     ) -> ProfilePreview:
         """The profiles a run would use, summarised for the page's "Show my data"."""
-        timezone, profile, pv, notes = await self._profiles(
+        timezone, profile, pv, notes = await self.profiles(
             entered_timezone, load_source, pv_source, access_token
         )
         return await asyncio.to_thread(profile_preview, profile, pv, timezone, notes)
 
-    async def _profiles(
+    async def profiles(
         self,
         entered_timezone: str | None,
         load_source: ProfileSource,

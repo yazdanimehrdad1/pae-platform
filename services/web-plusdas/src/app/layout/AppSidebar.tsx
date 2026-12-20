@@ -97,10 +97,11 @@ const navigationItems: NavigationItem[] = [
     newTabOption: true,
   },
   {
-    id: 'sizing',
-    title: 'BESS Sizing',
+    id: 'optimizer',
+    title: 'Optimizer',
     icon: BatteryCharging,
-    path: '/sizing',
+    path: '/optimizer',
+    activePrefixes: ['/optimizer/'],
     roles: ['engineer', 'site_admin', 'super_admin'],
   },
   {

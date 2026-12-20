@@ -1,7 +1,7 @@
 # optimizer
 
-Planning and optimization for PlusDAS sites. Today: the BESS sizing tool. Later, kept separate
-inside this service: the EMS scheduler (`optimizer roadmap.md`). The sizing plan is
+Planning and optimization for PlusDAS sites: the BESS sizing tool, and, kept separate from it,
+the EMS scheduler (`optimizer roadmap.md`; the engine and a backtest on history so far). The sizing plan is
 `BESS sizing tool roadmap.md`.
 
 **Owns**
@@ -35,7 +35,18 @@ inside this service: the EMS scheduler (`optimizer roadmap.md`). The sizing plan
 - The data preview (`POST /api/sizing/preview`, `sizing/preview.py`): the load and PV a run would
   size against (unsaved inputs too, read with the same code as a run), as totals, months, average
   days per season and day type, and the peak day; the page's "Show my data".
-- The HTTP API under `/api/sizing` and `/api/tariffs` (web-plusdas's Sizing page, through nginx's `/optimizer-api`).
+- The EMS scheduling engine (`src/optimizer/scheduling/`, pure functions): a library tariff
+  version expanded onto 15-minute slots (`tariff.py`: TOU prices at each period's first tier,
+  demand periods per billing month), the rule-based baseline (C0), the economic dispatch LP (C1,
+  cvxpy + HiGHS), the plant model, the rolling-horizon closed loop, and the backtest
+  (`backtest.py`): every policy on history with a day-ahead persistence forecast, against no
+  battery, a perfect forecast and perfect hindsight, each billed in full with `tariffs/bill.py`.
+- The backtest API (`POST /api/scheduling/backtest`, `scheduling/service.py`, `schemas/backtest.py`):
+  stateless; the load and PV come from the same sources as a sizing study
+  (`SizingService.profiles`), the tariff is a `{tariff_id, version}`. The web page "Run optimization"
+  (`/optimizer/run`, on a sizing study or inputs entered there) calls it.
+- The HTTP API under `/api/sizing`, `/api/tariffs` and `/api/scheduling` (web-plusdas's Sizing
+  page, through nginx's `/optimizer-api`).
 
 **Does NOT own**
 - Readings or sites: backend-ot does. Sizing reads its historian over HTTP, with the token of the
@@ -74,8 +85,9 @@ Same Makefile on Windows (recipes run in Git for Windows' sh). `make help` lists
 (routers, dependencies) · `schemas/` (every model) · `interfaces/` (Protocols) · `services/`
 (`backend_ot/client.py`, `postgres/`: engine, migrations, store) · `sizing/` (functions only:
 `profile`, `typical_profile`, `typical_pv`, `dispatch`, `outcome`, `economics`, `checklist`, `run`,
-plus `service.py`) · `tariffs/` (`bill`, `from_gateway`, `service.py`) · `constants/`
-(every constant, `SIZING_*` / `TARIFF_*` / `TYPICAL_PROFILE_*` / `TYPICAL_PV_*`) · `utils/exceptions.py` · `fake_data/`.
+plus `service.py`) · `scheduling/` (functions only: `tariff`, `settle`, `rule_based`, `lp`,
+`plant`, `receding_horizon`, `backtest`, plus `service.py`) · `tariffs/` (`bill`, `from_gateway`, `service.py`) · `constants/`
+(every constant, `SIZING_*` / `TARIFF_*` / `TYPICAL_PROFILE_*` / `TYPICAL_PV_*` / `SCHEDULING_*`) · `utils/exceptions.py` · `fake_data/`.
 
 ## Conventions
 - Code lives in the `optimizer` package under `src/`; imports are absolute.
@@ -109,3 +121,16 @@ plus `service.py`) · `tariffs/` (`bill`, `from_gateway`, `service.py`) · `cons
 - **Not billed:** holidays (billed as weekdays), coincident demand, ratchets, non-kW/kWh units;
   the result's `notes` lists what a tariff left out.
 - **Starts full:** the battery starts each run at max SOC; the SOC carries over between months.
+- **Scheduling signs:** battery kW is + discharge / - charge; grid import and export are both >= 0.
+  Every policy's output goes through `scheduling/settle.py`, so they are costed the same way.
+- **The LP is a pure LP** (no binaries). Tiny tie-break costs (`SCHEDULING_*_TIE_BREAK_*`) stop it
+  cycling a lossless battery or curtailing PV for nothing. The import limit is soft (a heavy
+  penalty, reported as `import_limit_excess_kw`); the export limit is hard (PV is curtailed).
+- **cvxpy has no type stubs:** `scheduling/lp.py` alone relaxes pyright's unknown-type rules.
+- **The LP is compiled once per shape** (slot count, battery count, which limits are set, demand
+  period count) and cached; a solve only sets cvxpy parameters (~8 ms for 192 slots, vs ~41 ms
+  rebuilding). A 30-day backtest (`scheduling/backtest.py`, hourly re-solves) takes ~9 s.
+- **The backtest's two prices:** the dispatch optimises the first tier of each period (an LP can't
+  hold tiers that depend on the month's total), but every run is billed in full with
+  `tariffs/bill.py`; the page shows the bill. Energy left at the end is valued at the mean import
+  price. The first day is the persistence forecast's warm-up, so the data must cover it too.

@@ -2,6 +2,7 @@
 
 from fastapi import Header, Request
 
+from optimizer.scheduling.service import SchedulingService
 from optimizer.sizing.service import SizingService
 from optimizer.tariffs.service import TariffService
 from optimizer.wiring import Services
@@ -10,6 +11,11 @@ from optimizer.wiring import Services
 def get_sizing_service(request: Request) -> SizingService:
     services: Services = request.app.state.services
     return services.sizing
+
+
+def get_scheduling_service(request: Request) -> SchedulingService:
+    services: Services = request.app.state.services
+    return services.scheduling
 
 
 def get_tariff_service(request: Request) -> TariffService:

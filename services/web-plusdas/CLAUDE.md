@@ -103,7 +103,7 @@ Dependencies point one way: `app` → `features` → `api` / `shared` / `compone
   Simulation page), and intelli-gateway at `/intelli-gateway-api/...` (`intelliGatewayClient`,
   forwarded to its `/api`; login, the user's data, the PV forecast, AI site profiles), and the optimizer
   at `/optimizer-api/...` (`optimizerClient`, forwarded to its `/api` with the user's access token, which
-  it passes on to backend-ot; the BESS Sizing page, `features/sizing/`). Never an absolute URL, never CORS. Never put a trailing slash on an API path
+  it passes on to backend-ot; the Optimizer pages, `features/sizing/`: `/optimizer` with its two tools, BESS sizing at `/optimizer/sizing` (old `/sizing` redirects) and Run optimization at `/optimizer/run`, the EMS backtest on a sizing study or inputs entered there). Never an absolute URL, never CORS. Never put a trailing slash on an API path
   (backend-ot 307s it).
 - **Security headers** (CSP, nosniff, Referrer-Policy, X-Frame-Options) live in
   `docker/nginx/security-headers.conf`, included at the server level and in every location that

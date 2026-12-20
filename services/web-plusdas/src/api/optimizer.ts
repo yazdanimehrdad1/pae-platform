@@ -1,4 +1,6 @@
 import type {
+  BacktestRequest,
+  BacktestResponse,
   SizingChecklist,
   SizingProfilePreview,
   SizingProfilePreviewRequest,
@@ -49,4 +51,8 @@ export const optimizerApi = {
     api.post<Tariff>(`${tariff(tariffId)}/urdb`, body),
   // 409 while a study uses it.
   deleteTariff: (tariffId: number) => api.delete(tariff(tariffId)),
+
+  // The EMS scheduler replayed on history (load, PV and tariff as a study gives them): every
+  // policy's bill against no battery and perfect hindsight. Synchronous: a month takes ~10 s.
+  backtest: (body: BacktestRequest) => api.post<BacktestResponse>('/scheduling/backtest', body),
 };

@@ -12,6 +12,8 @@ dependencies = [
     "sqlalchemy[asyncio]>=2.1.5",
     "asyncpg>=0.32.0",
     "tzdata>=2026.5",
+    "cvxpy>=1.9.4",
+    "highspy>=1.16.1",
 ]
 
 # PEP 735 dependency group: `uv sync` installs it by default; never shipped in the image.

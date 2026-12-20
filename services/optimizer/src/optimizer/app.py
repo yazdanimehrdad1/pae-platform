@@ -7,13 +7,15 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 
-from optimizer.api.routers import health, sizing, tariffs
+from optimizer.api.routers import health, scheduling, sizing, tariffs
 from optimizer.config import settings
 from optimizer.utils.exceptions import (
     BackendOtError,
     BackendOtRefusedError,
     NotFoundError,
     OptimizerError,
+    SchedulingInputError,
+    SchedulingSolveError,
     SizingInputError,
     StudyNotReadyError,
     TariffInputError,
@@ -25,13 +27,16 @@ from optimizer.wiring import Services, build_runtime
 # (see contracts/README.md).
 API_VERSION = "0.2.0"
 DESCRIPTION = (
-    "Planning and optimization for PlusDAS sites: BESS sizing now, the EMS scheduler later"
+    "Planning and optimization for PlusDAS sites: BESS sizing, and the EMS scheduler (a backtest "
+    "on history so far)"
 )
 
 _STATUS_BY_ERROR: dict[type[OptimizerError], int] = {
     NotFoundError: 404,
     StudyNotReadyError: 422,
     SizingInputError: 422,
+    SchedulingInputError: 422,
+    SchedulingSolveError: 500,
     TariffInputError: 422,
     TariffInUseError: 409,
     BackendOtRefusedError: 403,
@@ -69,6 +74,7 @@ def create_app(services: Services | None = None) -> FastAPI:
     app.include_router(health.router, prefix="/api")
     app.include_router(sizing.router, prefix="/api")
     app.include_router(tariffs.router, prefix="/api")
+    app.include_router(scheduling.router, prefix="/api")
     return app
 
 

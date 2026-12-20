@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
-import { useSearchParams } from "react-router-dom";
-import { Loader2, Play, Plus, Save, Trash2 } from "lucide-react";
+import { Link, useSearchParams } from "react-router-dom";
+import { ChevronLeft, Loader2, Play, Plus, Save, Trash2 } from "lucide-react";
 import { getErrorMessage } from "@/api/client";
 import type { SizingStudy } from "@/api/types/optimizer";
 import {
@@ -45,7 +45,10 @@ export default function SizingPage() {
   return (
     <div className="space-y-6 p-4 md:p-6">
       <header className="flex flex-wrap items-end justify-between gap-3">
-        <div>
+        <div className="space-y-1">
+          <Link to="/optimizer" className="inline-flex items-center text-xs text-muted-foreground hover:text-foreground">
+            <ChevronLeft aria-hidden className="h-3.5 w-3.5" />Optimizer
+          </Link>
           <h1 className="text-2xl font-semibold">BESS Sizing</h1>
           <p className="text-sm text-muted-foreground">
             Size a battery for peak shaving from a site's load profile, its tariff and the battery's cost.
@@ -129,7 +132,13 @@ function StudyEditor({ study, onDeleted }: { study: SizingStudy; onDeleted: () =
       <div className="order-last min-w-0 space-y-6 2xl:order-none">
         <StudyForm draft={draft} onChange={onChange} />
         {study.result ? (
-          <SizingResults result={study.result} />
+          <>
+            <SizingResults result={study.result} />
+            <p className="text-sm text-muted-foreground">
+              Sizing assumes the battery knows each month in advance. To see how the EMS would really run a size on this
+              data, <Link to={`/optimizer/run?study=${study.id}`} className="font-medium text-foreground underline">run the optimization</Link>.
+            </p>
+          </>
         ) : (
           <p className="text-sm text-muted-foreground">No result yet: complete the checklist, save, then run.</p>
         )}
