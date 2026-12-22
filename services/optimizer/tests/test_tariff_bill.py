@@ -12,8 +12,8 @@ from typing import Any
 from zoneinfo import ZoneInfo
 
 import pytest
+from doubles.tariffs import ALL_ZERO, WEEKDAY_PEAK, flat_tariff
 
-from optimizer.fake_data.tariffs import ALL_ZERO, WEEKDAY_PEAK, flat_tariff
 from optimizer.schemas.tariffs import TariffBody
 from optimizer.tariffs.bill import MonthBill, billing_calendar, monthly_bills, tiered_cost
 

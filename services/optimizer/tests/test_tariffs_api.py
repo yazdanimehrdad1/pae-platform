@@ -11,12 +11,12 @@ import asyncio
 from typing import Any
 
 import httpx
+from doubles.historian import FakeHistorian
+from doubles.study_store import InMemoryStudyStore
+from doubles.tariff_store import InMemoryTariffStore
+from doubles.tariffs import ALL_ZERO, flat_tariff, gateway_rate
 
 from optimizer.app import create_app
-from optimizer.fake_data.fake_historian import FakeHistorian
-from optimizer.fake_data.in_memory_study_store import InMemoryStudyStore
-from optimizer.fake_data.in_memory_tariff_store import InMemoryTariffStore
-from optimizer.fake_data.tariffs import ALL_ZERO, flat_tariff, gateway_rate
 from optimizer.scheduling.service import SchedulingService
 from optimizer.schemas.tariffs import Tariff, TariffSummary, TariffVersion
 from optimizer.sizing.service import SizingService

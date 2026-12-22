@@ -1,5 +1,5 @@
 """Build the object graph from settings. Runtime uses real systems (this service's Postgres,
-backend-ot over HTTP); tests pass their doubles (fake_data/) to create_app instead."""
+backend-ot over HTTP); tests pass their doubles (tests/doubles/) to create_app instead."""
 
 from dataclasses import dataclass
 

@@ -8,6 +8,7 @@ Sign conventions: battery kW is + discharge / - charge; grid import and export a
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 from datetime import datetime
+from typing import Literal
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from optimizer.schemas.tariffs import TariffBody
@@ -209,13 +210,19 @@ class ClosedLoopResult:
     solve_count: int
 
 
+# The runs a backtest compares; the API names them the same.
+BacktestRunName = Literal[
+    "no_battery", "rule_based", "lp_persistence", "lp_perfect_forecast", "perfect_hindsight"
+]
+
+
 @dataclass(frozen=True)
 class BacktestRun:
     """One policy's run in a backtest, settled against the actual data. `bill_total` is the full
     bill of its grid profile (`tariffs/bill.py`: tiers, fixed and minimum charges included);
     `schedule.cost` is what the dispatch optimised (first tiers, the energy left credited)."""
 
-    name: str
+    name: BacktestRunName
     schedule: Schedule
     solve_count: int
     bill_total: float

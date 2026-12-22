@@ -59,7 +59,7 @@ Same Makefile on Windows (recipes run in Git for Windows' sh). `make help` lists
 - Setup: `make install` (uv sync → `.venv`). Add deps with `uv add` / `uv add --dev`, after
   asking the user.
 - `make lint` (ruff, blocking) · `make format` · `make typecheck` (pyright strict, blocking) ·
-  `make test` (pytest, no Docker: in-memory store and a fake historian, `fake_data/`).
+  `make test` (pytest, no Docker: in-memory stores and a scripted historian, `tests/doubles/`).
 - `make run`: API on the host at http://127.0.0.1:8010/api/healthz. Needs Postgres on
   `DATABASE_URL` (default localhost:5438) and backend-ot on `BACKEND_OT_URL`.
 - Development normally uses the whole platform: `make up` at the repo root (it resets every
@@ -87,7 +87,7 @@ Same Makefile on Windows (recipes run in Git for Windows' sh). `make help` lists
 `profile`, `typical_profile`, `typical_pv`, `dispatch`, `outcome`, `economics`, `checklist`, `run`,
 plus `service.py`) · `scheduling/` (functions only: `tariff`, `settle`, `rule_based`, `lp`,
 `plant`, `receding_horizon`, `backtest`, plus `service.py`) · `tariffs/` (`bill`, `from_gateway`, `service.py`) · `constants/`
-(every constant, `SIZING_*` / `TARIFF_*` / `TYPICAL_PROFILE_*` / `TYPICAL_PV_*` / `SCHEDULING_*`) · `utils/exceptions.py` · `fake_data/`.
+(every constant, `SIZING_*` / `TARIFF_*` / `TYPICAL_PROFILE_*` / `TYPICAL_PV_*` / `SCHEDULING_*`) · `utils/exceptions.py`. Test doubles live in `tests/doubles/`, never in `src/`.
 
 ## Conventions
 - Code lives in the `optimizer` package under `src/`; imports are absolute.

@@ -5,9 +5,9 @@ from datetime import UTC, datetime, timedelta
 from zoneinfo import ZoneInfo
 
 import pytest
+from doubles.tariffs import flat_tariff
 
 from optimizer.constants.sizing import SIZING_SLOT_HOURS
-from optimizer.fake_data.tariffs import flat_tariff
 from optimizer.schemas.sizing import GridLimits, SizeVerdict
 from optimizer.sizing.dispatch import (
     BatterySpec,

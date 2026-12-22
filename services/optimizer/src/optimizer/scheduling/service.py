@@ -42,13 +42,13 @@ from optimizer.sizing.profile import Profile
 from optimizer.sizing.service import SizingService
 from optimizer.utils.exceptions import SchedulingInputError, TariffInputError
 
-# The engine's run names, as the API names and labels them.
-RUNS: dict[str, tuple[BacktestRunName, str]] = {
-    "no_battery": ("no_battery", "No battery"),
-    "rule_based": ("rule_based", "Rule-based"),
-    "lp_persistence": ("lp_persistence", "Optimizer (day-ahead forecast)"),
-    "lp_perfect_forecast": ("lp_perfect_forecast", "Optimizer (perfect forecast)"),
-    "perfect_hindsight": ("perfect_hindsight", "Perfect hindsight"),
+# How the page labels each run.
+RUN_LABELS: dict[BacktestRunName, str] = {
+    "no_battery": "No battery",
+    "rule_based": "Rule-based",
+    "lp_persistence": "Optimizer (day-ahead forecast)",
+    "lp_perfect_forecast": "Optimizer (perfect forecast)",
+    "perfect_hindsight": "Perfect hindsight",
 }
 
 SourceT = TypeVar("SourceT", bound=BaseModel)
@@ -167,10 +167,9 @@ def _run(result: BacktestResult, run: EngineRun, capacity_kwh: float) -> Backtes
     slots = len(schedule.grid_import_kw)
     battery_kw = [sum(slot) for slot in zip(*schedule.battery_kw, strict=True)] or [0.0] * slots
     soc_kwh = [sum(slot) for slot in zip(*schedule.soc_kwh, strict=True)] or [0.0] * slots
-    name, label = RUNS[run.name]
     return BacktestRun(
-        name=name,
-        label=label,
+        name=run.name,
+        label=RUN_LABELS[run.name],
         bill_total=round(run.bill_total, 2),
         bill_savings=round(result.bill_savings(run), 2),
         cost=BacktestCost(

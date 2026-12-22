@@ -17,14 +17,16 @@ avoids it whenever losses or degradation cost anything. cvxpy has no type stubs,
 relaxations for this module only.
 
 Speed: a rolling horizon solves the same shape of LP hundreds of times, so each shape is built
-and compiled once (`_template`, cached) with every number a cvxpy parameter, and a solve only
-sets the parameters. The demand periods' slots are 0/1 masks, since they shift as the horizon
-rolls. A lock per template keeps concurrent solves (worker threads) from sharing parameters.
+and compiled once (`_compiled_dispatch_lp`, cached) with every number a cvxpy parameter, and a
+solve only sets the parameters (`_set_parameters`). The demand periods' slots are 0/1 masks,
+since they shift as the horizon rolls. A lock per compiled LP keeps concurrent solves (worker
+threads) from sharing parameters.
 """
 # pyright: reportUnknownMemberType=false, reportUnknownVariableType=false
 # pyright: reportUnknownArgumentType=false, reportMissingTypeStubs=false
 
 import threading
+from collections.abc import Sequence
 from dataclasses import dataclass, field
 from functools import lru_cache
 from typing import Any
@@ -56,7 +58,7 @@ def _clean(values: NDArray[np.float64]) -> list[float]:
 
 
 @dataclass(frozen=True)
-class _Shape:
+class _DispatchLpShape:
     """What fixes the LP's structure; everything else is a parameter."""
 
     slots: int
@@ -66,162 +68,217 @@ class _Shape:
     demand_period_count: int
 
 
-@dataclass
-class _Template:
-    """One compiled LP shape: its parameters to set and its variables to read."""
+@dataclass(frozen=True)
+class _SiteParameters:
+    """Per slot: the site's load and PV (kW) and the energy prices ($/kWh)."""
 
-    lp: Any
-    parameters: dict[str, Any]
-    curtailed: Any
-    charge: Any
-    discharge: Any
+    load_kw: cp.Parameter
+    pv_kw: cp.Parameter
+    import_price: cp.Parameter
+    export_price: cp.Parameter
+
+
+@dataclass(frozen=True)
+class _BatteryParameters:
+    """Per battery (column vectors, one row each), then the costs every battery shares."""
+
+    power_kw: cp.Parameter
+    charge_efficiency: cp.Parameter
+    discharge_loss: cp.Parameter  # 1 / discharge efficiency: kWh out of the SOC per kWh delivered
+    min_kwh: cp.Parameter
+    max_kwh: cp.Parameter
+    initial_soc_kwh: cp.Parameter
+    degradation_cost_per_kwh: cp.Parameter
+    terminal_value_per_kwh: cp.Parameter
+
+
+@dataclass(frozen=True)
+class _DemandParameters:
+    """Per demand period: which slots it covers (0/1), its month-to-date peak and its rate."""
+
+    slot_mask: cp.Parameter
+    month_to_date_peak_kw: cp.Parameter
+    rate_per_kw: cp.Parameter
+
+
+@dataclass
+class _DispatchLp:
+    """One compiled LP shape: its parameters to set and its variables to read. A group is None
+    when the shape has no such part (no batteries, no limit, no demand charge)."""
+
+    problem: cp.Problem
+    site: _SiteParameters
+    battery: _BatteryParameters | None
+    import_limit_kw: cp.Parameter | None
+    export_limit_kw: cp.Parameter | None
+    demand: _DemandParameters | None
+    curtailed: cp.Variable
+    charge: cp.Variable | None
+    discharge: cp.Variable | None
     lock: threading.Lock = field(default_factory=threading.Lock)
 
 
 @lru_cache(maxsize=SCHEDULING_LP_TEMPLATE_CACHE_SIZE)
-def _template(shape: _Shape) -> _Template:
+def _compiled_dispatch_lp(shape: _DispatchLpShape) -> _DispatchLp:
+    """Builds the LP for this shape once; later solves of the same shape reuse it."""
     slots, count, periods = shape.slots, shape.battery_count, shape.demand_period_count
     hours = SCHEDULING_SLOT_HOURS
-    parameters: dict[str, Any] = {
-        "load": cp.Parameter(slots),
-        "pv": cp.Parameter(slots, nonneg=True),
-        "import_price": cp.Parameter(slots),
-        "export_price": cp.Parameter(slots),
-    }
+    site = _SiteParameters(
+        load_kw=cp.Parameter(slots),
+        pv_kw=cp.Parameter(slots, nonneg=True),
+        import_price=cp.Parameter(slots),
+        export_price=cp.Parameter(slots),
+    )
 
     grid_import = cp.Variable(slots, nonneg=True)
     grid_export = cp.Variable(slots, nonneg=True)
     curtailed = cp.Variable(slots, nonneg=True)
     import_excess = cp.Variable(slots, nonneg=True)
 
-    constraints: list[Any] = [curtailed <= parameters["pv"]]
+    constraints: list[Any] = [curtailed <= site.pv_kw]
     cost_terms: list[Any] = [
-        hours
-        * (parameters["import_price"] @ grid_import - parameters["export_price"] @ grid_export),
+        hours * (site.import_price @ grid_import - site.export_price @ grid_export),
         SCHEDULING_IMPORT_LIMIT_PENALTY_PER_KWH * hours * cp.sum(import_excess),
         SCHEDULING_CURTAILMENT_TIE_BREAK_PER_KWH * hours * cp.sum(curtailed),
     ]
 
+    battery: _BatteryParameters | None = None
     battery_total: Any = 0
-    charge: Any = None
-    discharge: Any = None
+    charge: cp.Variable | None = None
+    discharge: cp.Variable | None = None
     if count:
-        for name in ("power", "charge_efficiency", "discharge_loss", "min_kwh", "max_kwh"):
-            parameters[name] = cp.Parameter((count, 1), nonneg=True)
-        parameters["initial_soc"] = cp.Parameter(count, nonneg=True)
-        parameters["degradation"] = cp.Parameter(nonneg=True)
-        parameters["terminal_value"] = cp.Parameter(nonneg=True)
+        battery = _BatteryParameters(
+            power_kw=cp.Parameter((count, 1), nonneg=True),
+            charge_efficiency=cp.Parameter((count, 1), nonneg=True),
+            discharge_loss=cp.Parameter((count, 1), nonneg=True),
+            min_kwh=cp.Parameter((count, 1), nonneg=True),
+            max_kwh=cp.Parameter((count, 1), nonneg=True),
+            initial_soc_kwh=cp.Parameter(count, nonneg=True),
+            degradation_cost_per_kwh=cp.Parameter(nonneg=True),
+            terminal_value_per_kwh=cp.Parameter(nonneg=True),
+        )
         charge = cp.Variable((count, slots), nonneg=True)
         discharge = cp.Variable((count, slots), nonneg=True)
         soc = cp.Variable((count, slots + 1))
         constraints += [
-            soc[:, 0] == parameters["initial_soc"],
+            soc[:, 0] == battery.initial_soc_kwh,
             soc[:, 1:]
             == soc[:, :-1]
             + hours
             * (
-                cp.multiply(parameters["charge_efficiency"], charge)
-                - cp.multiply(parameters["discharge_loss"], discharge)
+                cp.multiply(battery.charge_efficiency, charge)
+                - cp.multiply(battery.discharge_loss, discharge)
             ),
-            soc >= parameters["min_kwh"],
-            soc <= parameters["max_kwh"],
-            charge + discharge <= parameters["power"],
+            soc >= battery.min_kwh,
+            soc <= battery.max_kwh,
+            charge + discharge <= battery.power_kw,
         ]
         battery_total = cp.sum(discharge, axis=0) - cp.sum(charge, axis=0)
         cost_terms += [
-            parameters["degradation"] * hours * cp.sum(discharge),
+            battery.degradation_cost_per_kwh * hours * cp.sum(discharge),
             SCHEDULING_CYCLING_TIE_BREAK_PER_KWH * hours * cp.sum(charge + discharge),
-            -parameters["terminal_value"] * cp.sum(soc[:, slots]),
+            -battery.terminal_value_per_kwh * cp.sum(soc[:, slots]),
         ]
 
     # Power balance at the point of interconnection.
     constraints.append(
-        grid_import - grid_export
-        == parameters["load"] - (parameters["pv"] - curtailed) - battery_total
+        grid_import - grid_export == site.load_kw - (site.pv_kw - curtailed) - battery_total
     )
+    import_limit_kw: cp.Parameter | None = None
     if shape.has_import_limit:
-        parameters["import_limit"] = cp.Parameter(nonneg=True)
-        constraints.append(grid_import <= parameters["import_limit"] + import_excess)
+        import_limit_kw = cp.Parameter(nonneg=True)
+        constraints.append(grid_import <= import_limit_kw + import_excess)
     else:
         constraints.append(import_excess == 0)
+    export_limit_kw: cp.Parameter | None = None
     if shape.has_export_limit:
-        parameters["export_limit"] = cp.Parameter(nonneg=True)
-        constraints.append(grid_export <= parameters["export_limit"])
+        export_limit_kw = cp.Parameter(nonneg=True)
+        constraints.append(grid_export <= export_limit_kw)
 
     # Demand charges: each period's peak is at least the month-to-date peak and every import in
     # its slots (mask 1); the schedule pays only for the increase. The constant -rate x before is
     # left out of the objective: it doesn't move the optimum, and `settle` does the costing.
+    demand: _DemandParameters | None = None
     if periods:
-        parameters["period_mask"] = cp.Parameter((periods, slots), nonneg=True)
-        parameters["period_before"] = cp.Parameter(periods, nonneg=True)
-        parameters["period_rate"] = cp.Parameter(periods, nonneg=True)
+        demand = _DemandParameters(
+            slot_mask=cp.Parameter((periods, slots), nonneg=True),
+            month_to_date_peak_kw=cp.Parameter(periods, nonneg=True),
+            rate_per_kw=cp.Parameter(periods, nonneg=True),
+        )
         peak = cp.Variable(periods)
-        constraints.append(peak >= parameters["period_before"])
+        constraints.append(peak >= demand.month_to_date_peak_kw)
         constraints += [
-            peak[index] >= cp.multiply(parameters["period_mask"][index], grid_import)
+            peak[index] >= cp.multiply(demand.slot_mask[index], grid_import)
             for index in range(periods)
         ]
-        cost_terms.append(parameters["period_rate"] @ peak)
+        cost_terms.append(demand.rate_per_kw @ peak)
 
-    return _Template(
-        lp=cp.Problem(cp.Minimize(cp.sum(cp.hstack(cost_terms))), constraints),
-        parameters=parameters,
+    return _DispatchLp(
+        problem=cp.Problem(cp.Minimize(cp.sum(cp.hstack(cost_terms))), constraints),
+        site=site,
+        battery=battery,
+        import_limit_kw=import_limit_kw,
+        export_limit_kw=export_limit_kw,
+        demand=demand,
         curtailed=curtailed,
         charge=charge,
         discharge=discharge,
     )
 
 
-def _values(problem: ScheduleProblem) -> dict[str, Any]:
-    """The parameter values for this problem, by the template's parameter names."""
+def _array(values: Sequence[float]) -> NDArray[np.float64]:
+    return np.array(values, dtype=np.float64)
+
+
+def _column(values: Sequence[float]) -> NDArray[np.float64]:
+    """One value per battery, as the (batteries, 1) column the battery parameters are."""
+    return _array(values).reshape(-1, 1)
+
+
+def _set_parameters(dispatch_lp: _DispatchLp, problem: ScheduleProblem) -> None:
+    """Puts this problem's numbers into the compiled LP (its shape came from the same problem)."""
+    site = dispatch_lp.site
+    site.load_kw.value = _array(problem.load_kw)
+    site.pv_kw.value = _array(problem.pv_kw)
+    site.import_price.value = _array(problem.tariff.import_price_per_kwh)
+    site.export_price.value = _array(problem.tariff.export_price_per_kwh)
+
     batteries = problem.batteries
+    if dispatch_lp.battery is not None:
+        battery = dispatch_lp.battery
+        battery.power_kw.value = _column([unit.power_kw for unit in batteries])
+        battery.charge_efficiency.value = _column([unit.charge_efficiency for unit in batteries])
+        battery.discharge_loss.value = _column(
+            [1 / unit.discharge_efficiency for unit in batteries]
+        )
+        battery.min_kwh.value = _column([unit.min_kwh for unit in batteries])
+        battery.max_kwh.value = _column([unit.max_kwh for unit in batteries])
+        battery.initial_soc_kwh.value = _array(problem.initial_soc_kwh)
+        battery.degradation_cost_per_kwh.value = problem.degradation_cost_per_kwh
+        battery.terminal_value_per_kwh.value = problem.terminal_energy_value_per_kwh
+
+    if dispatch_lp.import_limit_kw is not None:
+        dispatch_lp.import_limit_kw.value = problem.limits.import_limit_kw
+    if dispatch_lp.export_limit_kw is not None:
+        dispatch_lp.export_limit_kw.value = problem.limits.export_limit_kw
+
     periods = problem.tariff.demand_periods
-    slots = len(problem.load_kw)
-
-    def column(values: list[float]) -> NDArray[np.float64]:
-        return np.array(values, dtype=np.float64).reshape(-1, 1)
-
-    values: dict[str, Any] = {
-        "load": np.array(problem.load_kw, dtype=np.float64),
-        "pv": np.array(problem.pv_kw, dtype=np.float64),
-        "import_price": np.array(problem.tariff.import_price_per_kwh, dtype=np.float64),
-        "export_price": np.array(problem.tariff.export_price_per_kwh, dtype=np.float64),
-    }
-    if batteries:
-        values |= {
-            "power": column([battery.power_kw for battery in batteries]),
-            "charge_efficiency": column([battery.charge_efficiency for battery in batteries]),
-            "discharge_loss": column([1 / battery.discharge_efficiency for battery in batteries]),
-            "min_kwh": column([battery.min_kwh for battery in batteries]),
-            "max_kwh": column([battery.max_kwh for battery in batteries]),
-            "initial_soc": np.array(problem.initial_soc_kwh, dtype=np.float64),
-            "degradation": problem.degradation_cost_per_kwh,
-            "terminal_value": problem.terminal_energy_value_per_kwh,
-        }
-    if problem.limits.import_limit_kw is not None:
-        values["import_limit"] = problem.limits.import_limit_kw
-    if problem.limits.export_limit_kw is not None:
-        values["export_limit"] = problem.limits.export_limit_kw
-    if periods:
-        mask = np.zeros((len(periods), slots), dtype=np.float64)
+    if dispatch_lp.demand is not None:
+        mask = np.zeros((len(periods), len(problem.load_kw)), dtype=np.float64)
         for index, period in enumerate(periods):
             mask[index, list(period.slot_indices)] = 1.0
-        values |= {
-            "period_mask": mask,
-            "period_before": np.array(
-                [problem.month_to_date_peaks_kw.get(period.key, 0.0) for period in periods],
-                dtype=np.float64,
-            ),
-            "period_rate": np.array(
-                [period.rate_per_kw_month for period in periods], dtype=np.float64
-            ),
-        }
-    return values
+        dispatch_lp.demand.slot_mask.value = mask
+        dispatch_lp.demand.month_to_date_peak_kw.value = _array(
+            [problem.month_to_date_peaks_kw.get(period.key, 0.0) for period in periods]
+        )
+        dispatch_lp.demand.rate_per_kw.value = _array(
+            [period.rate_per_kw_month for period in periods]
+        )
 
 
 def solve_lp(problem: ScheduleProblem) -> Schedule:
-    template = _template(
-        _Shape(
+    dispatch_lp = _compiled_dispatch_lp(
+        _DispatchLpShape(
             slots=len(problem.load_kw),
             battery_count=len(problem.batteries),
             has_import_limit=problem.limits.import_limit_kw is not None,
@@ -229,21 +286,20 @@ def solve_lp(problem: ScheduleProblem) -> Schedule:
             demand_period_count=len(problem.tariff.demand_periods),
         )
     )
-    with template.lock:
-        for name, value in _values(problem).items():
-            template.parameters[name].value = value
+    with dispatch_lp.lock:
+        _set_parameters(dispatch_lp, problem)
         try:
-            template.lp.solve(solver=SCHEDULING_LP_SOLVER)
+            dispatch_lp.problem.solve(solver=SCHEDULING_LP_SOLVER)
         except cp.SolverError as error:
             raise SchedulingSolveError(f"the dispatch LP failed: {error}") from error
-        if template.lp.status not in _SOLVED:
-            raise SchedulingSolveError(f"the dispatch LP ended {template.lp.status}")
+        if dispatch_lp.problem.status not in _SOLVED:
+            raise SchedulingSolveError(f"the dispatch LP ended {dispatch_lp.problem.status}")
 
         battery_kw: list[list[float]] = []
-        if template.charge is not None:
-            net = np.asarray(template.discharge.value, dtype=np.float64) - np.asarray(
-                template.charge.value, dtype=np.float64
+        if dispatch_lp.charge is not None and dispatch_lp.discharge is not None:
+            net = np.asarray(dispatch_lp.discharge.value, dtype=np.float64) - np.asarray(
+                dispatch_lp.charge.value, dtype=np.float64
             )
             battery_kw = [_clean(row) for row in net]
-        pv_curtailed = _clean(np.asarray(template.curtailed.value, dtype=np.float64))
+        pv_curtailed = _clean(np.asarray(dispatch_lp.curtailed.value, dtype=np.float64))
     return settle(problem, POLICY_NAME, battery_kw, pv_curtailed)

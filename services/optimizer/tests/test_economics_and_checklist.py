@@ -4,8 +4,8 @@ from datetime import UTC, datetime, timedelta
 from zoneinfo import ZoneInfo
 
 import pytest
+from doubles.tariffs import flat_tariff
 
-from optimizer.fake_data.tariffs import flat_tariff
 from optimizer.schemas.sizing import (
     BatteryAssumptions,
     FinanceAssumptions,

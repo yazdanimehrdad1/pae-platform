@@ -26,6 +26,7 @@ from optimizer.scheduling.rule_based import rule_based
 from optimizer.schemas.scheduling import (
     BacktestResult,
     BacktestRun,
+    BacktestRunName,
     BatteryUnit,
     Schedule,
     ScheduleProblem,
@@ -97,7 +98,7 @@ def run_backtest(
 
     calendar = billing_calendar(scored_start, len(actual.load_kw), tariff.zone, tariff.body)
 
-    def billed(name: str, schedule: Schedule, solve_count: int) -> BacktestRun:
+    def billed(name: BacktestRunName, schedule: Schedule, solve_count: int) -> BacktestRun:
         grid_kw = [
             grid_import - grid_export
             for grid_import, grid_export in zip(
@@ -112,7 +113,7 @@ def run_backtest(
             bill_total=sum(bill.total for bill in bills),
         )
 
-    def closed_loop(name: str, forecast: Forecaster, policy: Policy) -> BacktestRun:
+    def closed_loop(name: BacktestRunName, forecast: Forecaster, policy: Policy) -> BacktestRun:
         result = run_closed_loop(
             actual, forecast, policy, tariff, horizon_slots, resolve_every_slots
         )

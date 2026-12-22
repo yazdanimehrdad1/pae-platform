@@ -7,7 +7,6 @@ is compared with no battery and with perfect hindsight (scheduling/backtest.py).
 """
 
 from datetime import datetime
-from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
@@ -19,15 +18,12 @@ from optimizer.constants.scheduling import (
     SCHEDULING_MAX_HORIZON_SLOTS,
     SCHEDULING_SLOTS_PER_DAY,
 )
+from optimizer.schemas.scheduling import BacktestRunName
 from optimizer.schemas.sizing import ProfileSource, PvSource
 from optimizer.schemas.tariffs import TariffRef
 
 SLOT_MINUTES = 15
 MAX_HORIZON_HOURS = SCHEDULING_MAX_HORIZON_SLOTS * SLOT_MINUTES // 60
-
-BacktestRunName = Literal[
-    "no_battery", "rule_based", "lp_persistence", "lp_perfect_forecast", "perfect_hindsight"
-]
 
 
 class BacktestInputModel(BaseModel):
