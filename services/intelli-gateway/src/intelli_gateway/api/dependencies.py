@@ -18,6 +18,7 @@ from intelli_gateway.schemas.context import RequestContext
 from intelli_gateway.schemas.users import User
 from intelli_gateway.site_profile.service import SiteProfileService
 from intelli_gateway.solar_forecast.service import ForecastService
+from intelli_gateway.utility_rates.service import UtilityRateService
 from intelli_gateway.utils.exceptions import (
     ForbiddenError,
     MfaSetupRequiredError,
@@ -225,3 +226,8 @@ def get_site_data(request: Request) -> SiteDataConnector:
     """The gated connector (approved sites, devices, points and site functions only)."""
     site_data: SiteDataConnector = request.app.state.services.site_data
     return site_data
+
+
+def get_utility_rate_service(request: Request) -> UtilityRateService:
+    service: UtilityRateService = request.app.state.services.utility_rates
+    return service

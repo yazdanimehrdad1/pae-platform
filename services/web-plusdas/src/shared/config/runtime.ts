@@ -11,12 +11,15 @@ export interface RuntimeConfig {
   powerflowBaseUrl: string;
   /** Base for intelli-gateway's API (the PV forecast; nginx forwards it to its /api). Same-origin. */
   intelliGatewayBaseUrl: string;
+  /** Base for the optimizer's API (the Sizing page; nginx forwards it to its /api). Same-origin. */
+  optimizerBaseUrl: string;
 }
 
 const DEFAULTS: RuntimeConfig = {
   apiBaseUrl: '/api',
   powerflowBaseUrl: '/powerflow-api',
   intelliGatewayBaseUrl: '/intelli-gateway-api',
+  optimizerBaseUrl: '/optimizer-api',
 };
 
 export function getRuntimeConfig(): RuntimeConfig {
@@ -26,5 +29,6 @@ export function getRuntimeConfig(): RuntimeConfig {
     apiBaseUrl: injected?.apiBaseUrl || DEFAULTS.apiBaseUrl,
     powerflowBaseUrl: injected?.powerflowBaseUrl || DEFAULTS.powerflowBaseUrl,
     intelliGatewayBaseUrl: injected?.intelliGatewayBaseUrl || DEFAULTS.intelliGatewayBaseUrl,
+    optimizerBaseUrl: injected?.optimizerBaseUrl || DEFAULTS.optimizerBaseUrl,
   };
 }

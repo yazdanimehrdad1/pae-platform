@@ -1,7 +1,8 @@
 # Rendered at container start by the nginx image's envsubst step (only set variables are
 # substituted): ${API_UPSTREAM} is the backend-ot base URL, e.g. http://backend-ot:8000, and
 # ${POWERFLOW_UPSTREAM} the powerflow simulator's, e.g. http://powerflow:8000, and
-# ${INTELLI_GATEWAY_UPSTREAM} intelli-gateway's, e.g. http://intelli-gateway:8000.
+# ${INTELLI_GATEWAY_UPSTREAM} intelli-gateway's, e.g. http://intelli-gateway:8000, and
+# ${OPTIMIZER_UPSTREAM} the optimizer's (the Sizing page), e.g. http://optimizer:8000.
 # ${NGINX_RESOLVER} is the DNS server for those names (Docker's 127.0.0.11 by default; the cluster
 # DNS on Kubernetes).
 #
@@ -99,6 +100,7 @@ server {
     set $api_upstream ${API_UPSTREAM};
     set $powerflow_upstream ${POWERFLOW_UPSTREAM};
     set $intelli_gateway_upstream ${INTELLI_GATEWAY_UPSTREAM};
+    set $optimizer_upstream ${OPTIMIZER_UPSTREAM};
 
     # Cross-site requests (see the top of this file): refused before any location runs.
     if ($cross_site) {
@@ -192,6 +194,24 @@ server {
         rewrite ^/powerflow-api/(.*)$ /api/$1 break;
         proxy_pass $powerflow_upstream;
         proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $client_ip;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+    }
+
+    # The optimizer's API (the Sizing page), same origin: /optimizer-api/x is forwarded as /api/x.
+    # Login checked like /api, and the user's access token passed on: the optimizer reads
+    # backend-ot's historian with it (it has no identity of its own). A sizing run reads up to a
+    # year of history, so it gets more than nginx's default 60 s.
+    location /optimizer-api/ {
+        auth_request /_auth;
+        auth_request_set $auth_token $upstream_http_x_auth_token;
+        proxy_set_header Authorization "Bearer $auth_token";
+        rewrite ^/optimizer-api/(.*)$ /api/$1 break;
+        proxy_pass $optimizer_upstream;
+        proxy_http_version 1.1;
+        proxy_read_timeout 300s;
         proxy_set_header Host $host;
         proxy_set_header X-Real-IP $client_ip;
         proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;

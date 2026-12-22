@@ -33,6 +33,12 @@ export default defineConfig({
         changeOrigin: true,
         rewrite: (requestPath) => requestPath.replace(/^\/intelli-gateway-api/, '/api'),
       },
+      // The optimizer (Sizing page) through the dev stack's nginx, like /api: it adds the user's
+      // access token, which the optimizer passes on to backend-ot.
+      '/optimizer-api': {
+        target: process.env.WEB_PLUSDAS_DEV_OPTIMIZER_TARGET ?? 'http://localhost:5173',
+        changeOrigin: true,
+      },
     },
   },
   plugins: [
@@ -46,6 +52,7 @@ export default defineConfig({
       "@contracts/backend-ot": path.resolve(__dirname, "./src/api/generated/backend-ot.ts"),
       "@contracts/powerflow": path.resolve(__dirname, "./src/api/generated/powerflow.ts"),
       "@contracts/intelli-gateway": path.resolve(__dirname, "./src/api/generated/intelli-gateway.ts"),
+      "@contracts/optimizer": path.resolve(__dirname, "./src/api/generated/optimizer.ts"),
     },
   },
   // Unit tests (`make test`): tests/ mirrors src/ (tests/api/sld.test.ts tests src/api/sld.ts) and

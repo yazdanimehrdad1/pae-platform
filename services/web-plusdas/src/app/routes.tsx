@@ -20,6 +20,10 @@ const ReportView = lazy(() => import("@/features/reports/ReportViewPage"));
 const ReportBuilder = lazy(() => import("@/features/reports/ReportBuilderPage"));
 const SLD = lazy(() => import("@/features/sld/SLDPage"));
 const Simulation = lazy(() => import("@/features/simulation/SimulationPage"));
+// The optimizer: a landing page with its two tools, BESS sizing and running the EMS optimization.
+const Optimizer = lazy(() => import("@/features/sizing/OptimizerHomePage"));
+const Sizing = lazy(() => import("@/features/sizing/SizingPage"));
+const RunOptimization = lazy(() => import("@/features/sizing/RunOptimizationPage"));
 const NotesPage = lazy(() => import("@/features/notes/NotesPage"));
 const Assistant = lazy(() => import("@/features/assistant/AssistantPage"));
 const Settings = lazy(() => import("@/features/settings/SettingsPage"));
@@ -34,6 +38,12 @@ const PageLoader = () => (
     <div className="w-6 h-6 border-2 border-primary border-t-transparent rounded-full animate-spin" />
   </div>
 );
+
+// BESS Sizing moved under the optimizer: old links (bookmarks, ?study=) still land on it.
+const SizingMoved = () => {
+  const location = useLocation();
+  return <Navigate to={`/optimizer/sizing${location.search}`} replace />;
+};
 
 export const AppRoutes = () => {
   const location = useLocation();
@@ -60,6 +70,10 @@ export const AppRoutes = () => {
           <Route path="/reports/:siteId/builder" element={<DashboardLayout><ReportBuilder /></DashboardLayout>} />
           <Route path="/sld" element={<DashboardLayout><SLD /></DashboardLayout>} />
           <Route path="/simulation" element={<DashboardLayout><Simulation /></DashboardLayout>} />
+          <Route path="/optimizer" element={<DashboardLayout><Optimizer /></DashboardLayout>} />
+          <Route path="/optimizer/sizing" element={<DashboardLayout><Sizing /></DashboardLayout>} />
+          <Route path="/optimizer/run" element={<DashboardLayout><RunOptimization /></DashboardLayout>} />
+          <Route path="/sizing" element={<SizingMoved />} />
           <Route path="/users" element={<DashboardLayout><Users /></DashboardLayout>} />
           <Route path="/site-profiles" element={<DashboardLayout><SiteProfiles /></DashboardLayout>} />
           <Route path="/site-profiles/:siteId" element={<DashboardLayout><SiteProfileDetail /></DashboardLayout>} />

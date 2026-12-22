@@ -23,6 +23,7 @@ from intelli_gateway.api.routers import (
     sites,
     tools,
     users,
+    utility_rates,
 )
 from intelli_gateway.auth.bootstrap import ensure_configured_accounts
 from intelli_gateway.config import Settings, load_settings
@@ -44,7 +45,7 @@ from intelli_gateway.wiring import Services, build_services
 
 # The OpenAPI `info.version` is this service's contract version: bump it for a breaking change
 # (see contracts/README.md).
-API_VERSION = "0.8.0"
+API_VERSION = "0.9.0"
 DESCRIPTION = (
     "AI helper for site engineers: Claude answers questions about a generation site using "
     "read-only tools"
@@ -158,6 +159,7 @@ def create_app(settings: Settings | None = None, services: Services | None = Non
     app.include_router(tools.router, prefix="/api")
     app.include_router(forecast.router, prefix="/api")
     app.include_router(load_forecast.router, prefix="/api")
+    app.include_router(utility_rates.router, prefix="/api")
     return app
 
 

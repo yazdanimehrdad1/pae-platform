@@ -1,5 +1,6 @@
 """Build the object graph from settings: connectors, tools, LLM client, agent loop, service,
-the site profiles (the AI's gate to site data), the PV forecast and the load forecast.
+the site profiles (the AI's gate to site data), the PV forecast, the load forecast and the
+utility rates.
 
 Runtime always uses real systems: site data from backend-ot, storage in this service's
 Postgres (DATABASE_URL is required). Tests pass their doubles (tests/doubles/) as arguments."""
@@ -31,6 +32,7 @@ from intelli_gateway.interfaces.site_data import SiteDataConnector
 from intelli_gateway.interfaces.site_profile_store import SiteProfileStore
 from intelli_gateway.interfaces.user_data_store import UserDataStore
 from intelli_gateway.interfaces.user_store import UserStore
+from intelli_gateway.interfaces.utility_rate_source import UtilityRateSource
 from intelli_gateway.knowledge.loader import KnowledgeLoader
 from intelli_gateway.knowledge.published_store import PublishedKnowledgeStore
 from intelli_gateway.knowledge.service import SiteKnowledgeService
@@ -58,6 +60,7 @@ from intelli_gateway.services.postgres.login_limiter import PostgresLoginLimiter
 from intelli_gateway.services.postgres.site_profile_store import PostgresSiteProfileStore
 from intelli_gateway.services.postgres.user_data_store import PostgresUserDataStore
 from intelli_gateway.services.postgres.user_store import PostgresUserStore
+from intelli_gateway.services.urdb.client import UrdbClient
 from intelli_gateway.site_profile.gate import ApprovedSiteDataConnector
 from intelli_gateway.site_profile.service import SiteProfileService
 from intelli_gateway.solar_forecast.registry import build_sources
@@ -69,6 +72,7 @@ from intelli_gateway.tools.forecast_tools import build_forecast_tools
 from intelli_gateway.tools.load_forecast_tools import build_load_forecast_tools
 from intelli_gateway.tools.local_provider import LocalToolProvider
 from intelli_gateway.user_data.service import UserDataService
+from intelli_gateway.utility_rates.service import UtilityRateService
 from intelli_gateway.utils.exceptions import ConfigurationError
 from intelli_gateway.utils.refresh_job import (
     RefreshJob,
@@ -98,6 +102,7 @@ class Services:
     site_profiles: SiteProfileService
     site_profile_job: RefreshJob
     knowledge: SiteKnowledgeService
+    utility_rates: UtilityRateService
     # This service's Postgres (None only when tests passed every store). Migrated at startup.
     database: AsyncEngine | None = None
     backend_ot_client: BackendOtClient | None = None
@@ -111,6 +116,7 @@ class Services:
         await self.site_data.aclose()
         await self.forecast.aclose()
         await self.load_forecast.aclose()
+        await self.utility_rates.aclose()
         if self.database is not None:
             await self.database.dispose()  # safe after the forecast repository disposed it
         if self.backend_ot_client is not None:
@@ -171,6 +177,7 @@ def build_services(
     login_limiter: LoginLimiter | None = None,
     identity: IdentityProvider | None = None,
     auth_events: AuthEventLog | None = None,
+    utility_rate_source: UtilityRateSource | None = None,
 ) -> Services:
     identity = identity or build_identity(settings, clock)
     # One backend-ot client for every backend-ot reader (none when tests passed both readers).
@@ -323,6 +330,15 @@ def build_services(
         history_max_turns=settings.agent_history_max_turns,
         clock=clock,
     )
+    if utility_rate_source is None and settings.urdb_api_key is not None:
+        utility_rate_source = UrdbClient(
+            base_url=settings.urdb_base_url,
+            api_key=settings.urdb_api_key,
+            timeout_s=settings.urdb_timeout_s,
+            attempts=settings.urdb_retries,
+            clock=clock,
+        )
+    utility_rates = UtilityRateService(utility_rate_source, clock)
     return Services(
         gateway=gateway,
         site_data=site_data,
@@ -338,6 +354,7 @@ def build_services(
         site_profiles=site_profiles,
         site_profile_job=site_profile_job,
         knowledge=knowledge,
+        utility_rates=utility_rates,
         database=database,
         backend_ot_client=backend_ot,
     )

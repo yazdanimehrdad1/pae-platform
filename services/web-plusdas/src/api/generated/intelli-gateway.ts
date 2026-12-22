@@ -1076,6 +1076,64 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/utility-rates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Rates in effect now near a location or of one utility
+         * @description Exactly one of `location` and `utility`. Only summaries: fetch one rate for its charges.
+         */
+        get: operations["search_utility_rates_api_v1_utility_rates_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/utility-rates/{label}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One rate with every charge, normalized */
+        get: operations["get_utility_rate_api_v1_utility_rates__label__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/utility-rates/{label}/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Is this rate still current: ended, superseded, or edited since a copy was taken
+         * @description A rate the database no longer has answers `found: false` (not 404), so a saved copy can
+         *     show it as withdrawn.
+         */
+        get: operations["get_utility_rate_status_api_v1_utility_rates__label__status_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -1296,6 +1354,25 @@ export interface components {
              */
             updated_at: string;
         };
+        /**
+         * DemandCharges
+         * @description Time-of-use demand charges: per period, the month's highest demand in its hours.
+         */
+        DemandCharges: {
+            /** Periods */
+            periods: components["schemas"]["RateTier"][][];
+            schedule: components["schemas"]["TouSchedule"];
+            /**
+             * Unit
+             * @description kW, kVA, hp (daily variants exist)
+             */
+            unit?: string | null;
+            /**
+             * Window Minutes
+             * @description The interval demand is averaged over (often 15)
+             */
+            window_minutes?: number | null;
+        };
         /** Device */
         Device: {
             /** Description */
@@ -1405,6 +1482,20 @@ export interface components {
             /** Title */
             title: string;
         };
+        /** EnergyCharges */
+        EnergyCharges: {
+            /**
+             * Fuel Adjustments Monthly
+             * @description 12 values, $/kWh added in each month
+             */
+            fuel_adjustments_monthly?: number[] | null;
+            /**
+             * Periods
+             * @description Per period, its tiers ($/kWh)
+             */
+            periods: components["schemas"]["RateTier"][][];
+            schedule: components["schemas"]["TouSchedule"];
+        };
         /** ErrorResponse */
         ErrorResponse: {
             /** Code */
@@ -1423,6 +1514,34 @@ export interface components {
              * @description null clears the feedback.
              */
             rating: ("up" | "down") | null;
+        };
+        /** FixedCharge */
+        FixedCharge: {
+            /**
+             * Amount
+             * @description $ per interval
+             */
+            amount: number;
+            /**
+             * Per
+             * @enum {string}
+             */
+            per: "day" | "month" | "year";
+        };
+        /**
+         * FlatDemandCharges
+         * @description The month's highest demand at any time, priced by the period its month uses.
+         */
+        FlatDemandCharges: {
+            /**
+             * Months
+             * @description 12 period indices, January first
+             */
+            months: number[];
+            /** Periods */
+            periods: components["schemas"]["RateTier"][][];
+            /** Unit */
+            unit?: string | null;
         };
         /** ForecastHealthResponse */
         ForecastHealthResponse: {
@@ -2159,6 +2278,35 @@ export interface components {
                 [key: string]: string;
             };
         };
+        /** RateTier */
+        RateTier: {
+            /**
+             * Adjustment
+             * @description Added to `rate` (riders, fuel), $
+             * @default 0
+             */
+            adjustment: number;
+            /**
+             * Max Units
+             * @description This tier applies up to this many units; None: no limit
+             */
+            max_units?: number | null;
+            /**
+             * Rate
+             * @description Price per unit before adjustments, $
+             */
+            rate: number;
+            /**
+             * Sell
+             * @description Price paid for export, $ per unit
+             */
+            sell?: number | null;
+            /**
+             * Unit
+             * @description As URDB gives it, e.g. kWh, kW
+             */
+            unit?: string | null;
+        };
         /** ReadinessResponse */
         ReadinessResponse: {
             /**
@@ -2811,6 +2959,19 @@ export interface components {
              */
             uri: string;
         };
+        /** TouSchedule */
+        TouSchedule: {
+            /**
+             * Weekday
+             * @description 12 months x 24 hours of period indices
+             */
+            weekday: number[][];
+            /**
+             * Weekend
+             * @description 12 months x 24 hours of period indices
+             */
+            weekend: number[][];
+        };
         /** TrendDefinition */
         TrendDefinition: {
             /** Name */
@@ -2980,6 +3141,216 @@ export interface components {
              * @description A change also ends the user's sessions.
              */
             role?: ("super_admin" | "site_admin" | "engineer") | null;
+        };
+        /** UtilityRate */
+        UtilityRate: {
+            /**
+             * Approved
+             * @description Verified by a URDB reviewer
+             */
+            approved?: boolean | null;
+            /**
+             * Comments
+             * @description The reviewers' notes
+             */
+            comments?: string[];
+            demand?: components["schemas"]["DemandCharges"] | null;
+            /** Description */
+            description?: string | null;
+            /**
+             * End Date
+             * @description When it ended, if it has
+             */
+            end_date?: string | null;
+            energy?: components["schemas"]["EnergyCharges"] | null;
+            /**
+             * Fetched At
+             * Format: date-time
+             */
+            fetched_at: string;
+            fixed_charge?: components["schemas"]["FixedCharge"] | null;
+            flat_demand?: components["schemas"]["FlatDemandCharges"] | null;
+            /**
+             * Is Default
+             * @description The utility's most common rate for its sector
+             */
+            is_default?: boolean | null;
+            /**
+             * Label
+             * @description The rate's id in the rate database
+             */
+            label: string;
+            minimum_charge?: components["schemas"]["FixedCharge"] | null;
+            /** Name */
+            name: string;
+            /**
+             * Net Metering
+             * @description URDB's dgrules: Net Metering, Net Billing ..., Buy All Sell All
+             */
+            net_metering?: string | null;
+            /**
+             * Peak Kw Max
+             * @description Eligibility: highest demand, kW
+             */
+            peak_kw_max?: number | null;
+            /**
+             * Peak Kw Min
+             * @description Eligibility: lowest demand, kW
+             */
+            peak_kw_min?: number | null;
+            /**
+             * Problems
+             * @description Parts of the rate that were malformed and dropped
+             */
+            problems?: string[];
+            /**
+             * Revised At
+             * @description The rate's latest edit in the rate database
+             */
+            revised_at?: string | null;
+            /** Sector */
+            sector?: string | null;
+            /** Service Type */
+            service_type?: string | null;
+            /**
+             * Source Url
+             * @description The utility's tariff document
+             */
+            source_url?: string | null;
+            /**
+             * Start Date
+             * @description When it took effect
+             */
+            start_date?: string | null;
+            /**
+             * Supersedes
+             * @description Label of the rate this replaced
+             */
+            supersedes?: string | null;
+            /**
+             * Unsupported
+             * @description Charges the rate has that this model leaves out (URDB field names)
+             */
+            unsupported?: string[];
+            /**
+             * Uri
+             * @description The rate's page on OpenEI
+             */
+            uri?: string | null;
+            /** Utility */
+            utility: string;
+            /**
+             * Utility Eia Id
+             * @description The utility's EIA id
+             */
+            utility_eia_id?: number | null;
+            /** Voltage Category */
+            voltage_category?: string | null;
+        };
+        /** UtilityRateSearch */
+        UtilityRateSearch: {
+            /** Items */
+            items: components["schemas"]["UtilityRateSummary"][];
+            /**
+             * Truncated
+             * @description More rates matched than one page holds: narrow it
+             */
+            truncated: boolean;
+        };
+        /**
+         * UtilityRateStatus
+         * @description Whether a saved copy of a rate is still current.
+         */
+        UtilityRateStatus: {
+            /**
+             * Checked At
+             * Format: date-time
+             */
+            checked_at: string;
+            /** End Date */
+            end_date?: string | null;
+            /**
+             * Ended
+             * @description Its end date has passed
+             */
+            ended: boolean;
+            /**
+             * Found
+             * @description False: the rate is no longer in the rate database
+             */
+            found: boolean;
+            /** Label */
+            label: string;
+            /**
+             * Revised At
+             * @description Its latest edit (compare with the copy's)
+             */
+            revised_at?: string | null;
+            /**
+             * Superseded By
+             * @description Rates in effect now that name this one as the rate they replace
+             */
+            superseded_by?: components["schemas"]["UtilityRateSummary"][];
+        };
+        /** UtilityRateSummary */
+        UtilityRateSummary: {
+            /**
+             * Approved
+             * @description Verified by a URDB reviewer
+             */
+            approved?: boolean | null;
+            /** Description */
+            description?: string | null;
+            /**
+             * End Date
+             * @description When it ended, if it has
+             */
+            end_date?: string | null;
+            /**
+             * Is Default
+             * @description The utility's most common rate for its sector
+             */
+            is_default?: boolean | null;
+            /**
+             * Label
+             * @description The rate's id in the rate database
+             */
+            label: string;
+            /** Name */
+            name: string;
+            /**
+             * Peak Kw Max
+             * @description Eligibility: highest demand, kW
+             */
+            peak_kw_max?: number | null;
+            /**
+             * Peak Kw Min
+             * @description Eligibility: lowest demand, kW
+             */
+            peak_kw_min?: number | null;
+            /** Sector */
+            sector?: string | null;
+            /** Service Type */
+            service_type?: string | null;
+            /**
+             * Start Date
+             * @description When it took effect
+             */
+            start_date?: string | null;
+            /**
+             * Uri
+             * @description The rate's page on OpenEI
+             */
+            uri?: string | null;
+            /** Utility */
+            utility: string;
+            /**
+             * Utility Eia Id
+             * @description The utility's EIA id
+             */
+            utility_eia_id?: number | null;
+            /** Voltage Category */
+            voltage_category?: string | null;
         };
         /** ValidationError */
         ValidationError: {
@@ -7098,6 +7469,164 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    search_utility_rates_api_v1_utility_rates_get: {
+        parameters: {
+            query?: {
+                /** @description A US ZIP code or street address */
+                location?: string | null;
+                /** @description A utility's name as the rate database spells it */
+                utility?: string | null;
+                sector?: "Commercial" | "Industrial" | "Residential" | "Lighting";
+                /** @description Utilities within this distance of the location */
+                radius_miles?: number;
+            };
+            header?: {
+                /** @description Dev auth only: user id. */
+                "x-user-id"?: string | null;
+                /** @description Dev auth only: comma-separated roles. */
+                "x-roles"?: string | null;
+                /** @description Dev auth only: comma-separated site ids the user may access. */
+                "x-site-ids"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UtilityRateSearch"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not set up, or URDB is down */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    get_utility_rate_api_v1_utility_rates__label__get: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Dev auth only: user id. */
+                "x-user-id"?: string | null;
+                /** @description Dev auth only: comma-separated roles. */
+                "x-roles"?: string | null;
+                /** @description Dev auth only: comma-separated site ids the user may access. */
+                "x-site-ids"?: string | null;
+            };
+            path: {
+                /** @description The rate's id in the rate database */
+                label: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UtilityRate"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Not set up, or URDB is down */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    get_utility_rate_status_api_v1_utility_rates__label__status_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Dev auth only: user id. */
+                "x-user-id"?: string | null;
+                /** @description Dev auth only: comma-separated roles. */
+                "x-roles"?: string | null;
+                /** @description Dev auth only: comma-separated site ids the user may access. */
+                "x-site-ids"?: string | null;
+            };
+            path: {
+                /** @description The rate's id in the rate database */
+                label: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UtilityRateStatus"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Not set up, or URDB is down */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
         };
