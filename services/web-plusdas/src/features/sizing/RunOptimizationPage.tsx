@@ -1,8 +1,8 @@
 import { useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { ChevronLeft, Check } from "lucide-react";
+import { ChevronLeft, Check, ExternalLink } from "lucide-react";
 import { getErrorMessage } from "@/api/client";
-import type { SizingStudyInputs } from "@/api/types/optimizer";
+import type { SizingStudy, SizingStudyInputs } from "@/api/types/optimizer";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -18,6 +18,7 @@ import { LoadExplainer, PvExplainer } from "./components/SectionExplainers";
 import { Section } from "./components/StudyForm";
 import { TariffPicker } from "./components/TariffPicker";
 import { useSizingStudies, useSizingStudy } from "./hooks/useSizing";
+import { studyGaps } from "./lib/backtest";
 import { emptyDraft, toInputs, type StudyDraft } from "./lib/draft";
 
 type Source = "study" | "inputs";
@@ -93,24 +94,50 @@ function FromStudy({ studyId, onStudy }: { studyId: number | null; onStudy: (stu
       </div>
       {studyId !== null && study.isLoading && <p className="text-sm text-muted-foreground">Loading the study...</p>}
       {study.isError && <p className="text-sm text-destructive">{getErrorMessage(study.error)}</p>}
-      {study.data && (
-        <>
-          <p className="text-xs text-muted-foreground">
-            Uses the study as saved: its load, PV, tariff, grid limits and battery performance.{" "}
-            <Link to={`/optimizer/sizing?study=${study.data.id}`} className="underline">Open it in the sizing tool</Link>.
-          </p>
-          <BacktestPanel
-            // Keyed on the study and its run: another study or a new result resets the size and dates.
-            key={`${study.data.id}-${study.data.result?.ran_at ?? ""}`}
-            inputs={study.data.inputs}
-            sizes={study.data.result?.candidates ?? []}
-            featuredIndex={study.data.result?.featured_index ?? null}
-            title={study.data.name}
-            description={DESCRIPTION}
-          />
-        </>
-      )}
+      {study.data && <StudyRun study={study.data} />}
     </div>
+  );
+}
+
+/** The chosen study: what it still lacks, with one click to it in the sizing tool, or the run. */
+function StudyRun({ study }: { study: SizingStudy }) {
+  const gaps = studyGaps(study.inputs);
+  const openStudy = (
+    <Button asChild size="sm" variant={gaps.length > 0 ? "default" : "outline"} className="gap-1.5">
+      <Link to={`/optimizer/sizing?study=${study.id}`}>
+        <ExternalLink aria-hidden className="h-4 w-4" />Open the study to finish it
+      </Link>
+    </Button>
+  );
+
+  if (gaps.length > 0) {
+    return (
+      <div className="space-y-3 rounded-md border border-amber-500/50 bg-amber-500/10 p-4">
+        <p className="text-sm">
+          <span className="font-medium">{study.name}</span> can't be optimized yet: it has no {gaps.join(' and no ')}.
+          Add {gaps.length > 1 ? "them" : "it"} in the sizing tool and save, then come back.
+        </p>
+        {openStudy}
+      </div>
+    );
+  }
+  return (
+    <>
+      <p className="text-xs text-muted-foreground">
+        Uses the study as saved: its load, PV, tariff, grid limits and battery performance.{" "}
+        <Link to={`/optimizer/sizing?study=${study.id}`} className="underline">Open it in the sizing tool</Link>.
+      </p>
+      <BacktestPanel
+        // Keyed on the study and its run: another study or a new result resets the size and dates.
+        key={`${study.id}-${study.result?.ran_at ?? ""}`}
+        inputs={study.inputs}
+        sizes={study.result?.candidates ?? []}
+        featuredIndex={study.result?.featured_index ?? null}
+        title={study.name}
+        description={DESCRIPTION}
+        fixAction={openStudy}
+      />
+    </>
   );
 }
 

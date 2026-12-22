@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { Loader2, Play } from "lucide-react";
 import { CartesianGrid, Legend, Line, LineChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { getErrorMessage } from "@/api/client";
@@ -32,12 +32,14 @@ import { formatAmount, formatKw } from "../lib/results";
 /** The EMS backtest: replays a size on the inputs' own data with the scheduler re-planning as it
  * would on site, against no battery and perfect hindsight. The data preview gives the dates the
  * data covers; a sizing result adds its sizes to pick from. */
-export function BacktestPanel({ inputs, sizes = [], featuredIndex = null, title, description }: {
+export function BacktestPanel({ inputs, sizes = [], featuredIndex = null, title, description, fixAction }: {
   inputs: SizingStudyInputs;
   sizes?: BacktestSize[];
   featuredIndex?: number | null;
   title: string;
   description: string;
+  /** Where the inputs can be fixed (a study's own page), shown when their data can't be read. */
+  fixAction?: ReactNode;
 }) {
   const previewBody = useMemo(
     () => (inputs.load ? { timezone: inputs.timezone ?? null, load: inputs.load, pv: inputs.pv ?? null } : null),
@@ -55,7 +57,12 @@ export function BacktestPanel({ inputs, sizes = [], featuredIndex = null, title,
       <CardContent className="space-y-4">
         {!inputs.load && <p className="text-sm text-muted-foreground">Give a load profile first.</p>}
         {preview.isLoading && <p className="text-sm text-muted-foreground">Reading the data...</p>}
-        {preview.isError && <p className="text-sm text-destructive">{getErrorMessage(preview.error)}</p>}
+        {preview.isError && (
+          <div className="flex flex-wrap items-center gap-3">
+            <p className="text-sm text-destructive">{getErrorMessage(preview.error)}</p>
+            {fixAction}
+          </div>
+        )}
         {span && (
           // Keyed on the data: new data resets the dates to its own.
           <BacktestForm key={`${span.start}-${span.end}-${span.timezone}`} inputs={inputs} sizes={sizes} featuredIndex={featuredIndex} span={span} />

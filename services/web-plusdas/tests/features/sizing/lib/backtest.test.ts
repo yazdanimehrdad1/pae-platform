@@ -8,6 +8,7 @@ import {
   firstBacktestDate,
   lastBacktestDate,
   replayedDays,
+  studyGaps,
   type BacktestDraft,
 } from '@/features/sizing/lib/backtest';
 import { candidate } from '../fixtures';
@@ -82,6 +83,13 @@ describe('backtest', () => {
     expect(late.request).toBeNull();
     expect(late.errors.join(' ')).toMatch(/2025-01-02 to 2025-12-31/);
     expect(backtestRequest(inputs, 'UTC', draft({ startDate: '2025-01-01', days: '1' }), dateRange).request).toBeNull();
+  });
+
+  it('names what a study lacks for the optimization', () => {
+    expect(studyGaps(inputs)).toEqual([]);
+    expect(studyGaps({ ...inputs, load: null, tariff: null } as SizingStudyInputs)).toEqual([
+      'a load profile', 'a tariff (the optimization bills against it)',
+    ]);
   });
 
   it('charts the grid without a battery against the optimizer', () => {

@@ -98,6 +98,15 @@ function addDays(date: string, dayCount: number): string {
   return new Date(Date.parse(`${date}T00:00:00Z`) + dayCount * DAY_MS).toISOString().slice(0, 10);
 }
 
+/** What a saved study still lacks for the optimization (empty: it can run). The battery's size is
+ * picked on the page, so only the study's own inputs count. */
+export function studyGaps(inputs: SizingStudyInputs): string[] {
+  const gaps: string[] = [];
+  if (!inputs.load) gaps.push('a load profile');
+  if (!inputs.tariff) gaps.push('a tariff (the optimization bills against it)');
+  return gaps;
+}
+
 /** The request for this size, or what's wrong with the draft. The study's saved inputs give the
  * load, PV, tariff, limits and battery performance. */
 export function backtestRequest(
