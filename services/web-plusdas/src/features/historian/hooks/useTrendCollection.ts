@@ -3,7 +3,7 @@ import { getErrorMessage } from "@/api/client";
 import { toast } from "@/shared/hooks/useToast";
 import type { Trend } from "../types";
 import { DEFAULT_AXIS_SCALE, type AxisScale } from "../lib/axes";
-import { pruneSeriesStyles, type SeriesStyle } from "../lib/seriesStyles";
+import { pruneSeriesStyles, type SeriesStyle } from "@/shared/lib/seriesStyles";
 import { useSavedTrends } from "./useSavedTrends";
 
 // How many trends a user may save, and how long a trend's name may be.

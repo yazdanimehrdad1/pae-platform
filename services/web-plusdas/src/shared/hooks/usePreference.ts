@@ -18,6 +18,9 @@ export const PREFERENCE_KEYS = {
   liveDataSessions: "live-data.sessions",
   theme: "theme",
   siteOrder: "sites.order",
+  formulationChartStyles: "optimizer.formulation-chart-styles",
+  runChartStyles: "optimizer.run-chart-styles",
+  sizingDayChartStyles: "optimizer.sizing-day-chart-styles",
 } as const;
 
 type PreferenceMap = Record<string, unknown>;

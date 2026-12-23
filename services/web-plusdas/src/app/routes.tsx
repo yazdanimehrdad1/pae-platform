@@ -24,6 +24,9 @@ const Simulation = lazy(() => import("@/features/simulation/SimulationPage"));
 const Optimizer = lazy(() => import("@/features/sizing/OptimizerHomePage"));
 const Sizing = lazy(() => import("@/features/sizing/SizingPage"));
 const RunOptimization = lazy(() => import("@/features/sizing/RunOptimizationPage"));
+// The problem behind a result, written out with its numbers.
+const LpFormulation = lazy(() => import("@/features/sizing/LpFormulationPage"));
+const SizingFormulation = lazy(() => import("@/features/sizing/SizingFormulationPage"));
 const NotesPage = lazy(() => import("@/features/notes/NotesPage"));
 const Assistant = lazy(() => import("@/features/assistant/AssistantPage"));
 const Settings = lazy(() => import("@/features/settings/SettingsPage"));
@@ -73,6 +76,8 @@ export const AppRoutes = () => {
           <Route path="/optimizer" element={<DashboardLayout><Optimizer /></DashboardLayout>} />
           <Route path="/optimizer/sizing" element={<DashboardLayout><Sizing /></DashboardLayout>} />
           <Route path="/optimizer/run" element={<DashboardLayout><RunOptimization /></DashboardLayout>} />
+          <Route path="/optimizer/run/formulation" element={<DashboardLayout><LpFormulation /></DashboardLayout>} />
+          <Route path="/optimizer/sizing/formulation" element={<DashboardLayout><SizingFormulation /></DashboardLayout>} />
           <Route path="/sizing" element={<SizingMoved />} />
           <Route path="/users" element={<DashboardLayout><Users /></DashboardLayout>} />
           <Route path="/site-profiles" element={<DashboardLayout><SiteProfiles /></DashboardLayout>} />

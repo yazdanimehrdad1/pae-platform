@@ -2,7 +2,7 @@ import type { PointTimeseries } from '@/api/types/historian';
 import { decodeEnum, isEnumPoint, parseSelectionId } from '@/shared/lib/discretePoints';
 import type { CatalogPoint } from '../hooks/usePointCatalog';
 import type { ChartRow } from '../types';
-import type { LineDash, LineWidth } from './seriesStyles';
+import type { LineDash, LineWidth } from '@/shared/lib/seriesStyles';
 
 // A trended enum point or bitfield bit, with every state it can show, in plotting order.
 // Both discrete renderers (state lanes, step lines) draw from this.

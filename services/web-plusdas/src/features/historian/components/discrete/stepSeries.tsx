@@ -1,7 +1,7 @@
 import { Line, YAxis } from "recharts";
 import type { ChartRow } from "../../types";
 import { stateLabel, type DiscreteSeries } from "../../lib/discreteSeries";
-import { DASH_ARRAY } from "../../lib/seriesStyles";
+import { DASH_ARRAY } from "@/shared/lib/seriesStyles";
 
 // Discrete-trend renderer: enum points and bitfield bits as step lines on the main chart, on a
 // right-hand state axis. Each series gets its own band of levels (one level per state) stacked

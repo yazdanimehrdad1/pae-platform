@@ -1,19 +1,26 @@
 import { useMemo, useState, type ReactNode } from "react";
-import { Loader2, Play } from "lucide-react";
+import { Link } from "react-router-dom";
+import { Loader2, Play, Sigma } from "lucide-react";
 import { CartesianGrid, Legend, Line, LineChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { getErrorMessage } from "@/api/client";
-import type { BacktestResponse, SizingStudyInputs } from "@/api/types/optimizer";
+import type { BacktestRequest, BacktestResponse, SizingStudyInputs } from "@/api/types/optimizer";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { SeriesStylePopover } from "@/shared/components/SeriesStylePopover";
+import { PREFERENCE_KEYS } from "@/shared/hooks/usePreference";
 import { CHART_COLORS } from "@/shared/lib/chartPalette";
+import { DASH_ARRAY, type SeriesStyle } from "@/shared/lib/seriesStyles";
 import { cn } from "@/lib/utils";
 import { useBacktest } from "../hooks/useBacktest";
+import { useChartStyles } from "../hooks/useChartStyles";
 import { useProfilePreview } from "../hooks/useSizing";
 import {
+  BACKTEST_CHART_KEYS,
+  BACKTEST_CHART_LABELS,
   BACKTEST_MAX_DAYS,
   BACKTEST_RESOLVE_MINUTES,
   RUN_HELP,
@@ -23,10 +30,12 @@ import {
   replayedDays,
   backtestDateRange,
   defaultBacktestDraft,
+  type BacktestChartKey,
   type BacktestDataSpan,
   type BacktestDraft,
   type BacktestSize,
 } from "../lib/backtest";
+import type { FormulationState } from "../lib/formulation";
 import { formatAmount, formatKw } from "../lib/results";
 
 /** The EMS backtest: replays a size on the inputs' own data with the scheduler re-planning as it
@@ -145,7 +154,7 @@ function BacktestForm({ inputs, sizes, featuredIndex, span }: {
         </span>
       </div>
       {backtest.isError && <p className="text-sm text-destructive">{getErrorMessage(backtest.error)}</p>}
-      {backtest.data && <BacktestResult response={backtest.data} />}
+      {backtest.data && backtest.variables && <BacktestResult response={backtest.data} request={backtest.variables} />}
     </>
   );
 }
@@ -159,7 +168,17 @@ function Field({ id, label, value, onChange }: { id: string; label: string; valu
   );
 }
 
-function BacktestResult({ response }: { response: BacktestResponse }) {
+// What the run's lines look like until the user changes them (the Styles popover).
+const BACKTEST_CHART_DEFAULTS: Record<BacktestChartKey, SeriesStyle> = {
+  withoutBattery: { color: CHART_COLORS.red, width: 1 },
+  optimizer: { color: CHART_COLORS.emerald, width: 1 },
+  pv: { color: CHART_COLORS.amber, width: 1 },
+  soc: { color: CHART_COLORS.blue, width: 1, dash: "dashed" },
+};
+
+function BacktestResult({ response, request }: { response: BacktestResponse; request: BacktestRequest }) {
+  const styles = useChartStyles(PREFERENCE_KEYS.runChartStyles, BACKTEST_CHART_KEYS, BACKTEST_CHART_DEFAULTS);
+  const formulationState: FormulationState = { request };
   const rows = backtestChartRows(response);
   const timeZone = response.timezone;
   const tick = new Intl.DateTimeFormat(undefined, { timeZone, month: "short", day: "numeric" });
@@ -168,7 +187,14 @@ function BacktestResult({ response }: { response: BacktestResponse }) {
 
   return (
     <div className="space-y-4 border-t pt-4">
-      <p className="text-sm">{captureSummary(response)}</p>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <p className="text-sm">{captureSummary(response)}</p>
+        <Button asChild size="sm" variant="outline" className="gap-1.5">
+          <Link to="/optimizer/run/formulation" state={formulationState}>
+            <Sigma aria-hidden className="h-4 w-4" />Show the formulation
+          </Link>
+        </Button>
+      </div>
       <div className="overflow-x-auto">
         <Table>
           <TableHeader>
@@ -201,6 +227,15 @@ function BacktestResult({ response }: { response: BacktestResponse }) {
         re-planning over a rolling horizon {formatAmount(response.control_loss)} (on the plan's own pricing). Billed on{" "}
         {response.tariff_name} (version {response.tariff.version}); {replayedDays(response)} days from {tick.format(Date.parse(response.start))}, {timeZone}.
       </p>
+      <div className="flex justify-end">
+        <SeriesStylePopover
+          keys={[...BACKTEST_CHART_KEYS]}
+          labels={BACKTEST_CHART_LABELS}
+          resolved={styles.resolved}
+          styles={styles.userStyles}
+          onChange={styles.setUserStyles}
+        />
+      </div>
       <div className="h-72">
         <ResponsiveContainer width="100%" height="100%">
           <LineChart data={rows} margin={{ top: 8, right: 8, bottom: 0, left: 0 }}>
@@ -211,10 +246,24 @@ function BacktestResult({ response }: { response: BacktestResponse }) {
             <Tooltip labelFormatter={(time: number) => full.format(time)} />
             <Legend />
             <ReferenceLine yAxisId="kw" y={0} stroke="currentColor" strokeOpacity={0.3} />
-            <Line yAxisId="kw" type="stepAfter" dataKey="withoutBattery" name="Grid without battery" stroke={CHART_COLORS.red} dot={false} isAnimationActive={false} />
-            <Line yAxisId="kw" type="stepAfter" dataKey="optimizer" name="Grid with the EMS" stroke={CHART_COLORS.emerald} dot={false} isAnimationActive={false} />
-            {hasPv && <Line yAxisId="kw" type="monotone" dataKey="pv" name="PV" stroke={CHART_COLORS.amber} dot={false} isAnimationActive={false} />}
-            <Line yAxisId="soc" type="monotone" dataKey="soc" name="SOC" stroke={CHART_COLORS.blue} strokeDasharray="4 3" dot={false} isAnimationActive={false} />
+            {BACKTEST_CHART_KEYS.map(key => {
+              const style = styles.resolved.get(key);
+              if (!style || (key === "pv" && !hasPv)) return null;
+              return (
+                <Line
+                  key={key}
+                  yAxisId={key === "soc" ? "soc" : "kw"}
+                  type={key === "pv" || key === "soc" ? "monotone" : "stepAfter"}
+                  dataKey={key}
+                  name={BACKTEST_CHART_LABELS[key]}
+                  stroke={style.color}
+                  strokeWidth={style.width}
+                  strokeDasharray={DASH_ARRAY[style.dash]}
+                  dot={false}
+                  isAnimationActive={false}
+                />
+              );
+            })}
           </LineChart>
         </ResponsiveContainer>
       </div>

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   pruneSeriesStyles, resolveSeriesStyles, sanitizeSeriesStyles, toHexColor,
-} from '@/features/historian/lib/seriesStyles';
+} from '@/shared/lib/seriesStyles';
 import { QUANTITY_COLORS, SERIES_COLORS as FALLBACK_COLORS } from '@/shared/lib/chartPalette';
 
 describe('resolveSeriesStyles', () => {

@@ -7,6 +7,7 @@ from typing import Any
 from test_sizing_api import LOAD_POINT, PV_POINT, START, TARIFF, make_api
 
 from optimizer.schemas.backtest import BacktestResponse
+from optimizer.schemas.formulation import LpFormulation
 
 BACKTEST_START = START + timedelta(days=2)
 DAYS = 3
@@ -82,3 +83,27 @@ def test_refuses_dates_outside_the_data() -> None:
     response = make_api().call("POST", "/api/scheduling/backtest", request, "token")
     assert response.status_code == 422
     assert "doesn't cover" in response.json()["detail"]
+
+
+def test_the_formulation_of_a_replan_carries_its_numbers() -> None:
+    api = make_api()
+    request = backtest_request(solve_index=5)
+    response = api.call("POST", "/api/scheduling/formulation", request, "token")
+    assert response.status_code == 200, response.text
+    formulation = LpFormulation.model_validate(response.json())
+
+    # Hourly re-plans (the default) over three days.
+    assert formulation.solve_count == DAYS * 24 and formulation.solve_index == 5
+    assert formulation.solve_start == BACKTEST_START + timedelta(hours=5)
+    assert formulation.batteries[0].power_kw == 300
+    power = next(item for item in formulation.constraints if item.name == "Battery power")
+    assert power.instances[0].text == "charge[0,0] + discharge[0,0] ≤ 300"
+    assert [term.name for term in formulation.objective][:2] == ["Energy", "Demand charges"]
+    # The re-plan's own solve, proven optimal by the solver.
+    assert formulation.optimality.proven_optimal
+
+    too_far = api.call(
+        "POST", "/api/scheduling/formulation", backtest_request(solve_index=DAYS * 24), "token"
+    )
+    assert too_far.status_code == 422
+    assert "re-plans 0 to 71" in too_far.json()["detail"]

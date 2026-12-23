@@ -28,10 +28,12 @@ from optimizer.schemas.scheduling import (
     BacktestRun,
     BacktestRunName,
     BatteryUnit,
+    ReplanProblem,
     Schedule,
     ScheduleProblem,
     SiteLimits,
     SiteTariff,
+    SolvedLp,
 )
 from optimizer.tariffs.bill import billing_calendar, monthly_bills
 from optimizer.utils.exceptions import SchedulingInputError
@@ -133,6 +135,76 @@ def run_backtest(
         lp_persistence=closed_loop("lp_persistence", persistence, lp.solve_lp),
         lp_perfect_forecast=closed_loop("lp_perfect_forecast", perfect, lp.solve_lp),
         perfect_hindsight=billed("perfect_hindsight", perfect_hindsight(actual), 1),
+    )
+
+
+def replan_problem(
+    history_start: datetime,
+    history_load_kw: Sequence[float],
+    history_pv_kw: Sequence[float],
+    batteries: Sequence[BatteryUnit],
+    initial_soc_kwh: Sequence[float],
+    tariff: SiteTariff,
+    limits: SiteLimits,
+    solve_index: int,
+    degradation_cost_per_kwh: float = 0.0,
+    terminal_energy_value_per_kwh: float = 0.0,
+    horizon_slots: int = SCHEDULING_DEFAULT_HORIZON_SLOTS,
+    resolve_every_slots: int = SCHEDULING_BACKTEST_DEFAULT_RESOLVE_EVERY_SLOTS,
+) -> ReplanProblem:
+    """The problem `run_backtest`'s `lp_persistence` run solved at its `solve_index`-th re-plan,
+    with the state of charge and month-to-date peaks the earlier re-plans left. Replays the run
+    only up to that re-plan: data past its horizon can't change it."""
+    lag = SCHEDULING_BACKTEST_PERSISTENCE_LAG_SLOTS
+    if len(history_load_kw) != len(history_pv_kw):
+        raise SchedulingInputError("load and PV history need the same number of slots")
+    scored_slots = len(history_load_kw) - lag
+    if scored_slots <= 0:
+        raise SchedulingInputError("a backtest needs more than one day of history")
+    solve_count = -(-scored_slots // resolve_every_slots)
+    if not 0 <= solve_index < solve_count:
+        raise SchedulingInputError(f"the run has re-plans 0 to {solve_count - 1}")
+
+    # Slots the run reaches by the end of this re-plan's horizon; the horizon only shrinks at the
+    # real end of the data, as in the full run.
+    reach = min(solve_index * resolve_every_slots + horizon_slots, scored_slots)
+    scored_start = history_start + SCHEDULING_SLOT * lag
+    actual = full_period_problem(
+        scored_start,
+        history_load_kw[lag : lag + reach],
+        history_pv_kw[lag : lag + reach],
+        batteries,
+        initial_soc_kwh,
+        tariff,
+        limits,
+        degradation_cost_per_kwh,
+        terminal_energy_value_per_kwh,
+    )
+    seen: list[tuple[ScheduleProblem, SolvedLp]] = []
+
+    def recording(problem: ScheduleProblem) -> Schedule:
+        solved = lp.solve_lp_reported(problem)
+        seen.append((problem, solved))
+        return solved.schedule
+
+    persistence = persistence_forecaster(history_load_kw, history_pv_kw, lag)
+    run_closed_loop(actual, persistence, recording, tariff, horizon_slots, resolve_every_slots)
+    problem, solved = seen[solve_index]
+    whole_run = full_period_problem(
+        scored_start,
+        history_load_kw[lag:],
+        history_pv_kw[lag:],
+        batteries,
+        initial_soc_kwh,
+        tariff,
+        limits,
+    )
+    return ReplanProblem(
+        problem=problem,
+        solution=solved.schedule,
+        report=solved.report,
+        solve_count=solve_count,
+        run=whole_run,
     )
 
 

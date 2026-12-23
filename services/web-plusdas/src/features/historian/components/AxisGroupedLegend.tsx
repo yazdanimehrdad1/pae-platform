@@ -1,6 +1,6 @@
 import type { Props as LegendContentProps } from "recharts/types/component/DefaultLegendContent";
 import { groupByAxis, type ChartAxis } from "../lib/axes";
-import { DASH_ARRAY, type ResolvedStyle } from "../lib/seriesStyles";
+import { DASH_ARRAY, type ResolvedStyle } from "@/shared/lib/seriesStyles";
 
 interface AxisGroupedLegendProps extends LegendContentProps {
   axes: ChartAxis[];

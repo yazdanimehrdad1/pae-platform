@@ -165,6 +165,18 @@ export function runByName(response: BacktestResponse, name: BacktestRunName): Ba
   return run;
 }
 
+/** The lines of the run's chart (keys of BacktestChartRow). */
+export type BacktestChartKey = 'withoutBattery' | 'optimizer' | 'pv' | 'soc';
+
+export const BACKTEST_CHART_KEYS: readonly BacktestChartKey[] = ['withoutBattery', 'optimizer', 'pv', 'soc'];
+
+export const BACKTEST_CHART_LABELS: Record<BacktestChartKey, string> = {
+  withoutBattery: 'Grid without battery',
+  optimizer: 'Grid with the EMS',
+  pv: 'PV',
+  soc: 'SOC',
+};
+
 export interface BacktestChartRow {
   time: number; // epoch ms, for the axis
   load: number;

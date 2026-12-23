@@ -18,7 +18,8 @@ from optimizer.constants.scheduling import (
     SCHEDULING_SLOTS_PER_DAY,
 )
 from optimizer.interfaces.tariff_store import TariffStore
-from optimizer.scheduling.backtest import run_backtest
+from optimizer.scheduling.backtest import replan_problem, run_backtest
+from optimizer.scheduling.formulation import describe_dispatch_lp
 from optimizer.scheduling.tariff import expand_tariff
 from optimizer.schemas.backtest import (
     BacktestBattery,
@@ -28,11 +29,14 @@ from optimizer.schemas.backtest import (
     BacktestRun,
     BacktestRunName,
 )
+from optimizer.schemas.formulation import FormulationRequest, LpFormulation
 from optimizer.schemas.scheduling import (
+    BacktestInputs,
     BacktestResult,
     BatteryUnit,
     SiteLimits,
     SiteTariff,
+    SolveContext,
 )
 from optimizer.schemas.scheduling import (
     BacktestRun as EngineRun,
@@ -62,6 +66,79 @@ class SchedulingService:
     async def backtest(
         self, request: BacktestRequest, access_token: str | None
     ) -> BacktestResponse:
+        inputs = await self._inputs(request, access_token)
+        result = await asyncio.to_thread(
+            run_backtest,
+            inputs.history_start,
+            inputs.load_kw,
+            inputs.pv_kw,
+            inputs.batteries,
+            inputs.initial_soc_kwh,
+            inputs.tariff,
+            inputs.limits,
+            request.degradation_cost_per_kwh,
+            inputs.terminal_value,
+            inputs.horizon_slots,
+            inputs.resolve_every_slots,
+        )
+        notes = [
+            *inputs.notes,
+            "The forecast is yesterday's same 15 minutes (day-ahead persistence); the first day "
+            "is its warm-up and isn't replayed.",
+            f"Energy left in the batteries at the end is valued at the mean import price "
+            f"({inputs.terminal_value:.3f} $/kWh), so no plan empties them just because the "
+            "replay ends.",
+            *result.notes,
+        ]
+        lag = SCHEDULING_BACKTEST_PERSISTENCE_LAG_SLOTS
+        return _response(
+            request,
+            result,
+            inputs.tariff.timezone,
+            inputs.tariff_name,
+            inputs.load_kw[lag:],
+            inputs.pv_kw[lag:],
+            notes,
+        )
+
+    async def formulation(
+        self, request: FormulationRequest, access_token: str | None
+    ) -> LpFormulation:
+        """The dispatch LP the on-site run (persistence forecast) solved at one re-plan."""
+        inputs = await self._inputs(request, access_token)
+        replan = await asyncio.to_thread(
+            replan_problem,
+            inputs.history_start,
+            inputs.load_kw,
+            inputs.pv_kw,
+            inputs.batteries,
+            inputs.initial_soc_kwh,
+            inputs.tariff,
+            inputs.limits,
+            request.solve_index,
+            request.degradation_cost_per_kwh,
+            inputs.terminal_value,
+            inputs.horizon_slots,
+            inputs.resolve_every_slots,
+        )
+        formulation = describe_dispatch_lp(
+            replan.problem,
+            replan.solution,
+            replan.report,
+            SolveContext(
+                solve_index=request.solve_index,
+                solve_count=replan.solve_count,
+                resolve_every_minutes=request.resolve_every_minutes,
+                timezone=inputs.tariff.timezone,
+            ),
+            replan.run,
+        )
+        formulation.notes = [*inputs.notes, *formulation.notes]
+        return formulation
+
+    async def _inputs(self, request: BacktestRequest, access_token: str | None) -> BacktestInputs:
+        """The tariff version, the load and PV of the backtest's days plus the warm-up day, and
+        the batteries, as the engine takes them."""
         ref = request.tariff
         version = await self._tariffs.get_version(ref.tariff_id, ref.version)
         if version is None:
@@ -87,32 +164,23 @@ class SchedulingService:
         batteries = [
             _battery_unit(index, battery) for index, battery in enumerate(request.batteries)
         ]
-        terminal_value = _mean_import_price(tariff, request)
-        result = await asyncio.to_thread(
-            run_backtest,
-            history_start,
-            load_kw,
-            pv_kw,
-            batteries,
-            [
+        return BacktestInputs(
+            history_start=history_start,
+            load_kw=load_kw,
+            pv_kw=pv_kw,
+            batteries=batteries,
+            initial_soc_kwh=[
                 _initial_soc(unit, battery)
                 for unit, battery in zip(batteries, request.batteries, strict=True)
             ],
-            tariff,
-            SiteLimits(request.limits.import_limit_kw, request.limits.export_limit_kw),
-            request.degradation_cost_per_kwh,
-            terminal_value,
-            request.horizon_hours * SCHEDULING_SLOTS_PER_DAY // 24,
-            request.resolve_every_minutes // 15,
+            tariff=tariff,
+            tariff_name=version.name,
+            limits=SiteLimits(request.limits.import_limit_kw, request.limits.export_limit_kw),
+            terminal_value=_mean_import_price(tariff, request),
+            horizon_slots=request.horizon_hours * SCHEDULING_SLOTS_PER_DAY // 24,
+            resolve_every_slots=request.resolve_every_minutes // 15,
+            notes=notes,
         )
-        notes += [
-            "The forecast is yesterday's same 15 minutes (day-ahead persistence); the first day "
-            "is its warm-up and isn't replayed.",
-            f"Energy left in the batteries at the end is valued at the mean import price "
-            f"({terminal_value:.3f} $/kWh), so no plan empties them just because the replay ends.",
-            *result.notes,
-        ]
-        return _response(request, result, timezone, version.name, load_kw[lag:], pv_kw[lag:], notes)
 
 
 def _windowed(source: SourceT, start: datetime, end: datetime) -> SourceT:

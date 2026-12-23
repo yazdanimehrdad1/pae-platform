@@ -1,7 +1,10 @@
 import type {
   BacktestRequest,
   BacktestResponse,
+  FormulationRequest,
+  LpFormulation,
   SizingChecklist,
+  SizingFormulation,
   SizingProfilePreview,
   SizingProfilePreviewRequest,
   SizingStudy,
@@ -55,4 +58,8 @@ export const optimizerApi = {
   // The EMS scheduler replayed on history (load, PV and tariff as a study gives them): every
   // policy's bill against no battery and perfect hindsight. Synchronous: a month takes ~10 s.
   backtest: (body: BacktestRequest) => api.post<BacktestResponse>('/scheduling/backtest', body),
+  // The LP one re-plan of a backtest's on-site run solved, written out with its numbers.
+  formulation: (body: FormulationRequest) => api.post<LpFormulation>('/scheduling/formulation', body),
+  // A sizing study's last run written out: sizes tried, dispatch rules, selection rule.
+  studyFormulation: (studyId: number) => api.get<SizingFormulation>(`${study(studyId)}/formulation`),
 };

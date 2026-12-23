@@ -274,3 +274,83 @@ class BacktestResult:
             self.lp_perfect_forecast.schedule.cost.objective
             - self.perfect_hindsight.schedule.cost.objective
         )
+
+
+@dataclass(frozen=True)
+class SimultaneousUse:
+    """A slot where the LP's answer charges and discharges one battery at once (the LP has no
+    on/off variable to forbid it); settling nets the two."""
+
+    battery: int
+    slot: int
+    charge_kw: float
+    discharge_kw: float
+
+
+# The solver statuses a dispatch LP is accepted with (cvxpy's names).
+LpSolveStatus = Literal["optimal", "optimal_inaccurate"]
+
+
+@dataclass(frozen=True)
+class SolverReport:
+    """What the solver says about its answer. From HiGHS: the relative gap between the primal
+    objective and the dual bound (0: no better answer exists), and the largest violations of
+    the constraints (primal) and of the optimality conditions (dual). None: not reported."""
+
+    status: LpSolveStatus
+    solver: str
+    objective: float  # the objective the solver minimised, $
+    iterations: int | None
+    primal_dual_gap: float | None
+    max_primal_infeasibility: float | None
+    max_dual_infeasibility: float | None
+    simultaneous: tuple[SimultaneousUse, ...]
+
+
+@dataclass(frozen=True)
+class SolvedLp:
+    """A dispatch LP's schedule and the solver's report on it."""
+
+    schedule: Schedule
+    report: SolverReport
+
+
+@dataclass(frozen=True)
+class ReplanProblem:
+    """The LP one re-plan of the on-site run (persistence forecast) solved, its solution and
+    the solver's report on it."""
+
+    problem: ScheduleProblem
+    solution: Schedule
+    report: SolverReport
+    solve_count: int
+    run: ScheduleProblem  # the whole run with the actual load and PV (for context; not solved)
+
+
+@dataclass(frozen=True)
+class BacktestInputs:
+    """A backtest request read into what the engine takes: the history (the backtest's days
+    plus the warm-up day before them), the batteries and the tariff."""
+
+    history_start: datetime
+    load_kw: list[float]
+    pv_kw: list[float]
+    batteries: list[BatteryUnit]
+    initial_soc_kwh: list[float]
+    tariff: SiteTariff
+    tariff_name: str
+    limits: SiteLimits
+    terminal_value: float
+    horizon_slots: int
+    resolve_every_slots: int
+    notes: list[str]
+
+
+@dataclass(frozen=True)
+class SolveContext:
+    """Where the problem sits in its run, for the page."""
+
+    solve_index: int
+    solve_count: int
+    resolve_every_minutes: int
+    timezone: str

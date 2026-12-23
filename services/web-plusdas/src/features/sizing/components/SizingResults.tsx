@@ -4,16 +4,41 @@ import { CartesianGrid, Legend, Line, LineChart, ReferenceLine, ResponsiveContai
 import type { SizingResult, SizingSiteOutcome } from "@/api/types/optimizer";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { SeriesStylePopover } from "@/shared/components/SeriesStylePopover";
+import { PREFERENCE_KEYS } from "@/shared/hooks/usePreference";
 import { CHART_COLORS } from "@/shared/lib/chartPalette";
+import { DASH_ARRAY, type SeriesStyle } from "@/shared/lib/seriesStyles";
 import { cn } from "@/lib/utils";
-import { featuredTitle, formatAmount, formatHours, formatKw, formatPct, formatYears, peakDayRows, resultColumns } from "../lib/results";
+import { useChartStyles } from "../hooks/useChartStyles";
+import {
+  PEAK_DAY_CHART_KEYS,
+  PEAK_DAY_CHART_LABELS,
+  featuredTitle,
+  formatAmount,
+  formatHours,
+  formatKw,
+  formatPct,
+  formatYears,
+  peakDayRows,
+  resultColumns,
+  type PeakDayChartKey,
+} from "../lib/results";
 import { procedureSteps, sizeWhy } from "../lib/explain";
+
+// What the day chart's lines look like until the user changes them (the Styles popover).
+const PEAK_DAY_CHART_DEFAULTS: Record<PeakDayChartKey, SeriesStyle> = {
+  original: { color: CHART_COLORS.red, width: 1 },
+  shaved: { color: CHART_COLORS.emerald, width: 1 },
+  pv: { color: CHART_COLORS.amber, width: 1 },
+  soc: { color: CHART_COLORS.blue, width: 1, dash: "dashed" },
+};
 
 /** The stored result of a run: the featured size against the site without a battery, every size
  * tried, the months and the hardest day. Columns appear only for what the study gave (limits,
  * PV, tariff, costs). */
 export function SizingResults({ result }: { result: SizingResult }) {
   const featured = result.candidates[result.featured_index];
+  const dayStyles = useChartStyles(PREFERENCE_KEYS.sizingDayChartStyles, PEAK_DAY_CHART_KEYS, PEAK_DAY_CHART_DEFAULTS);
   const columns = resultColumns(result);
   const quality = result.data_quality;
   const limits = result.limits;
@@ -173,6 +198,15 @@ export function SizingResults({ result }: { result: SizingResult }) {
               {result.featured_day.reason} Grid exchange (+ import, − export) without and with {size}
               {result.featured_day.pv_kw ? ", PV" : ""} and the state of charge.
             </CardDescription>
+            <div className="flex justify-end">
+              <SeriesStylePopover
+                keys={[...PEAK_DAY_CHART_KEYS]}
+                labels={PEAK_DAY_CHART_LABELS}
+                resolved={dayStyles.resolved}
+                styles={dayStyles.userStyles}
+                onChange={dayStyles.setUserStyles}
+              />
+            </div>
           </CardHeader>
           <CardContent className="h-72">
             <ResponsiveContainer width="100%" height="100%">
@@ -189,10 +223,23 @@ export function SizingResults({ result }: { result: SizingResult }) {
                 {exportLimit !== null && (
                   <ReferenceLine yAxisId="kw" y={-exportLimit} stroke={CHART_COLORS.orange} strokeDasharray="6 4" label={{ value: "Export limit", fontSize: 10, position: "insideBottomLeft" }} />
                 )}
-                <Line yAxisId="kw" type="stepAfter" dataKey="original" name="Without battery" stroke={CHART_COLORS.red} dot={false} />
-                <Line yAxisId="kw" type="stepAfter" dataKey="shaved" name="With battery" stroke={CHART_COLORS.emerald} dot={false} />
-                {result.featured_day.pv_kw && <Line yAxisId="kw" type="monotone" dataKey="pv" name="PV" stroke={CHART_COLORS.amber} dot={false} />}
-                <Line yAxisId="soc" type="monotone" dataKey="soc" name="SOC" stroke={CHART_COLORS.blue} strokeDasharray="4 3" dot={false} />
+                {PEAK_DAY_CHART_KEYS.map(key => {
+                  const style = dayStyles.resolved.get(key);
+                  if (!style || (key === "pv" && !result.featured_day?.pv_kw)) return null;
+                  return (
+                    <Line
+                      key={key}
+                      yAxisId={key === "soc" ? "soc" : "kw"}
+                      type={key === "pv" || key === "soc" ? "monotone" : "stepAfter"}
+                      dataKey={key}
+                      name={PEAK_DAY_CHART_LABELS[key]}
+                      stroke={style.color}
+                      strokeWidth={style.width}
+                      strokeDasharray={DASH_ARRAY[style.dash]}
+                      dot={false}
+                    />
+                  );
+                })}
               </LineChart>
             </ResponsiveContainer>
           </CardContent>

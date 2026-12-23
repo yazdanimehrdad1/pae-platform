@@ -249,7 +249,10 @@ def _run(site: _Site, spec: BatterySpec) -> Dispatch:
     return dispatch(site.net_kw, site.calendar.months, spec, site.rule, site.room_kwh)
 
 
-def _rule(limits: GridLimits | None, body: TariffBody | None, has_pv: bool) -> DispatchRule:
+def dispatch_rule(
+    limits: GridLimits | None, body: TariffBody | None, has_pv: bool
+) -> DispatchRule:
+    """The dispatch mode a run uses (and its formulation describes)."""
     import_limit = limits.import_limit_kw if limits is not None else None
     export_limit = limits.export_limit_kw if limits is not None else None
     demand = body is not None and has_demand_charges(body)
@@ -408,7 +411,7 @@ def run_sizing(
         calendar=billing_calendar(load.start, slots, zone, body),
         body=body,
         limits=limits,
-        rule=_rule(limits, body, pv_kw is not None),
+        rule=dispatch_rule(limits, body, pv_kw is not None),
         room_kwh=pv_room_kwh(net_kw, day_ids, export_limit) if export_limit is not None else None,
         year_scale=TARIFF_DAYS_PER_YEAR / days,
     )

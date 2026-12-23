@@ -39,6 +39,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/scheduling/formulation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** The dispatch LP one re-plan of a backtest solved, written out with its numbers */
+        post: operations["formulation_api_scheduling_formulation_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/sizing/preview": {
         parameters: {
             query?: never;
@@ -102,6 +119,23 @@ export interface paths {
         };
         /** What the study still needs before it can run */
         get: operations["study_checklist_api_sizing_studies__study_id__checklist_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sizing/studies/{study_id}/formulation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The study's last run written out: sizes tried, dispatch rules and selection rule */
+        get: operations["study_formulation_api_sizing_studies__study_id__formulation_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -543,6 +577,19 @@ export interface components {
              */
             status: "ok" | "missing" | "warning";
         };
+        /**
+         * ConstraintInstance
+         * @description One row of a constraint with every number filled in. `slot` / `battery` say which row
+         *     (None: the constraint isn't per slot / per battery).
+         */
+        ConstraintInstance: {
+            /** Battery */
+            battery: string | null;
+            /** Slot */
+            slot: number | null;
+            /** Text */
+            text: string;
+        };
         /** DataQuality */
         DataQuality: {
             /** Days */
@@ -673,6 +720,120 @@ export interface components {
             periods: components["schemas"]["RateTier"][][];
             /** Unit */
             unit?: string | null;
+        };
+        /** FormulationConstraint */
+        FormulationConstraint: {
+            /** Description */
+            description: string;
+            /** Expression */
+            expression: string;
+            /** Instances */
+            instances: components["schemas"]["ConstraintInstance"][];
+            /** Name */
+            name: string;
+            /** Scope */
+            scope: string;
+        };
+        /**
+         * FormulationParameter
+         * @description A number the problem is built from (one value: per-slot or per-battery values are in
+         *     their own tables).
+         */
+        FormulationParameter: {
+            /** Meaning */
+            meaning: string;
+            /** Symbol */
+            symbol: string;
+            /** Unit */
+            unit: string;
+            /** Value */
+            value: number | null;
+        };
+        /**
+         * FormulationRequest
+         * @description A backtest's inputs and which of its re-plans to write out (0: the first).
+         */
+        FormulationRequest: {
+            /** Batteries */
+            batteries: components["schemas"]["BacktestBattery"][];
+            /**
+             * Days
+             * @default 7
+             */
+            days: number;
+            /**
+             * Degradation Cost Per Kwh
+             * @description Per kWh discharged
+             * @default 0
+             */
+            degradation_cost_per_kwh: number;
+            /**
+             * Horizon Hours
+             * @default 48
+             */
+            horizon_hours: number;
+            limits?: components["schemas"]["BacktestLimits"];
+            /** Load */
+            load: components["schemas"]["HistorianProfileSource"] | components["schemas"]["ManualProfileSource"] | components["schemas"]["TypicalProfileSource"];
+            /** Pv */
+            pv?: (components["schemas"]["HistorianProfileSource"] | components["schemas"]["ManualProfileSource"] | components["schemas"]["TypicalPvSource"]) | null;
+            /**
+             * Resolve Every Minutes
+             * @default 60
+             */
+            resolve_every_minutes: number;
+            /**
+             * Solve Index
+             * @default 0
+             */
+            solve_index: number;
+            /**
+             * Start
+             * Format: date-time
+             * @description The first replayed moment, on a 15-minute boundary
+             */
+            start: string;
+            tariff: components["schemas"]["TariffRef"];
+            /**
+             * Timezone
+             * @description Billing zone; None: the site's, else UTC
+             */
+            timezone?: string | null;
+        };
+        /**
+         * FormulationTerm
+         * @description One part of the objective: its general form, the same with numbers, what it does and,
+         *     when known, its value at the solution.
+         */
+        FormulationTerm: {
+            /** Description */
+            description: string;
+            /** Expression */
+            expression: string;
+            /** Name */
+            name: string;
+            /** Unit */
+            unit: string;
+            /** Value */
+            value: number | null;
+            /** With Values */
+            with_values: string;
+        };
+        /**
+         * FormulationVariable
+         * @description What the solver decides.
+         */
+        FormulationVariable: {
+            /** Count */
+            count: number;
+            /** Domain */
+            domain: string;
+            /** Meaning */
+            meaning: string;
+            /** Symbol */
+            symbol: string;
+            /** Unit */
+            unit: string;
         };
         /** GatewayDemandCharges */
         GatewayDemandCharges: {
@@ -846,6 +1007,138 @@ export interface components {
             start: string;
         };
         /**
+         * LpBattery
+         * @description One battery's parameters, as the LP uses them.
+         */
+        LpBattery: {
+            /** Charge Efficiency */
+            charge_efficiency: number;
+            /** Discharge Efficiency */
+            discharge_efficiency: number;
+            /** Energy Kwh */
+            energy_kwh: number;
+            /** Initial Soc Kwh */
+            initial_soc_kwh: number;
+            /** Max Kwh */
+            max_kwh: number;
+            /** Min Kwh */
+            min_kwh: number;
+            /** Name */
+            name: string;
+            /** Power Kw */
+            power_kw: number;
+        };
+        /**
+         * LpDemandPeriod
+         * @description A demand charge for one billing month: the slots of the horizon it covers, the peak
+         *     already set this month before the horizon, and its rate.
+         */
+        LpDemandPeriod: {
+            /** Billing Month */
+            billing_month: string;
+            /** Charge */
+            charge: string;
+            /** Month To Date Peak Kw */
+            month_to_date_peak_kw: number;
+            /** Rate Per Kw */
+            rate_per_kw: number;
+            /** Slots */
+            slots: number[];
+            /** Symbol */
+            symbol: string;
+        };
+        /**
+         * LpFormulation
+         * @description The EMS dispatch LP solved at one re-plan of a backtest's on-site run (persistence
+         *     forecast), with the parameters it was given and its solution's objective.
+         */
+        LpFormulation: {
+            /** Batteries */
+            batteries: components["schemas"]["LpBattery"][];
+            /** Constraints */
+            constraints: components["schemas"]["FormulationConstraint"][];
+            /** Demand Periods */
+            demand_periods: components["schemas"]["LpDemandPeriod"][];
+            /** Notes */
+            notes: string[];
+            /** Objective */
+            objective: components["schemas"]["FormulationTerm"][];
+            /** Objective Value */
+            objective_value: number;
+            optimality: components["schemas"]["LpOptimality"];
+            /** Parameters */
+            parameters: components["schemas"]["FormulationParameter"][];
+            /** Resolve Every Minutes */
+            resolve_every_minutes: number;
+            run_series: components["schemas"]["LpSlotSeries"];
+            series: components["schemas"]["LpSlotSeries"];
+            /** Slot Count */
+            slot_count: number;
+            /** Slot Hours */
+            slot_hours: number;
+            /** Solve Count */
+            solve_count: number;
+            /** Solve Index */
+            solve_index: number;
+            /**
+             * Solve Start
+             * Format: date-time
+             */
+            solve_start: string;
+            /** Solver */
+            solver: string;
+            /** Summary */
+            summary: string[];
+            /** Timezone */
+            timezone: string;
+            /** Variables */
+            variables: components["schemas"]["FormulationVariable"][];
+        };
+        /**
+         * LpOptimality
+         * @description Whether this re-plan's answer is proven the global minimum of its LP, and whether the LP
+         *     is exact here (no battery charges and discharges in the same slot).
+         */
+        LpOptimality: {
+            /** Checks */
+            checks: components["schemas"]["OptimalityCheck"][];
+            /** Explanation */
+            explanation: string[];
+            /** Iterations */
+            iterations: number | null;
+            /** Proven Optimal */
+            proven_optimal: boolean;
+            /** Relaxation Exact */
+            relaxation_exact: boolean;
+            /** Simultaneous */
+            simultaneous: components["schemas"]["SimultaneousSlot"][];
+            /** Solver */
+            solver: string;
+            /** Solver Objective */
+            solver_objective: number;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "optimal" | "optimal_inaccurate";
+        };
+        /**
+         * LpSlotSeries
+         * @description The per-slot parameters of the horizon, in slot order (slot t starts at times[t]).
+         */
+        LpSlotSeries: {
+            /** Export Price Per Kwh */
+            export_price_per_kwh: number[];
+            /** Import Price Per Kwh */
+            import_price_per_kwh: number[];
+            /** Load Kw */
+            load_kw: number[];
+            /** Pv Kw */
+            pv_kw: number[];
+            /** Times */
+            times: string[];
+        };
+        /**
          * ManualProfileSource
          * @description A profile the user entered (e.g. an uploaded CSV of time, kW): net grid import in kW,
          *     resampled to 15-minute means.
@@ -891,6 +1184,22 @@ export interface components {
             pv_curtailed_kwh: number | null;
             /** Shaved Peak Kw */
             shaved_peak_kw: number;
+        };
+        /**
+         * OptimalityCheck
+         * @description One piece of the solver's evidence that its answer is the global minimum.
+         */
+        OptimalityCheck: {
+            /** Limit */
+            limit: number;
+            /** Meaning */
+            meaning: string;
+            /** Name */
+            name: string;
+            /** Passed */
+            passed: boolean | null;
+            /** Value */
+            value: number | null;
         };
         /**
          * PreviewDay
@@ -1046,6 +1355,20 @@ export interface components {
             worst_time: string;
         };
         /**
+         * SimultaneousSlot
+         * @description A slot where the answer charges and discharges one battery at once.
+         */
+        SimultaneousSlot: {
+            /** Battery */
+            battery: string;
+            /** Charge Kw */
+            charge_kw: number;
+            /** Discharge Kw */
+            discharge_kw: number;
+            /** Slot */
+            slot: number;
+        };
+        /**
          * SiteOutcome
          * @description A year of the site's grid exchange, without a battery or with one size. Energies and hours
          *     are per year (scaled when the data covers less). Limit fields are None without that limit,
@@ -1112,6 +1435,74 @@ export interface components {
             store_peak_kw: number | null;
         };
         /**
+         * SizingCandidateRow
+         * @description One size in the search: the decision, and what the selection reads from its year.
+         */
+        SizingCandidateRow: {
+            /** Average Peak Reduction Kw */
+            average_peak_reduction_kw: number;
+            /** Capex */
+            capex: number | null;
+            /** Energy Kwh */
+            energy_kwh: number;
+            /** Index */
+            index: number;
+            /** Meets Limits */
+            meets_limits: boolean | null;
+            /** Npv */
+            npv: number | null;
+            /** Power Kw */
+            power_kw: number;
+            /** Self Consumption Pct */
+            self_consumption_pct: number | null;
+        };
+        /**
+         * SizingFormulation
+         * @description The sizing tool's problem as it is: a search over (power, energy) pairs, each simulated
+         *     over the year with fixed dispatch rules, and a selection rule over their outcomes. Not an
+         *     optimization solver: the 'constraints' are the dispatch rules each slot follows.
+         */
+        SizingFormulation: {
+            /** Candidate Basis */
+            candidate_basis: string;
+            /** Candidates */
+            candidates: components["schemas"]["SizingCandidateRow"][];
+            /** Constraints */
+            constraints: components["schemas"]["FormulationConstraint"][];
+            /** Decision */
+            decision: string;
+            /**
+             * Mode
+             * @enum {string}
+             */
+            mode: "shave_peaks" | "hold_limit" | "hold_limit_pv_first" | "self_consumption";
+            /** Notes */
+            notes: string[];
+            /** Parameters */
+            parameters: components["schemas"]["FormulationParameter"][];
+            /**
+             * Ran At
+             * Format: date-time
+             */
+            ran_at: string;
+            /** Selected Index */
+            selected_index: number;
+            /** Selection */
+            selection: components["schemas"]["SizingSelectionStep"][];
+            /** Slot Count */
+            slot_count: number;
+            /** Slot Hours */
+            slot_hours: number;
+            /** Study Id */
+            study_id: number;
+            /** Study Name */
+            study_name: string;
+            /** Summary */
+            summary: string[];
+            /** Timezone */
+            timezone: string;
+        };
+        /**
          * SizingNeed
          * @description What the limits ask of a battery, from the site's year without one: the largest kW and
          *     the worst day over each limit, and the size the suggestions are built around (power: the
@@ -1176,6 +1567,18 @@ export interface components {
             tariff: components["schemas"]["SizingTariff"] | null;
             /** Timezone */
             timezone: string;
+        };
+        /**
+         * SizingSelectionStep
+         * @description One step of how the result's size is chosen, with which candidates it applied to.
+         */
+        SizingSelectionStep: {
+            /** Applies */
+            applies: boolean;
+            /** Detail */
+            detail: string;
+            /** Rule */
+            rule: string;
         };
         /**
          * SizingTariff
@@ -1602,6 +2005,41 @@ export interface operations {
             };
         };
     };
+    formulation_api_scheduling_formulation_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FormulationRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LpFormulation"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     preview_profiles_api_sizing_preview_post: {
         parameters: {
             query?: never;
@@ -1803,6 +2241,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Checklist"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    study_formulation_api_sizing_studies__study_id__formulation_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                study_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SizingFormulation"];
                 };
             };
             /** @description Validation Error */

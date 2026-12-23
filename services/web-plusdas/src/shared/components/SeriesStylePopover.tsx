@@ -6,7 +6,7 @@ import { SERIES_COLORS } from "@/shared/lib/chartPalette";
 import {
   DASH_ARRAY, LINE_DASH_LABELS, LINE_WIDTHS, toHexColor,
   type LineDash, type LineWidth, type ResolvedStyle, type SeriesStyle,
-} from "../lib/seriesStyles";
+} from "@/shared/lib/seriesStyles";
 
 interface SeriesStylePopoverProps {
   /** The trend's selection ids, in chart order. */

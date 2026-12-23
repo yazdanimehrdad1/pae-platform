@@ -16,6 +16,9 @@ SCHEDULING_DEFAULT_RESOLVE_EVERY_SLOTS = 1
 
 # The LP solver (cvxpy's name for HiGHS).
 SCHEDULING_LP_SOLVER = "HIGHS"
+# Never warm-start: the LP often has several equally cheap schedules, and a warm start picks one
+# by what the cached problem solved before, so the same inputs would give different schedules.
+SCHEDULING_LP_WARM_START = False
 # Import above the site's import limit is allowed (load the battery can't cover must still be
 # served) but priced so high that the LP only does it when nothing else is possible.
 SCHEDULING_IMPORT_LIMIT_PENALTY_PER_KWH = 1000.0

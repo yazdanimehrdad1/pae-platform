@@ -33,6 +33,7 @@ from typing import Any
 
 import cvxpy as cp
 import numpy as np
+from highspy import HighsInfo
 from numpy.typing import NDArray
 
 from optimizer.constants.scheduling import (
@@ -41,11 +42,18 @@ from optimizer.constants.scheduling import (
     SCHEDULING_IMPORT_LIMIT_PENALTY_PER_KWH,
     SCHEDULING_LP_SOLVER,
     SCHEDULING_LP_TEMPLATE_CACHE_SIZE,
+    SCHEDULING_LP_WARM_START,
     SCHEDULING_POWER_TOLERANCE_KW,
     SCHEDULING_SLOT_HOURS,
 )
 from optimizer.scheduling.settle import settle
-from optimizer.schemas.scheduling import Schedule, ScheduleProblem
+from optimizer.schemas.scheduling import (
+    Schedule,
+    ScheduleProblem,
+    SimultaneousUse,
+    SolvedLp,
+    SolverReport,
+)
 from optimizer.utils.exceptions import SchedulingSolveError
 
 POLICY_NAME = "lp_mpc"
@@ -276,30 +284,92 @@ def _set_parameters(dispatch_lp: _DispatchLp, problem: ScheduleProblem) -> None:
         )
 
 
-def solve_lp(problem: ScheduleProblem) -> Schedule:
-    dispatch_lp = _compiled_dispatch_lp(
-        _DispatchLpShape(
-            slots=len(problem.load_kw),
-            battery_count=len(problem.batteries),
-            has_import_limit=problem.limits.import_limit_kw is not None,
-            has_export_limit=problem.limits.export_limit_kw is not None,
-            demand_period_count=len(problem.tariff.demand_periods),
-        )
+def _shape_of(problem: ScheduleProblem) -> _DispatchLpShape:
+    return _DispatchLpShape(
+        slots=len(problem.load_kw),
+        battery_count=len(problem.batteries),
+        has_import_limit=problem.limits.import_limit_kw is not None,
+        has_export_limit=problem.limits.export_limit_kw is not None,
+        demand_period_count=len(problem.tariff.demand_periods),
     )
+
+
+def compiled_constraint_count(problem: ScheduleProblem) -> int:
+    """How many cvxpy constraint objects the LP for this problem has (`formulation.py` must
+    describe exactly these)."""
+    return len(_compiled_dispatch_lp(_shape_of(problem)).problem.constraints)
+
+
+def solve_lp(problem: ScheduleProblem) -> Schedule:
+    return solve_lp_reported(problem).schedule
+
+
+def solve_lp_reported(problem: ScheduleProblem) -> SolvedLp:
+    """The schedule, and the solver's report on it (the formulation page's optimality check)."""
+    dispatch_lp = _compiled_dispatch_lp(_shape_of(problem))
     with dispatch_lp.lock:
         _set_parameters(dispatch_lp, problem)
         try:
-            dispatch_lp.problem.solve(solver=SCHEDULING_LP_SOLVER)
+            dispatch_lp.problem.solve(
+                solver=SCHEDULING_LP_SOLVER, warm_start=SCHEDULING_LP_WARM_START
+            )
         except cp.SolverError as error:
             raise SchedulingSolveError(f"the dispatch LP failed: {error}") from error
         if dispatch_lp.problem.status not in _SOLVED:
             raise SchedulingSolveError(f"the dispatch LP ended {dispatch_lp.problem.status}")
 
         battery_kw: list[list[float]] = []
+        simultaneous: tuple[SimultaneousUse, ...] = ()
         if dispatch_lp.charge is not None and dispatch_lp.discharge is not None:
-            net = np.asarray(dispatch_lp.discharge.value, dtype=np.float64) - np.asarray(
-                dispatch_lp.charge.value, dtype=np.float64
-            )
-            battery_kw = [_clean(row) for row in net]
+            charge = np.asarray(dispatch_lp.charge.value, dtype=np.float64)
+            discharge = np.asarray(dispatch_lp.discharge.value, dtype=np.float64)
+            battery_kw = [_clean(row) for row in discharge - charge]
+            simultaneous = _simultaneous(charge, discharge)
         pv_curtailed = _clean(np.asarray(dispatch_lp.curtailed.value, dtype=np.float64))
-    return settle(problem, POLICY_NAME, battery_kw, pv_curtailed)
+        report = _report(dispatch_lp.problem, simultaneous)
+    return SolvedLp(schedule=settle(problem, POLICY_NAME, battery_kw, pv_curtailed), report=report)
+
+
+def _simultaneous(
+    charge: NDArray[np.float64], discharge: NDArray[np.float64]
+) -> tuple[SimultaneousUse, ...]:
+    """Slots where a battery both charges and discharges (more than numerical noise)."""
+    both = (charge > SCHEDULING_POWER_TOLERANCE_KW) & (discharge > SCHEDULING_POWER_TOLERANCE_KW)
+    return tuple(
+        SimultaneousUse(
+            battery=int(battery),
+            slot=int(slot),
+            charge_kw=float(charge[battery, slot]),
+            discharge_kw=float(discharge[battery, slot]),
+        )
+        for battery, slot in zip(*np.nonzero(both), strict=True)
+    )
+
+
+def _reported(value: float) -> float | None:
+    """HiGHS writes -1 for a measure it didn't compute."""
+    return None if value < 0 else float(value)
+
+
+def _report(problem: cp.Problem, simultaneous: tuple[SimultaneousUse, ...]) -> SolverReport:
+    stats = problem.solver_stats
+    # cvxpy types extra_stats as a dict; HiGHS puts its HighsInfo there.
+    extra_stats: object = stats.extra_stats
+    highs_info = extra_stats if isinstance(extra_stats, HighsInfo) else None
+    return SolverReport(
+        status="optimal" if problem.status == cp.OPTIMAL else "optimal_inaccurate",
+        solver=str(stats.solver_name),
+        objective=float(np.asarray(problem.value, dtype=np.float64)),
+        iterations=None if stats.num_iters is None else int(stats.num_iters),
+        # highspy's stub (1.16) lacks primal_dual_objective_error; HighsInfo has it at runtime.
+        primal_dual_gap=(
+            None if highs_info is None else _reported(highs_info.primal_dual_objective_error)  # pyright: ignore[reportAttributeAccessIssue]
+        ),
+        max_primal_infeasibility=(
+            None if highs_info is None else _reported(highs_info.max_primal_infeasibility)
+        ),
+        max_dual_infeasibility=(
+            None if highs_info is None else _reported(highs_info.max_dual_infeasibility)
+        ),
+        simultaneous=simultaneous,
+    )

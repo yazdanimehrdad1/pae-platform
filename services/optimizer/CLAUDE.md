@@ -45,6 +45,13 @@ the EMS scheduler (`optimizer roadmap.md`; the engine and a backtest on history 
   stateless; the load and PV come from the same sources as a sizing study
   (`SizingService.profiles`), the tariff is a `{tariff_id, version}`. The web page "Run optimization"
   (`/optimizer/run`, on a sizing study or inputs entered there) calls it.
+- The formulation pages' data: the problem behind a result, written out with its numbers.
+  `POST /api/scheduling/formulation` (`scheduling/formulation.py`): the dispatch LP one re-plan
+  of a backtest's on-site run solved (`backtest.replan_problem` replays the run to it), every
+  constraint in general form and per slot with values. `GET /api/sizing/studies/{id}/formulation`
+  (`sizing/formulation.py`): the sizes tried, the dispatch rules with the featured size's numbers
+  and the selection rule (sizing is a search, not a solver problem). Models in
+  `schemas/formulation.py`.
 - The HTTP API under `/api/sizing`, `/api/tariffs` and `/api/scheduling` (web-plusdas's Sizing
   page, through nginx's `/optimizer-api`).
 
@@ -87,7 +94,7 @@ Same Makefile on Windows (recipes run in Git for Windows' sh). `make help` lists
 `profile`, `typical_profile`, `typical_pv`, `dispatch`, `outcome`, `economics`, `checklist`, `run`,
 plus `service.py`) · `scheduling/` (functions only: `tariff`, `settle`, `rule_based`, `lp`,
 `plant`, `receding_horizon`, `backtest`, plus `service.py`) · `tariffs/` (`bill`, `from_gateway`, `service.py`) · `constants/`
-(every constant, `SIZING_*` / `TARIFF_*` / `TYPICAL_PROFILE_*` / `TYPICAL_PV_*` / `SCHEDULING_*`) · `utils/exceptions.py`. Test doubles live in `tests/doubles/`, never in `src/`.
+(every constant, `SIZING_*` / `TARIFF_*` / `TYPICAL_PROFILE_*` / `TYPICAL_PV_*` / `SCHEDULING_*` / `FORMULATION_*`) · `utils/exceptions.py`. Test doubles live in `tests/doubles/`, never in `src/`.
 
 ## Conventions
 - Code lives in the `optimizer` package under `src/`; imports are absolute.
@@ -130,6 +137,17 @@ plus `service.py`) · `scheduling/` (functions only: `tariff`, `settle`, `rule_b
 - **The LP is compiled once per shape** (slot count, battery count, which limits are set, demand
   period count) and cached; a solve only sets cvxpy parameters (~8 ms for 192 slots, vs ~41 ms
   rebuilding). A 30-day backtest (`scheduling/backtest.py`, hourly re-solves) takes ~9 s.
+- **The formulation mirrors the code:** `scheduling/formulation.py` describes `lp.py`'s
+  constraints group by group, and a test fails when their counts differ
+  (`compiled_constraint_count`): change the LP and its description together. `sizing/formulation.py`
+  mirrors `dispatch.py` and `run._pick` by hand (no such check): keep them in step.
+- **Proof of optimality** (`LpFormulation.optimality`): `lp.solve_lp_reported` keeps HiGHS's
+  duality gap and infeasibilities (`SolverReport`) and the slots where a battery charged and
+  discharged at once; the page passes them at ≤ `FORMULATION_*_LIMIT`. highspy's stub lacks
+  `primal_dual_objective_error` (one pyright ignore in `lp.py`).
+- **No warm starts** (`SCHEDULING_LP_WARM_START`): the LP often has several equally cheap
+  schedules, and warm-starting the cached problem picked one by what was solved before, so the
+  same backtest gave different schedules (same bill). Off costs nothing measurable.
 - **The backtest's two prices:** the dispatch optimises the first tier of each period (an LP can't
   hold tiers that depend on the month's total), but every run is billed in full with
   `tariffs/bill.py`; the page shows the bill. Energy left at the end is valued at the mean import

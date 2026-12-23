@@ -52,6 +52,18 @@ export function formatYears(value: number | null | undefined): string {
   return value === null || value === undefined ? 'never' : `${value.toFixed(1)} yr`;
 }
 
+/** The lines of the result's day chart, named as its rows' fields. */
+export type PeakDayChartKey = 'original' | 'shaved' | 'pv' | 'soc';
+
+export const PEAK_DAY_CHART_KEYS: readonly PeakDayChartKey[] = ['original', 'shaved', 'pv', 'soc'];
+
+export const PEAK_DAY_CHART_LABELS: Record<PeakDayChartKey, string> = {
+  original: 'Without battery',
+  shaved: 'With battery',
+  pv: 'PV',
+  soc: 'SOC',
+};
+
 export interface PeakDayRow {
   time: string; // HH:MM in the billing time zone
   original: number;

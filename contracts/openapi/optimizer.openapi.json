@@ -778,6 +778,44 @@
         "title": "ChecklistItem",
         "type": "object"
       },
+      "ConstraintInstance": {
+        "description": "One row of a constraint with every number filled in. `slot` / `battery` say which row\n(None: the constraint isn't per slot / per battery).",
+        "properties": {
+          "battery": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Battery"
+          },
+          "slot": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Slot"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "slot",
+          "battery",
+          "text"
+        ],
+        "title": "ConstraintInstance",
+        "type": "object"
+      },
       "DataQuality": {
         "properties": {
           "days": {
@@ -1111,6 +1149,289 @@
           "months"
         ],
         "title": "FlatDemandCharges",
+        "type": "object"
+      },
+      "FormulationConstraint": {
+        "properties": {
+          "description": {
+            "title": "Description",
+            "type": "string"
+          },
+          "expression": {
+            "title": "Expression",
+            "type": "string"
+          },
+          "instances": {
+            "items": {
+              "$ref": "#/components/schemas/ConstraintInstance"
+            },
+            "title": "Instances",
+            "type": "array"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "scope": {
+            "title": "Scope",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "expression",
+          "scope",
+          "description",
+          "instances"
+        ],
+        "title": "FormulationConstraint",
+        "type": "object"
+      },
+      "FormulationParameter": {
+        "description": "A number the problem is built from (one value: per-slot or per-battery values are in\ntheir own tables).",
+        "properties": {
+          "meaning": {
+            "title": "Meaning",
+            "type": "string"
+          },
+          "symbol": {
+            "title": "Symbol",
+            "type": "string"
+          },
+          "unit": {
+            "title": "Unit",
+            "type": "string"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value"
+          }
+        },
+        "required": [
+          "symbol",
+          "meaning",
+          "value",
+          "unit"
+        ],
+        "title": "FormulationParameter",
+        "type": "object"
+      },
+      "FormulationRequest": {
+        "additionalProperties": false,
+        "description": "A backtest's inputs and which of its re-plans to write out (0: the first).",
+        "properties": {
+          "batteries": {
+            "items": {
+              "$ref": "#/components/schemas/BacktestBattery"
+            },
+            "maxItems": 4,
+            "minItems": 1,
+            "title": "Batteries",
+            "type": "array"
+          },
+          "days": {
+            "default": 7,
+            "maximum": 31.0,
+            "minimum": 1.0,
+            "title": "Days",
+            "type": "integer"
+          },
+          "degradation_cost_per_kwh": {
+            "default": 0.0,
+            "description": "Per kWh discharged",
+            "minimum": 0.0,
+            "title": "Degradation Cost Per Kwh",
+            "type": "number"
+          },
+          "horizon_hours": {
+            "default": 48,
+            "maximum": 168.0,
+            "minimum": 1.0,
+            "title": "Horizon Hours",
+            "type": "integer"
+          },
+          "limits": {
+            "$ref": "#/components/schemas/BacktestLimits"
+          },
+          "load": {
+            "discriminator": {
+              "mapping": {
+                "historian": "#/components/schemas/HistorianProfileSource",
+                "manual": "#/components/schemas/ManualProfileSource",
+                "typical": "#/components/schemas/TypicalProfileSource"
+              },
+              "propertyName": "kind"
+            },
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/HistorianProfileSource"
+              },
+              {
+                "$ref": "#/components/schemas/ManualProfileSource"
+              },
+              {
+                "$ref": "#/components/schemas/TypicalProfileSource"
+              }
+            ],
+            "title": "Load"
+          },
+          "pv": {
+            "anyOf": [
+              {
+                "discriminator": {
+                  "mapping": {
+                    "historian": "#/components/schemas/HistorianProfileSource",
+                    "manual": "#/components/schemas/ManualProfileSource",
+                    "typical": "#/components/schemas/TypicalPvSource"
+                  },
+                  "propertyName": "kind"
+                },
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/HistorianProfileSource"
+                  },
+                  {
+                    "$ref": "#/components/schemas/ManualProfileSource"
+                  },
+                  {
+                    "$ref": "#/components/schemas/TypicalPvSource"
+                  }
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pv"
+          },
+          "resolve_every_minutes": {
+            "default": 60,
+            "title": "Resolve Every Minutes",
+            "type": "integer"
+          },
+          "solve_index": {
+            "default": 0,
+            "minimum": 0.0,
+            "title": "Solve Index",
+            "type": "integer"
+          },
+          "start": {
+            "description": "The first replayed moment, on a 15-minute boundary",
+            "format": "date-time",
+            "title": "Start",
+            "type": "string"
+          },
+          "tariff": {
+            "$ref": "#/components/schemas/TariffRef"
+          },
+          "timezone": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Billing zone; None: the site's, else UTC",
+            "title": "Timezone"
+          }
+        },
+        "required": [
+          "load",
+          "tariff",
+          "start",
+          "batteries"
+        ],
+        "title": "FormulationRequest",
+        "type": "object"
+      },
+      "FormulationTerm": {
+        "description": "One part of the objective: its general form, the same with numbers, what it does and,\nwhen known, its value at the solution.",
+        "properties": {
+          "description": {
+            "title": "Description",
+            "type": "string"
+          },
+          "expression": {
+            "title": "Expression",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "unit": {
+            "title": "Unit",
+            "type": "string"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value"
+          },
+          "with_values": {
+            "title": "With Values",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "expression",
+          "with_values",
+          "description",
+          "value",
+          "unit"
+        ],
+        "title": "FormulationTerm",
+        "type": "object"
+      },
+      "FormulationVariable": {
+        "description": "What the solver decides.",
+        "properties": {
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "domain": {
+            "title": "Domain",
+            "type": "string"
+          },
+          "meaning": {
+            "title": "Meaning",
+            "type": "string"
+          },
+          "symbol": {
+            "title": "Symbol",
+            "type": "string"
+          },
+          "unit": {
+            "title": "Unit",
+            "type": "string"
+          }
+        },
+        "required": [
+          "symbol",
+          "meaning",
+          "unit",
+          "domain",
+          "count"
+        ],
+        "title": "FormulationVariable",
         "type": "object"
       },
       "GatewayDemandCharges": {
@@ -1660,6 +1981,352 @@
         "title": "HistorianProfileSource",
         "type": "object"
       },
+      "LpBattery": {
+        "description": "One battery's parameters, as the LP uses them.",
+        "properties": {
+          "charge_efficiency": {
+            "title": "Charge Efficiency",
+            "type": "number"
+          },
+          "discharge_efficiency": {
+            "title": "Discharge Efficiency",
+            "type": "number"
+          },
+          "energy_kwh": {
+            "title": "Energy Kwh",
+            "type": "number"
+          },
+          "initial_soc_kwh": {
+            "title": "Initial Soc Kwh",
+            "type": "number"
+          },
+          "max_kwh": {
+            "title": "Max Kwh",
+            "type": "number"
+          },
+          "min_kwh": {
+            "title": "Min Kwh",
+            "type": "number"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "power_kw": {
+            "title": "Power Kw",
+            "type": "number"
+          }
+        },
+        "required": [
+          "name",
+          "power_kw",
+          "energy_kwh",
+          "min_kwh",
+          "max_kwh",
+          "charge_efficiency",
+          "discharge_efficiency",
+          "initial_soc_kwh"
+        ],
+        "title": "LpBattery",
+        "type": "object"
+      },
+      "LpDemandPeriod": {
+        "description": "A demand charge for one billing month: the slots of the horizon it covers, the peak\nalready set this month before the horizon, and its rate.",
+        "properties": {
+          "billing_month": {
+            "title": "Billing Month",
+            "type": "string"
+          },
+          "charge": {
+            "title": "Charge",
+            "type": "string"
+          },
+          "month_to_date_peak_kw": {
+            "title": "Month To Date Peak Kw",
+            "type": "number"
+          },
+          "rate_per_kw": {
+            "title": "Rate Per Kw",
+            "type": "number"
+          },
+          "slots": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Slots",
+            "type": "array"
+          },
+          "symbol": {
+            "title": "Symbol",
+            "type": "string"
+          }
+        },
+        "required": [
+          "symbol",
+          "charge",
+          "billing_month",
+          "rate_per_kw",
+          "month_to_date_peak_kw",
+          "slots"
+        ],
+        "title": "LpDemandPeriod",
+        "type": "object"
+      },
+      "LpFormulation": {
+        "description": "The EMS dispatch LP solved at one re-plan of a backtest's on-site run (persistence\nforecast), with the parameters it was given and its solution's objective.",
+        "properties": {
+          "batteries": {
+            "items": {
+              "$ref": "#/components/schemas/LpBattery"
+            },
+            "title": "Batteries",
+            "type": "array"
+          },
+          "constraints": {
+            "items": {
+              "$ref": "#/components/schemas/FormulationConstraint"
+            },
+            "title": "Constraints",
+            "type": "array"
+          },
+          "demand_periods": {
+            "items": {
+              "$ref": "#/components/schemas/LpDemandPeriod"
+            },
+            "title": "Demand Periods",
+            "type": "array"
+          },
+          "notes": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Notes",
+            "type": "array"
+          },
+          "objective": {
+            "items": {
+              "$ref": "#/components/schemas/FormulationTerm"
+            },
+            "title": "Objective",
+            "type": "array"
+          },
+          "objective_value": {
+            "title": "Objective Value",
+            "type": "number"
+          },
+          "optimality": {
+            "$ref": "#/components/schemas/LpOptimality"
+          },
+          "parameters": {
+            "items": {
+              "$ref": "#/components/schemas/FormulationParameter"
+            },
+            "title": "Parameters",
+            "type": "array"
+          },
+          "resolve_every_minutes": {
+            "title": "Resolve Every Minutes",
+            "type": "integer"
+          },
+          "run_series": {
+            "$ref": "#/components/schemas/LpSlotSeries"
+          },
+          "series": {
+            "$ref": "#/components/schemas/LpSlotSeries"
+          },
+          "slot_count": {
+            "title": "Slot Count",
+            "type": "integer"
+          },
+          "slot_hours": {
+            "title": "Slot Hours",
+            "type": "number"
+          },
+          "solve_count": {
+            "title": "Solve Count",
+            "type": "integer"
+          },
+          "solve_index": {
+            "title": "Solve Index",
+            "type": "integer"
+          },
+          "solve_start": {
+            "format": "date-time",
+            "title": "Solve Start",
+            "type": "string"
+          },
+          "solver": {
+            "title": "Solver",
+            "type": "string"
+          },
+          "summary": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Summary",
+            "type": "array"
+          },
+          "timezone": {
+            "title": "Timezone",
+            "type": "string"
+          },
+          "variables": {
+            "items": {
+              "$ref": "#/components/schemas/FormulationVariable"
+            },
+            "title": "Variables",
+            "type": "array"
+          }
+        },
+        "required": [
+          "solve_index",
+          "solve_count",
+          "solve_start",
+          "resolve_every_minutes",
+          "slot_hours",
+          "slot_count",
+          "timezone",
+          "solver",
+          "summary",
+          "objective",
+          "objective_value",
+          "parameters",
+          "batteries",
+          "demand_periods",
+          "series",
+          "run_series",
+          "variables",
+          "constraints",
+          "optimality",
+          "notes"
+        ],
+        "title": "LpFormulation",
+        "type": "object"
+      },
+      "LpOptimality": {
+        "description": "Whether this re-plan's answer is proven the global minimum of its LP, and whether the LP\nis exact here (no battery charges and discharges in the same slot).",
+        "properties": {
+          "checks": {
+            "items": {
+              "$ref": "#/components/schemas/OptimalityCheck"
+            },
+            "title": "Checks",
+            "type": "array"
+          },
+          "explanation": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Explanation",
+            "type": "array"
+          },
+          "iterations": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Iterations"
+          },
+          "proven_optimal": {
+            "title": "Proven Optimal",
+            "type": "boolean"
+          },
+          "relaxation_exact": {
+            "title": "Relaxation Exact",
+            "type": "boolean"
+          },
+          "simultaneous": {
+            "items": {
+              "$ref": "#/components/schemas/SimultaneousSlot"
+            },
+            "title": "Simultaneous",
+            "type": "array"
+          },
+          "solver": {
+            "title": "Solver",
+            "type": "string"
+          },
+          "solver_objective": {
+            "title": "Solver Objective",
+            "type": "number"
+          },
+          "status": {
+            "enum": [
+              "optimal",
+              "optimal_inaccurate"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status",
+          "solver",
+          "iterations",
+          "solver_objective",
+          "proven_optimal",
+          "checks",
+          "relaxation_exact",
+          "simultaneous",
+          "explanation"
+        ],
+        "title": "LpOptimality",
+        "type": "object"
+      },
+      "LpSlotSeries": {
+        "description": "The per-slot parameters of the horizon, in slot order (slot t starts at times[t]).",
+        "properties": {
+          "export_price_per_kwh": {
+            "items": {
+              "type": "number"
+            },
+            "title": "Export Price Per Kwh",
+            "type": "array"
+          },
+          "import_price_per_kwh": {
+            "items": {
+              "type": "number"
+            },
+            "title": "Import Price Per Kwh",
+            "type": "array"
+          },
+          "load_kw": {
+            "items": {
+              "type": "number"
+            },
+            "title": "Load Kw",
+            "type": "array"
+          },
+          "pv_kw": {
+            "items": {
+              "type": "number"
+            },
+            "title": "Pv Kw",
+            "type": "array"
+          },
+          "times": {
+            "items": {
+              "format": "date-time",
+              "type": "string"
+            },
+            "title": "Times",
+            "type": "array"
+          }
+        },
+        "required": [
+          "times",
+          "load_kw",
+          "pv_kw",
+          "import_price_per_kwh",
+          "export_price_per_kwh"
+        ],
+        "title": "LpSlotSeries",
+        "type": "object"
+      },
       "ManualProfileSource": {
         "additionalProperties": false,
         "description": "A profile the user entered (e.g. an uploaded CSV of time, kW): net grid import in kW,\nresampled to 15-minute means.",
@@ -1811,6 +2478,54 @@
           "bill_after"
         ],
         "title": "MonthResult",
+        "type": "object"
+      },
+      "OptimalityCheck": {
+        "description": "One piece of the solver's evidence that its answer is the global minimum.",
+        "properties": {
+          "limit": {
+            "title": "Limit",
+            "type": "number"
+          },
+          "meaning": {
+            "title": "Meaning",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "passed": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Passed"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value"
+          }
+        },
+        "required": [
+          "name",
+          "value",
+          "limit",
+          "passed",
+          "meaning"
+        ],
+        "title": "OptimalityCheck",
         "type": "object"
       },
       "PreviewDay": {
@@ -2227,6 +2942,35 @@
         "title": "Shortfall",
         "type": "object"
       },
+      "SimultaneousSlot": {
+        "description": "A slot where the answer charges and discharges one battery at once.",
+        "properties": {
+          "battery": {
+            "title": "Battery",
+            "type": "string"
+          },
+          "charge_kw": {
+            "title": "Charge Kw",
+            "type": "number"
+          },
+          "discharge_kw": {
+            "title": "Discharge Kw",
+            "type": "number"
+          },
+          "slot": {
+            "title": "Slot",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "battery",
+          "slot",
+          "charge_kw",
+          "discharge_kw"
+        ],
+        "title": "SimultaneousSlot",
+        "type": "object"
+      },
       "SiteOutcome": {
         "description": "A year of the site's grid exchange, without a battery or with one size. Energies and hours\nare per year (scaled when the data covers less). Limit fields are None without that limit,\nPV fields None without PV.",
         "properties": {
@@ -2489,6 +3233,197 @@
           "storable_kwh"
         ],
         "title": "SizeVerdict",
+        "type": "object"
+      },
+      "SizingCandidateRow": {
+        "description": "One size in the search: the decision, and what the selection reads from its year.",
+        "properties": {
+          "average_peak_reduction_kw": {
+            "title": "Average Peak Reduction Kw",
+            "type": "number"
+          },
+          "capex": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Capex"
+          },
+          "energy_kwh": {
+            "title": "Energy Kwh",
+            "type": "number"
+          },
+          "index": {
+            "title": "Index",
+            "type": "integer"
+          },
+          "meets_limits": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Meets Limits"
+          },
+          "npv": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Npv"
+          },
+          "power_kw": {
+            "title": "Power Kw",
+            "type": "number"
+          },
+          "self_consumption_pct": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Self Consumption Pct"
+          }
+        },
+        "required": [
+          "index",
+          "power_kw",
+          "energy_kwh",
+          "meets_limits",
+          "capex",
+          "npv",
+          "self_consumption_pct",
+          "average_peak_reduction_kw"
+        ],
+        "title": "SizingCandidateRow",
+        "type": "object"
+      },
+      "SizingFormulation": {
+        "description": "The sizing tool's problem as it is: a search over (power, energy) pairs, each simulated\nover the year with fixed dispatch rules, and a selection rule over their outcomes. Not an\noptimization solver: the 'constraints' are the dispatch rules each slot follows.",
+        "properties": {
+          "candidate_basis": {
+            "title": "Candidate Basis",
+            "type": "string"
+          },
+          "candidates": {
+            "items": {
+              "$ref": "#/components/schemas/SizingCandidateRow"
+            },
+            "title": "Candidates",
+            "type": "array"
+          },
+          "constraints": {
+            "items": {
+              "$ref": "#/components/schemas/FormulationConstraint"
+            },
+            "title": "Constraints",
+            "type": "array"
+          },
+          "decision": {
+            "title": "Decision",
+            "type": "string"
+          },
+          "mode": {
+            "enum": [
+              "shave_peaks",
+              "hold_limit",
+              "hold_limit_pv_first",
+              "self_consumption"
+            ],
+            "title": "Mode",
+            "type": "string"
+          },
+          "notes": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Notes",
+            "type": "array"
+          },
+          "parameters": {
+            "items": {
+              "$ref": "#/components/schemas/FormulationParameter"
+            },
+            "title": "Parameters",
+            "type": "array"
+          },
+          "ran_at": {
+            "format": "date-time",
+            "title": "Ran At",
+            "type": "string"
+          },
+          "selected_index": {
+            "title": "Selected Index",
+            "type": "integer"
+          },
+          "selection": {
+            "items": {
+              "$ref": "#/components/schemas/SizingSelectionStep"
+            },
+            "title": "Selection",
+            "type": "array"
+          },
+          "slot_count": {
+            "title": "Slot Count",
+            "type": "integer"
+          },
+          "slot_hours": {
+            "title": "Slot Hours",
+            "type": "number"
+          },
+          "study_id": {
+            "title": "Study Id",
+            "type": "integer"
+          },
+          "study_name": {
+            "title": "Study Name",
+            "type": "string"
+          },
+          "summary": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Summary",
+            "type": "array"
+          },
+          "timezone": {
+            "title": "Timezone",
+            "type": "string"
+          }
+        },
+        "required": [
+          "study_id",
+          "study_name",
+          "ran_at",
+          "timezone",
+          "slot_hours",
+          "slot_count",
+          "mode",
+          "summary",
+          "decision",
+          "candidate_basis",
+          "candidates",
+          "selection",
+          "selected_index",
+          "parameters",
+          "constraints",
+          "notes"
+        ],
+        "title": "SizingFormulation",
         "type": "object"
       },
       "SizingNeed": {
@@ -2777,6 +3712,30 @@
           "notes"
         ],
         "title": "SizingResult",
+        "type": "object"
+      },
+      "SizingSelectionStep": {
+        "description": "One step of how the result's size is chosen, with which candidates it applied to.",
+        "properties": {
+          "applies": {
+            "title": "Applies",
+            "type": "boolean"
+          },
+          "detail": {
+            "title": "Detail",
+            "type": "string"
+          },
+          "rule": {
+            "title": "Rule",
+            "type": "string"
+          }
+        },
+        "required": [
+          "rule",
+          "applies",
+          "detail"
+        ],
+        "title": "SizingSelectionStep",
         "type": "object"
       },
       "SizingTariff": {
@@ -3860,6 +4819,65 @@
         ]
       }
     },
+    "/api/scheduling/formulation": {
+      "post": {
+        "operationId": "formulation_api_scheduling_formulation_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FormulationRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LpFormulation"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "The dispatch LP one re-plan of a backtest solved, written out with its numbers",
+        "tags": [
+          "scheduling"
+        ]
+      }
+    },
     "/api/sizing/preview": {
       "post": {
         "operationId": "preview_profiles_api_sizing_preview_post",
@@ -4145,6 +5163,48 @@
           }
         },
         "summary": "What the study still needs before it can run",
+        "tags": [
+          "sizing"
+        ]
+      }
+    },
+    "/api/sizing/studies/{study_id}/formulation": {
+      "get": {
+        "operationId": "study_formulation_api_sizing_studies__study_id__formulation_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "study_id",
+            "required": true,
+            "schema": {
+              "title": "Study Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SizingFormulation"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "The study's last run written out: sizes tried, dispatch rules and selection rule",
         "tags": [
           "sizing"
         ]

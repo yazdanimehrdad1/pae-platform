@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 import { describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen } from '@testing-library/react';
-import { SeriesStylePopover } from '@/features/historian/components/SeriesStylePopover';
-import { resolveSeriesStyles, type SeriesStyle } from '@/features/historian/lib/seriesStyles';
+import { SeriesStylePopover } from '@/shared/components/SeriesStylePopover';
+import { resolveSeriesStyles, type SeriesStyle } from '@/shared/lib/seriesStyles';
 
 function openPopover(styles: Record<string, SeriesStyle> | undefined) {
   const onChange = vi.fn();

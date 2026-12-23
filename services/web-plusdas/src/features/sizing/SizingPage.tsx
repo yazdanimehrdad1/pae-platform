@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { ChevronLeft, Loader2, Play, Plus, Save, Trash2 } from "lucide-react";
+import { ChevronLeft, Loader2, Play, Plus, Save, Sigma, Trash2 } from "lucide-react";
 import { getErrorMessage } from "@/api/client";
 import type { SizingStudy } from "@/api/types/optimizer";
 import {
@@ -134,6 +134,11 @@ function StudyEditor({ study, onDeleted }: { study: SizingStudy; onDeleted: () =
         {study.result ? (
           <>
             <SizingResults result={study.result} />
+            <Button asChild size="sm" variant="outline" className="gap-1.5">
+              <Link to={`/optimizer/sizing/formulation?study=${study.id}`}>
+                <Sigma aria-hidden className="h-4 w-4" />Show the formulation
+              </Link>
+            </Button>
             <p className="text-sm text-muted-foreground">
               Sizing assumes the battery knows each month in advance. To see how the EMS would really run a size on this
               data, <Link to={`/optimizer/run?study=${study.id}`} className="font-medium text-foreground underline">run the optimization</Link>.

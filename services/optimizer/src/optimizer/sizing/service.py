@@ -17,6 +17,7 @@ from optimizer.constants.typical_pv import TYPICAL_PV_CLIMATE_LABELS
 from optimizer.interfaces.historian_source import HistorianSource
 from optimizer.interfaces.study_store import StudyStore
 from optimizer.interfaces.tariff_store import TariffStore
+from optimizer.schemas.formulation import SizingFormulation
 from optimizer.schemas.sizing import (
     BatteryAssumptions,
     Checklist,
@@ -33,6 +34,7 @@ from optimizer.schemas.sizing import (
 )
 from optimizer.schemas.tariffs import TariffVersion
 from optimizer.sizing.checklist import build_checklist
+from optimizer.sizing.formulation import describe_sizing
 from optimizer.sizing.preview import profile_preview
 from optimizer.sizing.profile import (
     Profile,
@@ -73,6 +75,17 @@ class SizingService:
         if study is None:
             raise NotFoundError(f"no sizing study {study_id}")
         return study
+
+    async def formulation(self, study_id: int) -> SizingFormulation:
+        """The study's last run written out: sizes tried, dispatch rules, selection rule."""
+        study = await self.get(study_id)
+        billed = study.result.tariff if study.result is not None else None
+        version = (
+            None
+            if billed is None
+            else await self._tariffs.get_version(billed.tariff_id, billed.version)
+        )
+        return describe_sizing(study, None if version is None else version.body)
 
     async def create(self, name: str, inputs: StudyInputs) -> Study:
         await self._check_tariff(inputs)

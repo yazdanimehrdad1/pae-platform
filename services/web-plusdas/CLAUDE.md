@@ -81,7 +81,7 @@ Dependencies point one way: `app` → `features` → `api` / `shared` / `compone
 - `src/mocks/`: **all** fake data and fake behavior (empty right now; the rules stay for the next mock).
   `grep -r "@/mocks" src` shows what is still mocked, and `src/mocks/README.md` lists each mock
   with the backend gap it waits on. ESLint blocks `@/mocks` in `src/api` and `src/components`.
-- `src/shared/`: what 2+ features use: `components/` (asset tree, spreadsheet grid, theme, severity indicator, time zone toggle and picker), `lib/` (alarm severity, site time, zoned wall time, time zone list,
+- `src/shared/`: what 2+ features use: `components/` (asset tree, spreadsheet grid, theme, severity indicator, time zone toggle and picker, the line-style popover `SeriesStylePopover`), `lib/` (alarm severity, site time, zoned wall time, time zone list, line styles `seriesStyles.ts` (Historian and the optimizer formulation chart),
   number/date formats `format.ts`, the chart palette `chartPalette.ts`, time ranges),
   `contexts/` (auth, notes sidebar), `hooks/`, `config/` (runtime config, device-type icons, every polling interval `polling.ts`).
   It never imports features.
@@ -103,7 +103,7 @@ Dependencies point one way: `app` → `features` → `api` / `shared` / `compone
   Simulation page), and intelli-gateway at `/intelli-gateway-api/...` (`intelliGatewayClient`,
   forwarded to its `/api`; login, the user's data, the PV forecast, AI site profiles), and the optimizer
   at `/optimizer-api/...` (`optimizerClient`, forwarded to its `/api` with the user's access token, which
-  it passes on to backend-ot; the Optimizer pages, `features/sizing/`: `/optimizer` with its two tools, BESS sizing at `/optimizer/sizing` (old `/sizing` redirects) and Run optimization at `/optimizer/run`, the EMS backtest on a sizing study or inputs entered there). Never an absolute URL, never CORS. Never put a trailing slash on an API path
+  it passes on to backend-ot; the Optimizer pages, `features/sizing/`: `/optimizer` with its two tools, BESS sizing at `/optimizer/sizing` (old `/sizing` redirects) and Run optimization at `/optimizer/run`, the EMS backtest on a sizing study or inputs entered there; each result's "Show the formulation" opens `/optimizer/run/formulation` (the request goes as router state) or `/optimizer/sizing/formulation?study=`). Never an absolute URL, never CORS. Never put a trailing slash on an API path
   (backend-ot 307s it).
 - **Security headers** (CSP, nosniff, Referrer-Policy, X-Frame-Options) live in
   `docker/nginx/security-headers.conf`, included at the server level and in every location that

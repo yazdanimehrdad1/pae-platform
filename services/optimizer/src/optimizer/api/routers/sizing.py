@@ -4,6 +4,7 @@ from fastapi import APIRouter, Depends, Response
 
 from optimizer.api.dependencies import get_access_token, get_sizing_service
 from optimizer.schemas.api_models import ProfilePreviewRequest, StudyWriteRequest
+from optimizer.schemas.formulation import SizingFormulation
 from optimizer.schemas.sizing import Checklist, ProfilePreview, Study, StudySummary
 from optimizer.sizing.service import SizingService
 
@@ -57,6 +58,17 @@ async def study_checklist(
     study_id: int, service: SizingService = Depends(get_sizing_service)
 ) -> Checklist:
     return await service.checklist(study_id)
+
+
+@router.get(
+    "/studies/{study_id}/formulation",
+    response_model=SizingFormulation,
+    summary="The study's last run written out: sizes tried, dispatch rules and selection rule",
+)
+async def study_formulation(
+    study_id: int, service: SizingService = Depends(get_sizing_service)
+) -> SizingFormulation:
+    return await service.formulation(study_id)
 
 
 @router.post(
