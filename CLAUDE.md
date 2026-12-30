@@ -12,8 +12,8 @@ services/<name>/     one self-contained service each (code, lockfile (uv.lock / 
   web-plusdas/       the UI: Vite + React SPA served by nginx, /api proxied same-origin to backend-ot
                      /powerflow-api to powerflow (the Simulation page) and /intelli-gateway-api
                      to intelli-gateway (login, the user's data, the PV forecast in the Historian,
-                     AI site profiles);
-                     /api and /powerflow-api need a login (nginx asks the gateway)
+                     AI site profiles) and /optimizer-api to optimizer (the Sizing page);
+                     /api, /powerflow-api and /optimizer-api need a login (nginx asks the gateway)
   powerflow/         microgrid power flow simulator (pandapower) for EMS development: setpoints in,
                      measurements out; sites in its own Postgres (the only store), via the API
   mobile-plusdas/    Expo / React Native phone app (iOS + Android): bare-bones: lists backend-ot's
@@ -25,6 +25,9 @@ services/<name>/     one self-contained service each (code, lockfile (uv.lock / 
   edge-mux/    runs on a box at an edge-mode site (not in the cloud): reads the site's Modbus
                      devices from backend-ot's poll plan, queues readings on disk (SQLite), pushes
                      them to /api/edge/readings; provisioned from deploy/edge/; no API, no port
+  optimizer/         planning and optimization: the BESS sizing tool now (studies in its own
+                     Postgres, load profiles read from backend-ot with the user's token), the EMS
+                     scheduler later; not deployed to the clouds yet
 contracts/           the ONLY shared surface: generated OpenAPI specs + mock register map
 deploy/compose/      dev stack: includes every service's compose.yaml (`make up`)
 deploy/PLAN.md       staged production plan (one GCP VM + Docker Compose); deploy/cloud/ (stack,
@@ -61,8 +64,8 @@ TODO_MONOREPO_TASKS.md  open monorepo work (debt, hardening, pointers into deplo
   nothing is hoisted to the root: no root package.json, no npm/pnpm/yarn workspace, no Turbo/Nx.
   The root coordinates it only through the Makefile, `deploy/compose/`, `deploy/cloud/` and root
   `.github/` (its image is built from its own directory). The browser calls the
-  APIs same-origin: `/api` (backend-ot), `/powerflow-api` (powerflow) and `/intelli-gateway-api`
-  (intelli-gateway), the last two forwarded to their `/api` (no CORS, no absolute URLs, no
+  APIs same-origin: `/api` (backend-ot), `/powerflow-api` (powerflow), `/intelli-gateway-api`
+  (intelli-gateway) and `/optimizer-api` (optimizer), the last three forwarded to their `/api` (no CORS, no absolute URLs, no
   build-time env). See its CLAUDE.md.
 - **`services/mock-modbus` is DEV-ONLY.** It is allowed only in its own directory, `deploy/compose/`,
   backend-ot's dev seed/tests and root CI tests. Never put it in a production manifest:
@@ -113,7 +116,7 @@ the root, and `make -C services/<svc> help` in each service.
 | backend-ot | 8000 (http), 5435 (postgres), 6380 (redis) |
 | mock-modbus | 502 |
 | web-plusdas | 5173 (http; `make -C services/web-plusdas run` dev server: 5174) |
-| optimizer (reserved) | 8010 |
+| optimizer | 8010 (http), 5438 (postgres) |
 | powerflow | 8020 (http), 5436 (postgres), 1502 (modbus; 502 in the container) |
 | mobile-plusdas | 8081 (Expo Metro dev server, `make -C services/mobile-plusdas run`; no container) |
 | intelli-gateway | 8030 (http), 5437 (postgres) |

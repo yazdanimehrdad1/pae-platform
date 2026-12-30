@@ -1,14 +1,15 @@
 // Generate the API types in src/api/generated/ from the published OpenAPI contracts:
 // backend-ot (backend-ot.ts, imported as `@contracts/backend-ot`), the powerflow simulator
 // (powerflow.ts, `@contracts/powerflow`) and intelli-gateway (intelli-gateway.ts,
-// `@contracts/intelli-gateway`, the PV forecast).
+// `@contracts/intelli-gateway`, the PV forecast) and the optimizer (optimizer.ts,
+// `@contracts/optimizer`, the Sizing page).
 //
 //   node scripts/api-types.mjs           write the files (`make api-types`)
 //   node scripts/api-types.mjs --check   fail if a committed file is stale (`make test`)
 //
 // CONTRACTS is the ONE place this service points at contracts/. When this service is extracted
 // into its own repo and contracts/ becomes a published package, change it here (or set
-// BACKEND_OT_OPENAPI / POWERFLOW_OPENAPI / INTELLI_GATEWAY_OPENAPI) and nothing in src/ changes.
+// BACKEND_OT_OPENAPI / POWERFLOW_OPENAPI / INTELLI_GATEWAY_OPENAPI / OPTIMIZER_OPENAPI) and nothing in src/ changes.
 import { readFile, writeFile, mkdir } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -28,6 +29,10 @@ const CONTRACTS = [
     name: "intelli-gateway",
     contract:
       process.env.INTELLI_GATEWAY_OPENAPI ?? "../../contracts/openapi/intelli-gateway.openapi.json",
+  },
+  {
+    name: "optimizer",
+    contract: process.env.OPTIMIZER_OPENAPI ?? "../../contracts/openapi/optimizer.openapi.json",
   },
 ];
 

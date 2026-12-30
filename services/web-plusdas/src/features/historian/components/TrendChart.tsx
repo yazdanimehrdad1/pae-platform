@@ -12,14 +12,14 @@ import { assignAxes, axisWidth, UNIT_AXIS_COLORS, valueRange, type AxisScale } f
 import { formatPhoneTick, formatTimestamp } from "../lib/chartTime";
 import type { DiscreteModeId } from "../lib/discreteModes";
 import { describeDiscreteSeries, type DiscreteSeries } from "../lib/discreteSeries";
-import { DASH_ARRAY, resolveSeriesStyles, type SeriesStyle } from "../lib/seriesStyles";
+import { DASH_ARRAY, resolveSeriesStyles, type SeriesStyle } from "@/shared/lib/seriesStyles";
 import { PRESET_MS } from "../lib/timeWindows";
 import { AxisGroupedLegend } from "./AxisGroupedLegend";
 import { AxisScaleToggle } from "./AxisScaleToggle";
 import { DiscreteModeToggle } from "./discrete/DiscreteModeToggle";
 import { StateLanes } from "./discrete/StateLanes";
 import { buildStepLayout, renderStepSeries, STATE_AXIS_WIDTH } from "./discrete/stepSeries";
-import { SeriesStylePopover } from "./SeriesStylePopover";
+import { SeriesStylePopover } from "@/shared/components/SeriesStylePopover";
 import { TrendTooltip } from "./TrendTooltip";
 
 // The right margin keeps the last time tick from being clipped; on phones the ticks are short.

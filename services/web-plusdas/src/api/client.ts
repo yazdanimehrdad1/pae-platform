@@ -3,10 +3,12 @@ import { getRuntimeConfig } from '@/shared/config/runtime';
 
 // Same-origin API bases from runtime config, never build-time values: backend-ot at `/api`,
 // the powerflow simulator at `/powerflow-api` (nginx/Vite forward it to powerflow's /api), and
-// intelli-gateway at `/intelli-gateway-api` (forwarded to its /api; the PV forecast).
+// intelli-gateway at `/intelli-gateway-api` (forwarded to its /api; the PV forecast), and the
+// optimizer at `/optimizer-api` (forwarded to its /api; the Sizing page).
 export const BASE_URL = getRuntimeConfig().apiBaseUrl;
 export const POWERFLOW_BASE_URL = getRuntimeConfig().powerflowBaseUrl;
 export const INTELLI_GATEWAY_BASE_URL = getRuntimeConfig().intelliGatewayBaseUrl;
+export const OPTIMIZER_BASE_URL = getRuntimeConfig().optimizerBaseUrl;
 
 /** A request the API answered with an error status. Carries FastAPI's body as is (`detail`, and
  * intelli-gateway's `request_id`), so `getErrorMessage` and the callers that look at
@@ -139,6 +141,7 @@ export function createClient(baseUrl: string) {
 export const client = createClient(BASE_URL);
 export const powerflowClient = createClient(POWERFLOW_BASE_URL);
 export const intelliGatewayClient = createClient(INTELLI_GATEWAY_BASE_URL);
+export const optimizerClient = createClient(OPTIMIZER_BASE_URL);
 
 // A server-side failure (5xx) that carries the request id (intelli-gateway): the message gets it
 // appended, so a user can quote it and the server's log entry can be found.

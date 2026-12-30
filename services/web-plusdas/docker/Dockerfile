@@ -5,8 +5,8 @@
 #
 # One image for every environment: nothing environment-specific is baked into the bundle.
 # At container start nginx renders docker/nginx/default.conf.template (API_UPSTREAM,
-# POWERFLOW_UPSTREAM, INTELLI_GATEWAY_UPSTREAM) and 40-app-config.sh writes /config.js
-# (APP_API_BASE_URL, APP_POWERFLOW_BASE_URL, APP_INTELLI_GATEWAY_BASE_URL). See .env.example.
+# POWERFLOW_UPSTREAM, INTELLI_GATEWAY_UPSTREAM, OPTIMIZER_UPSTREAM) and 40-app-config.sh writes /config.js
+# (APP_API_BASE_URL, APP_POWERFLOW_BASE_URL, APP_INTELLI_GATEWAY_BASE_URL, APP_OPTIMIZER_BASE_URL). See .env.example.
 
 # ---- build: node + npm ci from package-lock.json -------------------------------------------
 FROM node:24-alpine AS builder
@@ -35,14 +35,16 @@ RUN chown 101:0 /usr/share/nginx/html/config.js
 USER 101
 
 # Standalone defaults; compose overrides them (dev stack: http://backend-ot:8000,
-# http://powerflow:8000 and http://intelli-gateway:8000).
+# http://powerflow:8000, http://intelli-gateway:8000 and http://optimizer:8000).
 ENV API_UPSTREAM=http://host.docker.internal:8000 \
     POWERFLOW_UPSTREAM=http://host.docker.internal:8020 \
     INTELLI_GATEWAY_UPSTREAM=http://host.docker.internal:8030 \
+    OPTIMIZER_UPSTREAM=http://host.docker.internal:8010 \
     NGINX_RESOLVER=127.0.0.11 \
     APP_API_BASE_URL=/api \
     APP_POWERFLOW_BASE_URL=/powerflow-api \
-    APP_INTELLI_GATEWAY_BASE_URL=/intelli-gateway-api
+    APP_INTELLI_GATEWAY_BASE_URL=/intelli-gateway-api \
+    APP_OPTIMIZER_BASE_URL=/optimizer-api
 
 EXPOSE 8080
 HEALTHCHECK --interval=10s --timeout=3s --start-period=5s --retries=3 \

@@ -28,6 +28,9 @@ services:
       # Where nginx forwards /intelli-gateway-api/* (the PV forecast): intelli-gateway's published
       # host port standalone; the dev stack overrides it to the `intelli-gateway` service name.
       - INTELLI_GATEWAY_UPSTREAM=${WEB_PLUSDAS_INTELLI_GATEWAY_UPSTREAM:-http://host.docker.internal:8030}
+      # Where nginx forwards /optimizer-api/* (the Sizing page): the optimizer's published host
+      # port standalone; the dev stack overrides it to the `optimizer` service name.
+      - OPTIMIZER_UPSTREAM=${WEB_PLUSDAS_OPTIMIZER_UPSTREAM:-http://host.docker.internal:8010}
     extra_hosts:
       # Docker Desktop provides host.docker.internal; this makes it resolve on Linux too.
       - "host.docker.internal:host-gateway"

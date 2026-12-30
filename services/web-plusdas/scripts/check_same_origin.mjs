@@ -93,8 +93,9 @@ async function main() {
       `status ${readiness.response.status}`);
   }
 
-  // Everything else on /api and /powerflow-api needs a session (nginx asks intelli-gateway).
-  for (const apiPath of ["/api/sites", "/powerflow-api/sites"]) {
+  // Everything else on /api, /powerflow-api and /optimizer-api needs a session (nginx asks
+  // intelli-gateway).
+  for (const apiPath of ["/api/sites", "/powerflow-api/sites", "/optimizer-api/sizing/studies"]) {
     const anonymous = await get(apiPath);
     check(`${apiPath} without a session is 401`, anonymous.response.status === 401,
       `status ${anonymous.response.status}`);

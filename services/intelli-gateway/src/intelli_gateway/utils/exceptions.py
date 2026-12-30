@@ -77,6 +77,12 @@ class ProviderError(UpstreamUnavailableError):
     public_message = "The weather forecast is unavailable right now. Try again later."
 
 
+class UtilityRateSourceError(UpstreamUnavailableError):
+    """The utility rate database failed, refused the key or returned something unusable."""
+
+    public_message = "The utility rate database is unavailable right now. Try again later."
+
+
 class InvalidRequestError(GatewayError):
     """A request that is well-formed but can't be served as asked (e.g. a resolution the stored
     forecast can't be resampled to). The API maps it to 422."""

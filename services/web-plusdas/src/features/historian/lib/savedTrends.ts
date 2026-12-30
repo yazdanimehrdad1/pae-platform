@@ -1,7 +1,7 @@
 import type { SavedTrend, TrendDefinition } from "@/api/types/me";
 import type { Trend } from "../types";
 import { isAxisScale } from "./axes";
-import { sanitizeSeriesStyles } from "./seriesStyles";
+import { sanitizeSeriesStyles } from "@/shared/lib/seriesStyles";
 
 // A trend as the UI uses it (features/historian/types.ts) and as intelli-gateway stores it for
 // the user: only its definition (name, point selection ids, axis scale, line styles), never readings.

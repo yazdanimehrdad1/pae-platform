@@ -1,6 +1,6 @@
 import type { TimeRange } from '@/api/types/historian';
 import type { AxisScale } from './lib/axes';
-import type { SeriesStyle } from './lib/seriesStyles';
+import type { SeriesStyle } from '@/shared/lib/seriesStyles';
 
 // One chart row: `timestamp` plus one value column per selected point.
 // eslint-disable-next-line @typescript-eslint/no-explicit-any

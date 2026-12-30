@@ -72,6 +72,11 @@ MCP-ready.
 - the **load forecast** (`load_forecast/`, see its README.md, migration `009_load_forecasts`):
   a similar-day profile of the site's total load, built from one point per site that its admin
   chooses (stored here, not in backend-ot). Temperature correction is marked `Option 3:`, not built.
+- **utility rates** (`utility_rates/`, `services/urdb/`): electricity tariffs from OpenEI's
+  Utility Rate Database for the BESS sizing page, normalized (`schemas/utility_rates.py`).
+  Read-only and stored nowhere here: the page hands the chosen rate to the optimizer. API
+  `/api/v1/utility-rates` (search, one rate, `/status`: ended or superseded). Key
+  `URDB_API_KEY`; without it the routes answer 503 "not set up".
 
 **Does NOT own** (it reads them over the network, next step):
 - site, device, point, reading and alarm data, which belong to backend-ot. Every backend-ot call
@@ -113,7 +118,8 @@ Recipes run in Git for Windows' sh. `make help` lists every target.
 - **Layout (same as backend-ot):** Pydantic models only in `schemas/`, Protocols only in
   `interfaces/`, external clients only in `services/<system>/`, routers only in `api/routers/`,
   logging and exceptions in `utils/`, every test double in `tests/doubles/` (never in `src/`). Feature folders (`agent/`,
-  `tools/`, `knowledge/`, `prompts/`, `solar_forecast/`, `load_forecast/`, `site_profile/`) hold functions only.
+  `tools/`, `knowledge/`, `prompts/`, `solar_forecast/`, `load_forecast/`, `site_profile/`,
+  `utility_rates/`) hold functions only.
 - **PV forecast:** routers and tools call only `ForecastService`. Only `services/<provider>/` (and
   its wire-format models in `schemas/<provider>/`) knows a provider's format. Every source returns
   the normalized `PVForecast`; a new one is a file + a `registry.py` entry + config, and must pass
@@ -165,7 +171,8 @@ Recipes run in Git for Windows' sh. `make help` lists every target.
     question starts (`agent/loop.py::recent_history_start`); the whole history stays saved.
     Past the cap the cut moves every ask, so earlier messages are no longer a cache hit
 - **No URLs in logs:** `httpx`/`httpcore` are held at WARNING (`utils/logger.py`): Open-Meteo's
-  API key travels in the query string.
+  and URDB's API keys travel in the query string. The URDB client raises `from None` so an
+  httpx error (which carries the URL) never reaches a traceback.
 - **Refusal fallback:** `fallbacks: "default"` is Claude API only. On Bedrock, Vertex or
   Foundry, switch to the SDK's client-side middleware in `services/claude/client.py`. After a mid-output
   fallback, `echo_content` drops the declined model's non-text blocks before the marker.

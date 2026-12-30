@@ -24,7 +24,7 @@ class SelectServices(unittest.TestCase):
     def test_a_contract_selects_its_provider_and_consumers(self) -> None:
         self.assertEqual(
             select_services(["contracts/openapi/backend-ot.openapi.json"]),
-            ["backend-ot", "web-plusdas", "mobile-plusdas", "intelli-gateway", "edge-mux"],
+            ["backend-ot", "web-plusdas", "mobile-plusdas", "intelli-gateway", "edge-mux", "optimizer"],
         )
 
     def test_contract_docs_select_nothing(self) -> None:
@@ -52,7 +52,7 @@ class SelectServices(unittest.TestCase):
             self.assertLessEqual(set(users), set(ALL))
 
     def test_an_unknown_contract_selects_everything(self) -> None:
-        self.assertEqual(select_services(["contracts/openapi/optimizer.openapi.json"]), ALL)
+        self.assertEqual(select_services(["contracts/openapi/not-yet-mapped.openapi.json"]), ALL)
 
     def test_every_contract_file_is_mapped(self) -> None:
         contracts = REPO_ROOT / "contracts"
